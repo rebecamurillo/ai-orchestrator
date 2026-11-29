@@ -20,6 +20,7 @@
 #   ./install.sh upgrade --tag v0.2.0             # replace product files under the hold, run setup, restart (exit 3/4/5 = refused)
 #   ./install.sh uninstall                        # stop and DELETE the data, after confirmation
 #   ./install.sh env --tag v0.1.0                 # only write .env (what `install` does first)
+#   ./install.sh token [--show]                   # where the login token is stored; --show prints it, nothing else does
 #   ./install.sh --no-pull                        # images built on this machine: no registry login, no pull
 #
 # What `install` does, in order:
@@ -64,6 +65,7 @@ tag_arg=""
 command=""
 harness_arg=""       # the harness `harness` acts on
 reset=0              # 1: `setup --reset`
+show=0               # 1: `token --show`
 bmad_arg=""          # install|remove, the word after `bmad`
 subscription=""      # "" neither flag, 1 --subscription, 0 --api-key
 version_arg=""       # the harness CLI version `harness --version` pins
@@ -115,7 +117,7 @@ warn() { printf 'warning: %s\n' "$*" >&2; }
 die()  { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 usage() {
-	sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+	sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 # ── arguments ────────────────────────────────────────────────────────────────
@@ -126,8 +128,9 @@ while [[ $# -gt 0 ]]; do
 	fi
 	case "$1" in
 		install|start|stop|status|logs|upgrade|uninstall|env) command="$1" ;;
-		doctor|diagnose|harness|setup|bmad) command="$1" ;;
+		doctor|diagnose|harness|setup|bmad|token) command="$1" ;;
 		--reset) reset=1 ;;
+		--show) show=1 ;;
 		--tag) [[ $# -ge 2 ]] || die "--tag needs a value"; tag_arg="$2"; shift ;;
 		--tag=*) tag_arg="${1#--tag=}" ;;
 		--yes|-y) yes=1 ;;
@@ -160,6 +163,8 @@ done
 command="${command:-install}"
 [[ "$reset" -eq 0 || "$command" == "setup" ]] ||
 	die "--reset is for setup: ./install.sh setup --reset"
+[[ "$show" -eq 0 || "$command" == "token" ]] ||
+	die "--show is for token: ./install.sh token --show"
 [[ "$command" != "bmad" || -n "$bmad_arg" ]] ||
 	die "bmad needs install or remove: ./install.sh bmad remove | ./install.sh bmad install"
 # `bmad remove install` would otherwise run the install command
@@ -757,8 +762,8 @@ print_access() {
 	say "──────────────────────────────────────────────────────────────"
 	say "  Web UI     ${web}"
 	say "  API        ${api}   (Authorization: Bearer <token>)"
-	say "  Login      $(get_var "$env_file" ORCHESTRATOR_TOKEN)"
-	say "             (ORCHESTRATOR_TOKEN in ${env_file})"
+	say "  Login      ORCHESTRATOR_TOKEN in ${env_file}"
+	say "             show it: ./install.sh token --show"
 	say "  Gateway    $(get_var "$env_file" LITELLM_BASE_URL | sed 's/^$/off/')"
 	say "  Tracing    $(get_var "$env_file" LANGFUSE_BASE_URL | sed 's/^$/off/')"
 	say "──────────────────────────────────────────────────────────────"
@@ -1171,6 +1176,17 @@ cmd_install() {
 	run_setup install ||
 		warn "setup did not finish cleanly — the instance is up; read the lines above, then re-run ./install.sh install"
 	print_access
+}
+
+# The one place the login token is printed, and only on request.
+cmd_token() {
+	[[ -f "$env_file" ]] || die ".env is missing — run ./install.sh first"
+	if [[ "$show" -eq 1 ]]; then
+		say "$(get_var "$env_file" ORCHESTRATOR_TOKEN)"
+		return 0
+	fi
+	say "The login token is ORCHESTRATOR_TOKEN in ${env_file} (mode 600)."
+	say "Print it: ./install.sh token --show"
 }
 
 cmd_start() {
@@ -1835,6 +1851,7 @@ case "$command" in
 	upgrade)   cmd_upgrade ;;
 	uninstall) cmd_uninstall ;;
 	env)       cmd_env ;;
+	token)     cmd_token ;;
 	doctor)    cmd_doctor ;;
 	diagnose)  cmd_diagnose ;;
 	harness)   cmd_harness ;;

@@ -35,11 +35,14 @@ runs setup under the instance hold (§ Setup scripts and BMAD), and prints:
 ```
   Web UI     http://127.0.0.1:4321
   API        http://127.0.0.1:8000   (Authorization: Bearer <token>)
-  Login      <ORCHESTRATOR_TOKEN>
+  Login      ORCHESTRATOR_TOKEN in /path/to/ai-orchestrator/.env
+             show it: ./install.sh token --show
 ```
 
-Log in with that token. It is the one credential — the web login and the API bearer — and
-it lives in `.env` beside the script. Then follow the operator flow: create a Project,
+The banner never prints the token, so a captured log does not hold it. The token is the one
+credential — the web login and the API bearer — and it lives in `.env` beside the script;
+`./install.sh token --show` prints it, and nothing else in the installer does. Log in with it.
+Then follow the operator flow: create a Project,
 register a Repository, run its clone check, run `repo-init` if the target repository is new
 to BMAD, then start a Run from `/workflows/new` with a budget.
 
@@ -111,8 +114,8 @@ opinion about are few — walk these and leave the rest alone:
 | `WORKTREE_RETENTION_DAYS` | how long a finished Run's worktrees and logs survive |
 | `HUMAN_WAIT_SECONDS` | how long a parked Run waits for them, 30 days by default |
 
-Never echo a generated secret back to them beyond the one line the script already prints (the
-login token). `./install.sh env` re-renders `.env` without touching the stack; it will not
+Never echo a generated secret back to them: the script prints none, and the login token
+appears only for `./install.sh token --show`, which the operator runs. `./install.sh env` re-renders `.env` without touching the stack; it will not
 overwrite an existing file, so starting over means deleting it deliberately.
 
 After the install, the first-run flow is `projects` and `runs/first-run`: create a Project,
