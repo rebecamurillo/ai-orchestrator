@@ -41,6 +41,12 @@ A step with `uses: conversation` needs `type: interactive` and `role: plan`. Its
   `protected_path` stop; any other anchor, test file or path outside the folder still stops.
 - `prompts.open` and `prompts.close` — both required. `prompts.close` names `{attempt_id}`.
 
+A conversation turn's answer is the file `.orchestrator/session/reply.md` in the directory the agent runs in, emptied before each
+turn; the session's `reply` and an initiative's `last_reply` read that file and nothing else. The step session opens with the row's
+own `with.skill`, not the instance's `senior-session` skill, and every turn sends the turn's message followed by `prompts.close`;
+the first turn adds only the skill, step and persona names in front. `prompts.close` is therefore where the package tells the agent to write its full answer to that file at the
+end of every turn; without that sentence every turn's reply is empty.
+
 Two Run inputs shape a round. `round_steps` is a comma-separated list of step names: when it is non-empty, a conversation row
 outside it is `skipped · not in this round`, and a list that names no conversation row of the plan stops the Run as misconfigured.
 `first_turn` is the text of the first turn: it replaces `prompts.open` for the first conversation row of the plan, or for each row
