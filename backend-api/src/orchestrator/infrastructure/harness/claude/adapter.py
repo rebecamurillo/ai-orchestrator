@@ -49,6 +49,7 @@ from orchestrator.infrastructure.harness.claude.result import (
     read_text,
     result_object,
     usage_from,
+    usage_in,
 )
 from orchestrator.infrastructure.harness.probe import ProbeResult, run_probe_script
 from orchestrator.infrastructure.settings import Settings
@@ -277,12 +278,13 @@ class ClaudeHarness:
             # harness either. The group is killed and the original exception re-raised.
             self.runner.kill_group(handle.pgid)
             raise
-        raw_result = result_object(read_text(handle.log_path))
+        text = read_text(handle.log_path)
+        raw_result = result_object(text)
         return HarnessResult(
             session_id=handle.session_id,
             exit_code=outcome.exit_code,
             log_path=handle.log_path,
-            usage=usage_from(raw_result),
+            usage=usage_in(text),
             timed_out=outcome.timed_out,
             pgid=handle.pgid,
             raw_result=raw_result,
