@@ -131,7 +131,8 @@ def start_shell_run(api: httpx.Client, repository_id: str, step: str, command: s
     payload = run_payload(name, repository_id, project_id=project_id_of(api, repository_id))
     created = api.post(RUNS, json=payload)
     assert created.status_code == HTTP_CREATED, created.text
-    return str(created.json()["run"]["id"])
+    STARTED_RUNS.append(str(created.json()["run"]["id"]))
+    return STARTED_RUNS[-1]
 
 
 def detail_of(api: httpx.Client, run_id: str) -> dict[str, Any]:
@@ -169,6 +170,38 @@ def cancel(api: httpx.Client, run_id: str) -> None:
 
 def working_entry(api: httpx.Client, run_id: str) -> dict[str, Any] | None:
     return next((w for w in activity(api)["working"] if w["run_id"] == run_id), None)
+
+
+#: Every Run this module started, so a hold can wait for the calculations they queued.
+STARTED_RUNS: list[str] = []
+CALCULATION_ENDED = {"done", "failed"}
+
+
+def calculation_pending(api: httpx.Client, run_id: str) -> bool:
+    """A Run that ended has its first calculation written in the same commit, `queued`; it
+    is not in `working` until the engine starts it, so the activity read cannot show it."""
+    if status_of(api, run_id) not in {"done", "failed", "cancelled"}:
+        return False
+    response = api.get(f"{RUNS}/{run_id}/metrics/calculations/1")
+    if response.status_code == httpx.codes.NOT_FOUND:
+        return False
+    assert response.status_code == HTTP_OK, response.text
+    return str(response.json()["state"]) not in CALCULATION_ENDED
+
+
+def wait_for_calculations_to_end(api: httpx.Client) -> None:
+    """A running metrics calculation is a working step against a hold (run-metrics epic 2
+    story 5, 2026-11-13), and a queued one becomes running at any moment: a hold placed
+    expecting success first waits until every Run this module ended has an ended calculation
+    and none is running."""
+    wait_until(
+        "earlier Runs' calculations to end",
+        lambda: not any(calculation_pending(api, run_id) for run_id in STARTED_RUNS),
+    )
+    wait_until(
+        "no calculation to be working",
+        lambda: not any(w.get("kind") == "calculation" for w in activity(api)["working"]),
+    )
 
 
 def working_on(api: httpx.Client, run_id: str, step: str) -> bool:
@@ -265,6 +298,7 @@ def test_delete_is_204_when_nothing_is_held(api: httpx.Client) -> None:
 def test_a_hold_is_placed_read_back_replaced_and_released(
     api: httpx.Client, released: None
 ) -> None:
+    wait_for_calculations_to_end(api)
     placed = api.post(HOLD, json={"ttl_seconds": HOLD_TTL_SECONDS, "reason": "e2e upgrade"})
 
     assert placed.status_code == HTTP_CREATED, placed.text
@@ -317,12 +351,7 @@ def test_a_hold_is_refused_409_naming_the_working_step_and_nothing_is_held(
 def test_a_run_started_under_a_hold_waits_queued_then_finishes_after_release(
     api: httpx.Client, repository_id: str, released: None
 ) -> None:
-    # Revised: a running metrics calculation is a working step against a hold (run-metrics
-    # epic 2 story 5, 2026-11-13); the Runs earlier tests ended may still be calculating.
-    wait_until(
-        "earlier Runs' calculations to end",
-        lambda: not any(w.get("kind") == "calculation" for w in activity(api)["working"]),
-    )
+    wait_for_calculations_to_end(api)
     placed = api.post(HOLD, json={"ttl_seconds": HOLD_TTL_SECONDS, "reason": "e2e upgrade"})
     assert placed.status_code == HTTP_CREATED, placed.text
 
