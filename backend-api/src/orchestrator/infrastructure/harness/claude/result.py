@@ -12,6 +12,9 @@ out of it.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from decimal import Decimal
 from typing import Any
 
 from orchestrator.domain.ports.harness import HarnessUsage
@@ -32,10 +35,13 @@ __all__ = [
     "ENCODING",
     "RESULT_TYPE",
     "RESULT_TYPE_FIELD",
+    "invocation_model_usage",
     "json_objects",
     "read_text",
+    "result_frames",
     "result_object",
     "usage_from",
+    "usage_in",
 ]
 
 #: The envelope field `claude -p` puts on its own final object, and the
@@ -43,6 +49,66 @@ __all__ = [
 #: own framing, not anything the model produced (AD-10).
 RESULT_TYPE_FIELD = "type"
 RESULT_TYPE = "result"
+
+#: On a `--resume`d session `modelUsage` and `total_cost_usd` count every invocation of the
+#: session so far; this field counts only what ran since the previous result frame, and a later
+#: frame of the same invocation (a background task ending) carries `{}` (issue #32, 2026-11-29).
+SINCE_LAST_RESULT = "model_usage_since_last_result"
+MODEL_USAGE = "modelUsage"
+COST_KEY = "costUSD"
+#: The `modelUsage` counts the facts extractor reads, summed across slices.
+TOKEN_KEYS = (
+    "inputTokens",
+    "outputTokens",
+    "thinkingTokens",
+    "cacheReadInputTokens",
+    "cacheCreationInputTokens",
+    "cacheCreationEphemeral5mInputTokens",
+    "cacheCreationEphemeral1hInputTokens",
+)
+
+
+def result_frames(text: str) -> list[dict[str, Any]]:
+    return objects_with(json_objects(text), RESULT_TYPE_FIELD, RESULT_TYPE)
+
+
+def _slices(frames: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    return [f[SINCE_LAST_RESULT] for f in frames if isinstance(f.get(SINCE_LAST_RESULT), dict)]
+
+
+def invocation_model_usage(frames: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Per model, what this invocation alone used: the sum of every frame's slice, or the last
+    frame's `modelUsage` from a CLI that writes no slice. Only the read keys are summed; a key
+    no slice reports stays absent, and a summed cost is a decimal string."""
+    slices = _slices(frames)
+    if not slices:
+        last = frames[-1].get(MODEL_USAGE) if frames else None
+        return last if isinstance(last, dict) else {}
+    summed: dict[str, dict[str, Any]] = {}
+    for one in slices:
+        for model, raw in one.items():
+            if not isinstance(raw, dict):
+                continue
+            into = summed.setdefault(model, {})
+            for key in TOKEN_KEYS:
+                if (tokens := as_int(raw.get(key))) is not None:
+                    into[key] = into.get(key, 0) + tokens
+            if (cost := as_decimal(raw.get(COST_KEY))) is not None:
+                into[COST_KEY] = str(Decimal(into.get(COST_KEY, "0")) + cost)
+    return summed
+
+
+def usage_in(text: str) -> HarnessUsage | None:
+    """`usage_from` the log's result, priced at this invocation's own cost when the CLI
+    reports slices — `total_cost_usd` is the session's, and a resumed turn would be billed for
+    every turn before it."""
+    usage = usage_from(result_object(text))
+    frames = result_frames(text)
+    if usage is None or not _slices(frames):
+        return usage
+    per_model = invocation_model_usage(frames).values()
+    cost = sum((Decimal(m[COST_KEY]) for m in per_model if COST_KEY in m), Decimal(0))
+    return replace(usage, cost_usd=cost)
 
 
 def result_object(text: str) -> dict[str, Any] | None:

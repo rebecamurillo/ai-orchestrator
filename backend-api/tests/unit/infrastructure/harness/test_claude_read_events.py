@@ -35,7 +35,8 @@ def _reads(tmp_path: Path, events: list[dict]) -> list[str | None]:  # type: ign
 def test_the_fixture_holds_one_read_event_and_unchanged_writes_and_test_runs() -> None:
     facts = _extract(FIXTURE)
 
-    assert ClaudeLogFacts.version == 2
+    # 3 since issue #32 (2026-11-29): usage is read per invocation on a resumed session
+    assert ClaudeLogFacts.version == 3
     assert [e.path for e in facts.events if e.kind == "read"] == [FIXTURE_READ]
     assert len([e for e in facts.events if e.kind in ("write", "test_run")]) == 3
     assert sum(a.files_read for a in facts.activity) == 1

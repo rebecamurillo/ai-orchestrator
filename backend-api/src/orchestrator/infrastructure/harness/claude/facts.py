@@ -29,10 +29,12 @@ from orchestrator.domain.entities.facts import (
 )
 from orchestrator.domain.ports.log_facts import LogFactsCapabilities
 from orchestrator.infrastructure.harness import jsonl
+from orchestrator.infrastructure.harness.claude.result import invocation_model_usage
 
 log = structlog.get_logger(__name__)
 
 NO_MODEL_USAGE = "no modelUsage"
+MISMATCH = "claude usage split does not match modelUsage"
 MAIN = "main"
 GAP_MIN_S = 60
 SUBAGENT_CALLS = ("Agent", "Task")
@@ -119,6 +121,21 @@ def _request_classes(usage: Mapping[str, Any]) -> dict[str, int]:
     }
 
 
+def _split(model: str | None, messages: dict[str, _Message]) -> dict[str, dict[str, int]]:
+    """The model's input classes per conversation, summed from `message.usage`."""
+    split: dict[str, dict[str, int]] = {}
+    for m in messages.values():
+        if m.usage is not None and m.model == model:
+            per_class = split.setdefault(m.conversation, dict.fromkeys(dict(INPUT_CLASSES), 0))
+            for name, value in _request_classes(m.usage).items():
+                per_class[name] += value
+    return split
+
+
+def _summed(split: dict[str, dict[str, int]]) -> dict[str, int]:
+    return {name: sum(c[name] for c in split.values()) for name, _ in INPUT_CLASSES}
+
+
 def _paths(
     read: _Reading,
     owner: tuple[str, str],
@@ -144,7 +161,7 @@ class ClaudeLogFacts:
     """The `LogFacts` extractor for harness `claude`."""
 
     name = "claude"
-    version = 2
+    version = 3
     capabilities = LogFactsCapabilities(
         per_request_usage=True,
         activity=True,
@@ -174,8 +191,7 @@ class ClaudeLogFacts:
                     owner = read.call_owner.get(str(block.get("tool_use_id")))
                     if block.get("is_error") is True and owner is not None:
                         tools[owner].errors += 1
-        results = jsonl.objects_with(events, "type", "result")
-        model_usage = _dict(results[-1].get("modelUsage")) if results else {}
+        model_usage = invocation_model_usage(jsonl.objects_with(events, "type", "result"))
         usage = self._usage(model_usage, messages, subagents) if model_usage else ()
         return AttemptFacts(
             status="ok" if model_usage else "partial",
@@ -295,9 +311,15 @@ class ClaudeLogFacts:
         subagents: dict[str, str],
     ) -> tuple[UsageFact, ...]:
         rows: list[UsageFact] = []
-        for model in {m.model for m in messages.values() if m.usage is not None} - set(model_usage):
+        unreported = {m.model for m in messages.values() if m.usage is not None} - set(model_usage)
+        for model in sorted(unreported, key=str):
             log.warning(
-                "claude usage split does not match modelUsage", model=model, usage_class="all"
+                MISMATCH,
+                model=model,
+                usage_class="all",
+                split=_summed(_split(model, messages)),
+                model_usage=None,
+                recorded="none",
             )
         for model, raw in model_usage.items():
             figures = _dict(raw)
@@ -322,26 +344,22 @@ class ClaudeLogFacts:
         messages: dict[str, _Message],
         subagents: dict[str, str],
     ) -> list[UsageFact]:
-        split: dict[str, dict[str, int]] = {}
-        for m in messages.values():
-            if m.usage is not None and m.model == model:
-                per_class = split.setdefault(m.conversation, dict.fromkeys(dict(INPUT_CLASSES), 0))
-                for name, value in _request_classes(m.usage).items():
-                    per_class[name] += value
+        split = _split(model, messages)
         reported = {name: _count(figures.get(key)) for name, key in INPUT_CLASSES}
         has_split = any(
             jsonl.as_int(figures.get(k)) is not None
             for k in ("cacheCreationEphemeral5mInputTokens", "cacheCreationEphemeral1hInputTokens")
         )
-        summed = {n: sum(c[n] for c in split.values()) for n in reported}
+        summed = _summed(split)
         mismatched = [n for n in reported if summed[n] != reported[n]]
         for name in mismatched:
             log.warning(
-                "claude usage split does not match modelUsage",
+                MISMATCH,
                 model=model,
                 usage_class=name,
                 split=summed[name],
                 model_usage=reported[name],
+                recorded="model_usage",
             )
         if split and has_split and not mismatched:
             return [
@@ -358,7 +376,12 @@ class ClaudeLogFacts:
             ]
         if not mismatched:
             log.warning(
-                "claude usage split does not match modelUsage", model=model, usage_class="all"
+                MISMATCH,
+                model=model,
+                usage_class="all",
+                split=summed,
+                model_usage=reported,
+                recorded="model_usage",
             )
         rows = [
             UsageFact(source="harness", model=model, usage_class=name, tokens=value)  # type: ignore[arg-type]
