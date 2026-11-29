@@ -25,6 +25,11 @@ installed commit sha; two package templates may not share a stem. The package ho
 `expect.success` lists every `pass` and `fail` word. The sequence is frozen when an initiative is created: a later install does not
 change an initiative that exists.
 
+An install reads the hub through git. When a git command fails, the route and the `install_package` tool answer 502 with
+`refusal-git-remote-failed` (page `errors/refusal-git-remote-failed`) and store nothing. The problem's `detail` names the
+repository URL, git's own redacted words and the fix: a refused credential means the instance `GITHUB_TOKEN` is expired or
+lacks access, to be rotated in the instance `.env` and the instance restarted from the host.
+
 ## Template type
 
 A template declares `type: interactive` or `type: auto`; the default is `auto`. An `interactive` template whose plan holds a

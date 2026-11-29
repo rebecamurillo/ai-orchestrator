@@ -13789,6 +13789,21 @@
               }
             },
             "description": "The package or the request broke a rule; `errors[]` names each file and reason."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A git command failed: the remote refused the credential or could not be reached. `detail` names the repository URL, git's redacted words and the fix."
           }
         },
         "security": [

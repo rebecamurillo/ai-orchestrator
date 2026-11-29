@@ -6,7 +6,7 @@ import pytest
 
 from orchestrator.application.packages.declaration import PackageInvalid
 from orchestrator.application.use_cases import packages as use_cases
-from orchestrator.domain.errors import Conflict, Invalid, NotFound
+from orchestrator.domain.errors import Conflict, Invalid, NotFound, RemoteFailure
 from orchestrator.domain.ids import new_id
 from orchestrator.domain.ports.git import GitError
 from tests.unit.application.package_fixtures import (
@@ -16,7 +16,7 @@ from tests.unit.application.package_fixtures import (
     package_text,
     spec_text,
 )
-from tests.unit.application.package_world import WORK, World, files
+from tests.unit.application.package_world import URL, WORK, World, files
 
 TWO = 2
 
@@ -295,15 +295,18 @@ def test_a_clash_with_a_deleted_project_names_its_id() -> None:
         )
 
 
-def test_a_git_failure_propagates() -> None:
+def test_a_git_failure_is_a_remote_failure_carrying_its_output() -> None:
+    # Revised for issue 31 (2026-11-29): a git failure no longer escapes as the raw `GitError`;
+    # it is a `RemoteFailure` of the hub's URL. Still nothing is stored.
     world = World()
     world.git = type(world.git)(
         refs={"main": SHA},
         files=files(),
         fetch_base=[GitError(command="fetch", exit_code=1, output="x")],
     )
-    with pytest.raises(Exception, match="fetch"):
+    with pytest.raises(RemoteFailure) as caught:
         install(world)
+    assert (caught.value.url, caught.value.output) == (URL, "x")
     assert world.stored() == []
 
 

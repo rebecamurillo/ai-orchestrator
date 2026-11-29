@@ -6,10 +6,13 @@ template versions and the record are stored in one unit of work.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
+from orchestrator.application import git_failure
 from orchestrator.application.packages import declaration as rules
 from orchestrator.application.packages.declaration import (
     PackageInvalid,
@@ -33,7 +36,7 @@ from orchestrator.domain.entities.template import TemplateVersion
 from orchestrator.domain.errors import Conflict, Invalid, NotFound
 from orchestrator.domain.ids import new_id
 from orchestrator.domain.ports.clock import Clock
-from orchestrator.domain.ports.git import Git
+from orchestrator.domain.ports.git import Git, GitError
 from orchestrator.domain.ports.initiatives import InitiativeRepository
 from orchestrator.domain.ports.packages import ProjectPackageRepository
 from orchestrator.domain.ports.repositories import ProjectRepository, RepositoryRepository
@@ -81,6 +84,15 @@ def _hub(ports: PackagePorts, project_id: UUID, repository_id: UUID) -> tuple[Pr
     if repository is None or repository.project_id != project_id:
         raise NotFound(f"no repository {repository_id} in project {project.slug}")
     return project, repository
+
+
+@contextmanager
+def _remote_failures(repository: Repository) -> Iterator[None]:
+    """Every git call inside reports a failure as the remote's refusal of the hub's URL."""
+    try:
+        yield
+    except GitError as error:
+        raise git_failure.remote_failure(error, repository.url) from error
 
 
 def _fetch(
@@ -234,13 +246,14 @@ def install_package(
     project, repository = _hub(ports, project_id, repository_id)
     if not is_valid_folder(path):
         raise Invalid(PATH_RULE)
-    dest, sha = _fetch(ports, project, repository, ref)
     package_file = f"{path}/{rules.PACKAGE_FILE}"
-    text = ports.git.read_file(dest, sha, package_file)
-    if text is None:
-        raise PackageInvalid([PackageProblem(package_file, "file not found")])
-    pkg = rules.parse_package(text, package_file)
-    files, shipped = _load(ports, dest, sha, path, pkg)
+    with _remote_failures(repository):
+        dest, sha = _fetch(ports, project, repository, ref)
+        text = ports.git.read_file(dest, sha, package_file)
+        if text is None:
+            raise PackageInvalid([PackageProblem(package_file, "file not found")])
+        pkg = rules.parse_package(text, package_file)
+        files, shipped = _load(ports, dest, sha, path, pkg)
     _refuse_name_clash(ports, project_id, repository, path, pkg.name)
     existing = ports.packages.get(project_id)
     record = ProjectPackage(

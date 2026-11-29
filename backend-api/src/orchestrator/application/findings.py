@@ -99,6 +99,7 @@ REFUSAL_TEMPLATE_IN_FOLDER = "refusal-template-in-folder"
 REFUSAL_SPEC_MD_MISSING = "refusal-spec-md-missing"
 REFUSAL_MODELS_UNLISTED = "refusal-models-unlisted"
 REFUSAL_MODELS_GATEWAY_UNREACHABLE = "refusal-models-gateway-unreachable"
+REFUSAL_GIT_REMOTE_FAILED = "refusal-git-remote-failed"
 
 #: Reason text -> code, written out so a reworded reason is a visible change here.
 CODE_BY_REASON: Mapping[str, str] = {
@@ -225,6 +226,17 @@ REFUSALS: Mapping[str, CodeEntry] = {
         "A gateway is configured but `GET /v1/models` failed or answered a body that is not a "
         "model list, so the list is unknown; nothing is guessed in its place. Try again, or "
         "check the gateway from the host.",
+        "check",
+    ),
+    REFUSAL_GIT_REMOTE_FAILED: CodeEntry(
+        REFUSAL_GIT_REMOTE_FAILED,
+        "refusal",
+        "the git remote refused or could not be reached",
+        "A git command the request needed failed. The problem's `detail` names the repository "
+        "URL, git's own redacted words and the fix. When the remote refused the credential, the "
+        "instance `GITHUB_TOKEN` is expired, revoked or lacks access to the repository: rotate "
+        "it in the instance `.env` and restart from the deploy folder. Otherwise check the "
+        "repository URL and the backend's network, then retry; nothing was stored.",
         "check",
     ),
 }
