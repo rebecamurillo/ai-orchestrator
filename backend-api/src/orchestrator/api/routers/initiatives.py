@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 
 from orchestrator.api.errors import (
+    HTTP_BAD_GATEWAY,
     HTTP_UNPROCESSABLE_CONTENT,
     PROBLEM_MEDIA_TYPE,
     PROBLEM_SCHEMA_REF,
@@ -49,7 +50,15 @@ OpenPorts = Annotated[OpenInitiativePorts | None, Depends(open_initiative_ports)
 Filter = Annotated[InitiativeFilter, Query(alias="filter")]
 
 
-def _refusals(not_found: str, *, conflict: str | None = None) -> dict[int | str, dict[str, object]]:
+GIT_FAILED = (
+    "A git command failed: the remote refused the credential or could not be reached. "
+    "`detail` names the repository URL, git's redacted words and the fix; nothing was stored."
+)
+
+
+def _refusals(
+    not_found: str, *, conflict: str | None = None, git_failed: str | None = None
+) -> dict[int | str, dict[str, object]]:
     def refusal(description: str) -> dict[str, object]:
         return {
             "model": ProblemDetail,
@@ -63,6 +72,8 @@ def _refusals(not_found: str, *, conflict: str | None = None) -> dict[int | str,
     }
     if conflict is not None:
         answers[HTTP_CONFLICT] = refusal(conflict)
+    if git_failed is not None:
+        answers[HTTP_BAD_GATEWAY] = refusal(git_failed)
     return answers
 
 
@@ -126,6 +137,7 @@ def read_initiative(
     responses=_refusals(
         "No Project has that id.",
         conflict="The slug is held by an open initiative, or the hub refuses the branch.",
+        git_failed=GIT_FAILED,
     ),
 )
 def create_initiative_route(
@@ -180,6 +192,7 @@ def start_next_route(
         "No initiative has that id.",
         conflict="The initiative is cancelled or done, a Run of it is still live, or the hub's"
         " default branch is missing from its remote.",
+        git_failed=GIT_FAILED,
     ),
 )
 def reopen_initiative_route(initiative_id: UUID, body: ReopenIn, ports: WritePorts) -> ReopenOut:

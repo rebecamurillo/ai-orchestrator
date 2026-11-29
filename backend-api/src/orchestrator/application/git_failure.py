@@ -6,6 +6,8 @@ Pure: the adapter has already redacted `GitError.output` (AD-5), so it is carrie
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from orchestrator.domain.errors import RemoteFailure
 from orchestrator.domain.ports.git import GitError
@@ -29,3 +31,12 @@ def remote_failure(error: GitError, url: str) -> RemoteFailure:
     """`error`, said as the remote's refusal of `url`, with the hint its words call for."""
     hint = AUTH_HINT if _REFUSED.search(error.output) else UNREACHABLE_HINT
     return RemoteFailure(url=url, output=error.output, hint=hint)
+
+
+@contextmanager
+def remote_failures(url: str) -> Iterator[None]:
+    """Every git call inside reports a failure as the remote's refusal of `url`."""
+    try:
+        yield
+    except GitError as error:
+        raise remote_failure(error, url) from error

@@ -5636,6 +5636,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description A git command failed: the remote refused the credential or could not be reached. `detail` names the repository URL, git's redacted words and the fix; nothing was stored. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
         };
     };
     read_initiative_api_v1_initiatives__initiative_id__get: {
@@ -5810,6 +5820,16 @@ export interface operations {
             };
             /** @description An id, the `filter` or the body is not valid. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A git command failed: the remote refused the credential or could not be reached. `detail` names the repository URL, git's redacted words and the fix; nothing was stored. */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -15,7 +15,7 @@ from orchestrator.application.use_cases.initiative_advance import advance_initia
 from orchestrator.application.use_cases.initiative_reopen import reopen_initiative
 from orchestrator.domain.entities.run import Run
 from orchestrator.domain.entities.step_run import StepRun
-from orchestrator.domain.errors import Conflict, Invalid, NotFound
+from orchestrator.domain.errors import Conflict, Invalid, NotFound, RemoteFailure
 from orchestrator.domain.ids import new_id
 from orchestrator.domain.ports.git import GitError
 from tests.unit.application.initiative_transition_world import (
@@ -331,12 +331,15 @@ def test_an_existing_base_clone_is_fetched_not_cloned() -> None:
 
 
 def test_a_failing_branch_create_raises_and_stores_no_run() -> None:
+    # Revised for issue 37 (declared 2026-11-29): the raw `GitError` is now a `RemoteFailure`
+    # of the hub's URL carrying git's output; the Run count assertion is unchanged.
     error = GitError(command="push", exit_code=1, output="denied")
     world = TransitionWorld(scripts={"create_remote_branch": [error]})
     parked_spec(world)
 
-    with pytest.raises(GitError):
+    with pytest.raises(RemoteFailure) as caught:
         reopen(world)
 
+    assert (caught.value.url, caught.value.output) == (world.hub.url, "denied")
     assert len(world.runs.runs) == 1
     assert world.initiatives.initiatives[world.initiative_row.id].round == 1

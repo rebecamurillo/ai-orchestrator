@@ -61,6 +61,8 @@ ABOUT_BLANK = "about:blank"
 HTTP_UNPROCESSABLE_CONTENT = 422
 HTTP_BAD_REQUEST = 400
 HTTP_INTERNAL_SERVER_ERROR = 500
+#: The status of a `RemoteFailure`, for the handler and for every route that declares it.
+HTTP_BAD_GATEWAY = int(HTTPStatus.BAD_GATEWAY)
 
 #: The `loc` of a failure that names no field at all — a body that is not an object.
 WHOLE_BODY = "body"
@@ -278,7 +280,7 @@ async def _handle_remote_failure(request: Request, exc: RemoteFailure) -> Respon
     return problem_response(
         ProblemDetail(
             title="git remote failed",
-            status=HTTPStatus.BAD_GATEWAY,
+            status=HTTP_BAD_GATEWAY,
             detail=str(exc),
             instance=request.url.path,
             code=code,

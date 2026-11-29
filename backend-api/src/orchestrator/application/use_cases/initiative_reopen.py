@@ -1,6 +1,7 @@
 """Reopen a conversation step of an initiative as a new round (SPEC CAP-2; AD-37).
 
-The refusals and the branch decision come first and write nothing. The lock is released before
+The refusals and the branch decision come first and write nothing; the branch is created next,
+so a git failure (`RemoteFailure`) leaves every Run as it was. The lock is released before
 any signal: a cancel inserts an advance whose foreign key waits on the initiative's row lock.
 The row is locked again to read the round, and the new Run, the round and the consumed advances
 are stored in one unit of work.
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from orchestrator.application.git_failure import remote_failures
 from orchestrator.application.rules import initiative_transitions as rules
 from orchestrator.application.steps import CONVERSATION_KIND
 from orchestrator.application.templates.inputs import declared_inputs
@@ -67,14 +69,15 @@ def _cancel_live(ports: InitiativePorts, initiative_id: UUID, signal: Signal) ->
 def _create_branch(
     ports: InitiativePorts, project: Project, hub: Repository, initiative: Initiative
 ) -> None:
-    tip = ports.git.ls_remote(hub.url, hub.default_branch)
-    if tip is None:
-        raise Conflict(f"branch {hub.default_branch} is not on the hub's remote")
-    base_dir = _base_dir(ports, project, hub)
-    if not ports.git.base_exists(base_dir):
-        ports.git.clone_base(hub.url, base_dir)
-    ports.git.fetch_base(base_dir, hub.default_branch)
-    ports.branches.create_remote_branch(base_dir, _branch(initiative.slug), tip.sha)
+    with remote_failures(hub.url):
+        tip = ports.git.ls_remote(hub.url, hub.default_branch)
+        if tip is None:
+            raise Conflict(f"branch {hub.default_branch} is not on the hub's remote")
+        base_dir = _base_dir(ports, project, hub)
+        if not ports.git.base_exists(base_dir):
+            ports.git.clone_base(hub.url, base_dir)
+        ports.git.fetch_base(base_dir, hub.default_branch)
+        ports.branches.create_remote_branch(base_dir, _branch(initiative.slug), tip.sha)
 
 
 def _done_steps(ports: InitiativePorts, initiative_id: UUID) -> set[str]:
@@ -134,18 +137,20 @@ def reopen_initiative(
             raise Invalid(rules.REOPEN_NO_REASON)
         index = _spec_index(initiative, step_id)
         hub, project = _hub_and_project(ports, initiative)
-        held = ports.git.ls_remote(hub.url, _branch(initiative.slug)) is not None
+        with remote_failures(hub.url):
+            held = ports.git.ls_remote(hub.url, _branch(initiative.slug)) is not None
     except Exception:
         ports.uow.rollback()
         raise
     branch = rules.BRANCH_ATTACHED if held else rules.BRANCH_CREATED
     ports.uow.commit()
 
+    # Before the cancels: a refusing remote must leave the live Runs as they were.
+    if not held:
+        _create_branch(ports, project, hub, initiative)
     payload = {"reason": rules.REOPEN_REASON, "step": step_id, "branch": branch}
     _cancel_live(ports, initiative_id, Signal(kind="cancel", payload=payload))
     try:
-        if not held:
-            _create_branch(ports, project, hub, initiative)
         return _create(ports, initiative_id, step_id, reason, index)
     except Exception:
         ports.uow.rollback()

@@ -35,7 +35,9 @@ hub branch `spec/{slug}`. `first_message` is the first turn of the first convers
 write it from her request, in her words where she gave them, with the context you hold that
 the persona cannot read (what the application already does, what she ruled out). Keep the
 returned `id`; tell her the initiative exists and give her its page, `<web base>/initiatives/{id}`,
-the link every stop below hands her.
+the link every stop below hands her. When a git command on the hub fails, the tool answers 502
+`refusal-git-remote-failed` (page `errors/refusal-git-remote-failed`) and nothing was created: its
+`detail` names the repository URL, git's redacted words and the fix, and it goes to her as it is.
 
 ## 3. The loop
 
