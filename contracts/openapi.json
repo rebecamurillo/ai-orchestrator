@@ -11518,6 +11518,21 @@
               }
             },
             "description": "An id, the `filter` or the body is not valid."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A git command failed: the remote refused the credential or could not be reached. `detail` names the repository URL, git's redacted words and the fix; nothing was stored."
           }
         },
         "security": [
@@ -11820,6 +11835,21 @@
               }
             },
             "description": "An id, the `filter` or the body is not valid."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A git command failed: the remote refused the credential or could not be reached. `detail` names the repository URL, git's redacted words and the fix; nothing was stored."
           }
         },
         "security": [

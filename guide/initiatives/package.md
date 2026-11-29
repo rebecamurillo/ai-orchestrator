@@ -107,7 +107,8 @@ Run of the initiative, attaches the branch `spec/{slug}` or creates it from the 
 Run with `round` plus one, `first_turn` set to `reason`, and `round_steps` set to the step and every later conversation step of that
 workflow not yet done. It answers 201 `{run_id, round}`; 404 for an unknown initiative; 409 for a cancelled or done initiative, a Run
 that is still live, or a hub whose default branch is missing from its remote; 422 for an empty reason or a `step` that is not a
-conversation step of the frozen sequence. It has no MCP tool.
+conversation step of the frozen sequence. When a git command fails it answers 502 `refusal-git-remote-failed` (page
+`errors/refusal-git-remote-failed`) before it cancels any Run, and stores nothing. It has no MCP tool.
 
 ## Upgrades
 

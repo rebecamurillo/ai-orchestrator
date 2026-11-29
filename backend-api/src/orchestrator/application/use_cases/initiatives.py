@@ -2,9 +2,10 @@
 
 A create pushes `spec/{slug}` on the hub, then inserts the initiative and its spec Run in one
 unit of work; when `create_run` refuses, nothing is committed and the branch this call made is
-deleted. A cancel locks the initiative first, cancels every live Run through `handle_signal`
-(its own unit of work, then the kill and worktree removal of its cancel plan), then deletes the
-branch once every Run has ended.
+deleted. A git failure before the branch exists is a `RemoteFailure` and stores nothing. A cancel
+locks the initiative first, cancels every live Run through `handle_signal` (its own unit of work,
+then the kill and worktree removal of its cancel plan), then deletes the branch once every Run
+has ended.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
+from orchestrator.application.git_failure import remote_failures
 from orchestrator.application.templates.inputs import declared_inputs
 from orchestrator.application.templates.lines import load_with_lines
 from orchestrator.application.use_cases import templates as template_use_cases
@@ -162,15 +164,16 @@ def create_initiative(
     _require_text(first_message, "first_message")
     package, hub = _hub_of(ports, project)
     slug = slugify(name)
-    _refuse_taken_slug(ports, hub, slug)
-    tip = ports.git.ls_remote(hub.url, hub.default_branch)
-    if tip is None:
-        raise Conflict(f"branch {hub.default_branch} is not on the hub's remote")
     base_dir = _base_dir(ports, project, hub)
-    if not ports.git.base_exists(base_dir):
-        ports.git.clone_base(hub.url, base_dir)
-    ports.git.fetch_base(base_dir, hub.default_branch)
-    ports.branches.create_remote_branch(base_dir, _branch(slug), tip.sha)
+    with remote_failures(hub.url):
+        _refuse_taken_slug(ports, hub, slug)
+        tip = ports.git.ls_remote(hub.url, hub.default_branch)
+        if tip is None:
+            raise Conflict(f"branch {hub.default_branch} is not on the hub's remote")
+        if not ports.git.base_exists(base_dir):
+            ports.git.clone_base(hub.url, base_dir)
+        ports.git.fetch_base(base_dir, hub.default_branch)
+        ports.branches.create_remote_branch(base_dir, _branch(slug), tip.sha)
 
     now = ports.clock.now()
     initiative = Initiative(

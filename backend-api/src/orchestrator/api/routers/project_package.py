@@ -13,6 +13,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 
 from orchestrator.api.errors import (
+    HTTP_BAD_GATEWAY,
     HTTP_UNPROCESSABLE_CONTENT,
     PROBLEM_MEDIA_TYPE,
     PROBLEM_SCHEMA_REF,
@@ -30,7 +31,6 @@ router = APIRouter(tags=["projects"])
 
 HTTP_NOT_FOUND = 404
 HTTP_CONFLICT = 409
-HTTP_BAD_GATEWAY = 502
 
 Ports = Annotated[PackagePorts, Depends(package_ports)]
 
