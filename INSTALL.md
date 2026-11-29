@@ -71,12 +71,14 @@ prints:
 ```
   Web UI     http://127.0.0.1:4321
   API        http://127.0.0.1:8000   (Authorization: Bearer <token>)
-  Login      <ORCHESTRATOR_TOKEN>
+  Login      ORCHESTRATOR_TOKEN in /path/to/ai-orchestrator/.env
+             show it: ./install.sh token --show
 ```
 
-That token is the one credential of the whole system: the web login and the API bearer. It
-lives in `.env` (mode 600) next to `install.sh`. Open `http://127.0.0.1:4321/login` and
-paste it.
+The banner never prints the token, so a captured log does not hold it. The token is the one
+credential of the whole system: the web login and the API bearer. It lives in `.env` (mode
+600) next to `install.sh`; `./install.sh token --show` prints it, and nothing else in the
+installer does. Open `http://127.0.0.1:4321/login` and paste it.
 
 Unattended, from a provisioning script:
 
@@ -431,6 +433,7 @@ From the deploy folder:
 ./install.sh logs                # follow the orchestrator's output
 ./install.sh doctor              # read-only health checks; non-zero on any `fail`
 ./install.sh diagnose            # a redacted report (diagnostics/<timestamp>.md) to attach to a bug report
+./install.sh token --show        # print the login token (ORCHESTRATOR_TOKEN); without --show, only where it is stored
 ./install.sh stop                # stop, keeping every volume
 ./install.sh start               # start again; also applies a changed .env
 ./install.sh start --with-docker # add a Docker daemon for Runs whose commands run `docker compose` (privileged sidecar — read guide host/docker-for-runs first)

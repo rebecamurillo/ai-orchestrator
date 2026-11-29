@@ -12,6 +12,7 @@ Local agent on the host or the user only.
 ./install.sh logs                # follow the orchestrator's output
 ./install.sh doctor              # read-only health checks; non-zero on any `fail`
 ./install.sh diagnose            # a redacted report to attach to a bug report
+./install.sh token --show        # print the login token (ORCHESTRATOR_TOKEN); without --show, only where it is stored
 ./install.sh harness claude --subscription   # Claude Max/Pro login instead of an API key
 ./install.sh stop                # stop, keeping every volume
 ./install.sh start               # start again
