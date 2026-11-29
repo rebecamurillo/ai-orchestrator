@@ -23,7 +23,12 @@ and the group's answer means what it says on both platforms.
 caller's mapping and adds exactly five names read from *this* process's own environment —
 `PATH`, `HOME`, `LANG`, plus the fixed `TERM=dumb` and `GIT_TERMINAL_PROMPT=0` — and nothing
 else the orchestrator holds (a database URL, a gateway key, `GITHUB_TOKEN`) ever reaches a
-child this way.
+child this way. The sixth name, `ORCH_PROCESS_SCOPE`, is minted per `start` and holds
+nothing the orchestrator owns.
+
+**Why the group is not the end of it.** A descendant that leads a session of its own is
+outside the group (issue #33); every `kill_group` of a group this process started also ends
+whatever still carries that start's `ORCH_PROCESS_SCOPE` (`descendants.py`).
 """
 
 from __future__ import annotations
@@ -39,6 +44,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from orchestrator.domain.ports.process import Handle, Outcome
+from orchestrator.infrastructure.process import descendants
 
 #: Seconds a group is given to leave on its own after `SIGTERM`, before `SIGKILL` (AD-14).
 GRACE_SECONDS = 10.0
@@ -73,6 +79,8 @@ class _Child:
     log_path: Path
     #: Seconds of inactivity before the stall detector fires; `None` disables stall checks.
     stall_min_s: float | None
+    #: The `ORCH_PROCESS_SCOPE` value every descendant of this start inherited.
+    marker: str
 
 
 #: Every child *this operating-system process* forked, by the process group it leads.
@@ -103,11 +111,12 @@ class RealProcessRunner:
         stall_min: float | None = None,
     ) -> Handle:
         log_path.parent.mkdir(parents=True, exist_ok=True)
+        marker = descendants.new_marker()
         with log_path.open("ab") as log_file:
             popen = subprocess.Popen(
                 cmd,
                 cwd=str(cwd) if cwd is not None else None,
-                env=_child_env(env),
+                env=_child_env(env, marker),
                 stdout=log_file,
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
@@ -122,6 +131,7 @@ class RealProcessRunner:
                 cwd=cwd,
                 log_path=log_path,
                 stall_min_s=stall_min * 60 if stall_min is not None else None,
+                marker=marker,
             ),
         )
         return Handle(pid=popen.pid, pgid=pgid)
@@ -183,18 +193,24 @@ class RealProcessRunner:
             _forget(handle.pgid)
 
     def kill_group(self, pgid: int) -> None:
-        if not _signal_group(pgid, signal.SIGTERM):
-            return
-        if not _left_within_the_grace(pgid):
-            _signal_group(pgid, signal.SIGKILL)
-        # every path ends here, so no `kill_group` leaves a zombie of its own behind —
-        # not the `SIGKILL` one, and not the Darwin one, where `EPERM` says "gone" of a
-        # child this process has not collected yet
-        _reap(pgid, timeout=REAP_SECONDS)
+        if _signal_group(pgid, signal.SIGTERM):
+            if not _left_within_the_grace(pgid):
+                _signal_group(pgid, signal.SIGKILL)
+            # every path ends here, so no `kill_group` leaves a zombie of its own behind —
+            # not the `SIGKILL` one, and not the Darwin one, where `EPERM` says "gone" of a
+            # child this process has not collected yet
+            _reap(pgid, timeout=REAP_SECONDS)
+        # a group already gone can still have left a descendant in a session of its own
+        child = _child_of(pgid)
+        if child is not None:
+            descendants.end_marked(
+                child.marker, grace_seconds=GRACE_SECONDS, poll_seconds=POLL_SECONDS
+            )
 
 
-def _child_env(caller_env: Mapping[str, str]) -> dict[str, str]:
-    """The caller's own variables, plus the five names never read from `os.environ` beyond."""
+def _child_env(caller_env: Mapping[str, str], marker: str) -> dict[str, str]:
+    """The caller's own variables, the five names never read from `os.environ` beyond, and
+    the marker every descendant of this start inherits."""
     return {
         **caller_env,
         "PATH": os.environ.get("PATH") or _DEFAULT_PATH,
@@ -202,6 +218,7 @@ def _child_env(caller_env: Mapping[str, str]) -> dict[str, str]:
         "LANG": os.environ.get("LANG") or _DEFAULT_LANG,
         "TERM": _TERM,
         "GIT_TERMINAL_PROMPT": _GIT_TERMINAL_PROMPT,
+        descendants.MARKER_NAME: marker,
     }
 
 

@@ -64,7 +64,8 @@ class ProcessRunner(Protocol):
 
         `env` is exactly what the caller passes, plus the runner's own `PATH`, `HOME`,
         `LANG`, `TERM` and `GIT_TERMINAL_PROMPT` — the orchestrator's own environment is
-        never inherited beyond those five names.
+        never inherited beyond those five names — and `ORCH_PROCESS_SCOPE`, a value minted
+        for this start alone, by which `kill_group` finds the descendants that left the group.
 
         `timeout_min=None` means no wall-clock deadline; the process runs until it exits
         naturally or `stall_min` fires.  `stall_min=None` means no stall detection.
@@ -82,6 +83,9 @@ class ProcessRunner(Protocol):
 
     def kill_group(self, pgid: int) -> None:
         """`SIGTERM`, ten seconds, `SIGKILL` — the same sequence `wait` uses on expiry.
+
+        It reaches the group and every descendant of the start that led it, including one
+        that left the group for a session of its own; `wait` calls it on every way out.
 
         A group that is already gone is not a failure: this returns cleanly either way,
         which is what lets `cancel` and a timeout race each other safely (AD-13).
