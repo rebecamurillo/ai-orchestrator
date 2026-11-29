@@ -6994,6 +6994,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description A git command failed: the remote refused the credential or could not be reached. `detail` names the repository URL, git's redacted words and the fix. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
         };
     };
     remove_package_api_v1_projects__project_id__package_delete: {

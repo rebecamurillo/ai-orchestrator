@@ -5,7 +5,7 @@ web-client prints `detail` verbatim and puts each `errors[]` entry beside the fi
 `path` names, so the shape is a contract and not a convenience: a router that answered with
 a bare `{"detail": ...}` would be invisible to that rendering.
 
-Six things can go wrong, and each has exactly one handler here:
+Seven things can go wrong, and each has exactly one handler here:
 
 - `Problem` — raised by a router or a dependency that already knows the status it wants.
 - `RequestValidationError` — Pydantic refused the request; FastAPI's own `loc`/`msg` shape
@@ -17,6 +17,8 @@ Six things can go wrong, and each has exactly one handler here:
   different shape.
 - `DomainError` — a use case reported a described outcome. `domain/` may not import
   `fastapi` (AD-2), so this module is the single place that knows the status of each kind.
+- `RemoteFailure` — a git remote refused or was unreachable: 502 with the `code` and `guide`
+  of its refusal entry.
 - `Exception` — anything left is a bug. It is still answered as a problem document, with
   the traceback in the log and nothing of it in the body; the alternative is Starlette's
   `text/plain` 500, which is exactly the shape the Schemathesis gate exists to catch.
@@ -40,7 +42,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
 from orchestrator.application import findings
-from orchestrator.domain.errors import Conflict, DomainError, Forbidden, Invalid, NotFound
+from orchestrator.domain.errors import (
+    Conflict,
+    DomainError,
+    Forbidden,
+    Invalid,
+    NotFound,
+    RemoteFailure,
+)
 
 log = structlog.get_logger(__name__)
 
@@ -263,6 +272,21 @@ async def _handle_domain_error(request: Request, exc: DomainError) -> Response:
     )
 
 
+async def _handle_remote_failure(request: Request, exc: RemoteFailure) -> Response:
+    """The git remote refused or was unreachable: a bad gateway, with the code that has a page."""
+    code = findings.REFUSAL_GIT_REMOTE_FAILED
+    return problem_response(
+        ProblemDetail(
+            title="git remote failed",
+            status=HTTPStatus.BAD_GATEWAY,
+            detail=str(exc),
+            instance=request.url.path,
+            code=code,
+            guide=findings.guide_id(code),
+        )
+    )
+
+
 async def _handle_response_validation_error(
     request: Request, exc: ResponseValidationError
 ) -> Response:
@@ -300,6 +324,7 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ResponseValidationError, _handle_response_validation_error)
     app.add_exception_handler(StarletteHTTPException, _handle_http_exception)
     app.add_exception_handler(DomainError, _handle_domain_error)
+    app.add_exception_handler(RemoteFailure, _handle_remote_failure)
     # Starlette's own server-error hook: it sends this response and then re-raises so the
     # process still logs the failure
     app.add_exception_handler(Exception, _handle_unexpected)

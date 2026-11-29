@@ -32,3 +32,17 @@ class Forbidden(DomainError):
 
 class Invalid(DomainError):
     """The request's content breaks a rule the schema alone cannot express."""
+
+
+class RemoteFailure(DomainError):
+    """A git remote refused or could not be reached while a use case served a request.
+
+    `output` is git's own sentence, already redacted by the adapter (AD-5); `hint` is what the
+    operator can do about it.
+    """
+
+    def __init__(self, *, url: str, output: str, hint: str) -> None:
+        super().__init__(f"git failed against {url}: {output}. {hint}")
+        self.url = url
+        self.output = output
+        self.hint = hint

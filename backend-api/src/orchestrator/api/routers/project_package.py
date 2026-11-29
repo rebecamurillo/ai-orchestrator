@@ -30,6 +30,7 @@ router = APIRouter(tags=["projects"])
 
 HTTP_NOT_FOUND = 404
 HTTP_CONFLICT = 409
+HTTP_BAD_GATEWAY = 502
 
 Ports = Annotated[PackagePorts, Depends(package_ports)]
 
@@ -53,6 +54,10 @@ INSTALL_REFUSALS = {
         "of the same name."
     ),
     HTTP_UNPROCESSABLE_CONTENT: INVALID,
+    HTTP_BAD_GATEWAY: _refusal(
+        "A git command failed: the remote refused the credential or could not be reached. "
+        "`detail` names the repository URL, git's redacted words and the fix."
+    ),
 }
 READ_REFUSALS = {HTTP_NOT_FOUND: NOT_FOUND, HTTP_UNPROCESSABLE_CONTENT: INVALID}
 REMOVE_REFUSALS = {
