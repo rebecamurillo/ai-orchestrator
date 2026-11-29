@@ -52,7 +52,7 @@ different version than the one it starts.
 
 ```bash
 docker login ghcr.io -u <your-github-user>        # the token is the password
-docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.6 kit bootstrap | tar x
+docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.7 kit bootstrap | tar x
 cd ai-orchestrator
 ./install.sh
 ```
@@ -126,7 +126,7 @@ For developing the orchestrator itself, or for building the images on this machi
 ```bash
 ./install.sh doctor                     # one ok / warn / fail line per check; every fail ends with its fix
 ./install.sh status                     # docker compose ps for this stack
-curl -fs http://127.0.0.1:8000/healthz  # {"status":"ok","version":"1.0.0-beta.6"}
+curl -fs http://127.0.0.1:8000/healthz  # {"status":"ok","version":"1.0.0-beta.7"}
 ```
 
 `doctor` changes nothing and prints no secret, so its output is safe to paste into a bug
