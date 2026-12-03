@@ -88,6 +88,12 @@ NO_BRANCH = "git.submodule declares a workdir with no branch"
 UPDATE_FAILED = "submodule update failed"
 CHECKOUT_FAILED = "submodule checkout failed: {path}"
 
+#: The same stops when git was stopped for outliving its timeout rather than refused: the
+#: sentence names it so the Operator reads `retry` as the fix, not a setting (issue #50).
+#: The park kind is unchanged; a kind of its own is the spine's to decide (AD-13).
+UPDATE_TIMED_OUT = "submodule update timed out after {seconds} s"
+CHECKOUT_TIMED_OUT = "submodule checkout timed out after {seconds} s: {path}"
+
 
 class GitSubmoduleExecutor:
     """Materialise the worktree's submodules, or put one of them on a branch."""
@@ -118,6 +124,9 @@ def _update(ctx: StepContext, worktree: Path) -> StepResult:
     try:
         paths = ctx.ports.git.submodule_update(worktree)
     except GitError as error:
+        if error.timeout_seconds is not None:
+            reason = UPDATE_TIMED_OUT.format(seconds=error.timeout_seconds)
+            return _park(ctx, reason, output=error.output)
         return _park(ctx, UPDATE_FAILED, output=error.output)
     if not paths:
         return StepResult(status="done", gate=ctx.row.gate, reason=NOTHING_TO_INITIALIZE)
@@ -138,6 +147,9 @@ def _checkout(
     try:
         sha = ctx.ports.git.submodule_checkout(worktree, workdir, branch, base)
     except GitError as error:
+        if error.timeout_seconds is not None:
+            reason = CHECKOUT_TIMED_OUT.format(seconds=error.timeout_seconds, path=workdir)
+            return _park(ctx, reason, output=error.output)
         return _park(ctx, CHECKOUT_FAILED.format(path=workdir), output=error.output)
     if sha is None:
         return _park(ctx, NOT_A_SUBMODULE.format(path=workdir))

@@ -42,6 +42,7 @@ class GitRecorder:
             try:
                 answer = attribute(*args, **kwargs)
             except GitError as error:
+                self.lines.append(f"{INDENT}$ {error.command}")
                 self.lines.append(f"{INDENT}error · exit {error.exit_code}")
                 self.lines.extend(f"{INDENT}{line}" for line in error.output.splitlines())
                 raise
