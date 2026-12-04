@@ -97,10 +97,14 @@ class SubmoduleCommands:
         `not an initialized submodule` stop exists to prevent.
 
         Idempotent by construction: `update` re-runs to the same recorded commits, and the
-        listing after it is the same listing.
+        listing after it is the same listing. One state `update` does not repair is finished
+        here: a member whose checkout a stopped update never ran (issue #50).
         """
         self._run("-C", str(worktree), *NO_HOOKS, "submodule", "update", "--init", "--recursive")
-        return tuple(_initialized(self._attempt, worktree, recursive=True))
+        paths = tuple(_initialized(self._attempt, worktree, recursive=True))
+        for path in paths:
+            _finish_checkout(self, worktree / path)
+        return paths
 
     def submodule_path(self: _Runner, worktree: Path, workdir: str) -> str | None:
         """The initialized submodule at `workdir`, normalised — or `None`. Reads only.
@@ -246,6 +250,23 @@ class SubmoduleCommands:
                 if path:
                     paths.append(path)
         return tuple(paths)
+
+
+def _finish_checkout(runner: _Runner, submodule: Path) -> None:
+    """Check out HEAD in a submodule that has no index at all.
+
+    A submodule is cloned without a checkout and then checked out to the gitlink; an update
+    stopped between the two leaves HEAD at the gitlink and no index. `update` skips such a
+    member because its HEAD already matches, and the hub then reads it as modified content.
+    The absent index is the test because it is that state and nothing else: a member an
+    agent changed has an index, and its work is never reset here.
+    """
+    index = runner._attempt(
+        "-C", str(submodule), "rev-parse", "--path-format=absolute", "--git-path", "index"
+    )
+    if index is None or Path(index.strip()).exists():
+        return
+    runner._run("-C", str(submodule), *NO_HOOKS, "reset", "--hard", "--quiet", "HEAD")
 
 
 def _submodule_dir(attempt: _Attempt, worktree: Path, workdir: str) -> Path | None:

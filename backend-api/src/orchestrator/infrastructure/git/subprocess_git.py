@@ -21,8 +21,14 @@ executable bit and the package directory may be read-only, so the script is copi
 adapter into a 0700 file in a private temporary directory.
 
 **Every failure is a `GitError` whose output is redacted**, and a command that outlives its
-timeout is a failure with `timeout after {n} s` — not a process left running and not an
-exception the caller cannot report. A `url` and a `default_branch` are values the Operator
+timeout is a failure with `timeout after {n} s` followed by whatever it wrote — not a process
+group left running (`group_process.py`) and not an exception the caller cannot report.
+
+**A stalled transfer fails on git's own terms first** (issue #50). A command that moves
+objects carries `http.lowSpeedLimit` / `http.lowSpeedTime`, so an HTTPS transfer that stays
+under the rate fails with git's message well inside the timeout. `-c` reaches the clones
+`git submodule` starts through `GIT_CONFIG_PARAMETERS`. It aborts; nothing here retries
+(hard rule 7). A `url` and a `default_branch` are values the Operator
 typed, so they are passed after `--`: without it a value beginning with `-` would be read as
 a git option rather than as the operand it is.
 """
@@ -31,7 +37,6 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
 import tempfile
 import time
 import weakref
@@ -39,6 +44,7 @@ from pathlib import Path
 
 from orchestrator.domain.ports.git import CloneResult, GitError, RemoteRef
 from orchestrator.infrastructure.git.analysis import AnalysisCommands
+from orchestrator.infrastructure.git.group_process import GroupTimedOut, run_in_group
 from orchestrator.infrastructure.git.remote_branches import RemoteBranchesMixin
 from orchestrator.infrastructure.git.submodules import SubmoduleCommands
 from orchestrator.infrastructure.git.worktrees import WorktreeCommands
@@ -49,6 +55,23 @@ TIMEOUT_SECONDS = 120
 
 #: The exit code reported for a command that never exited.
 TIMEOUT_EXIT_CODE = -1
+
+#: git's own abort for a stalled HTTP(S) transfer: under this many bytes a second for this
+#: many seconds is a failure. Constants, as `TIMEOUT_SECONDS` is.
+LOW_SPEED_LIMIT_BYTES = 1000
+LOW_SPEED_TIME_SECONDS = 30
+LOW_SPEED = (
+    "-c",
+    f"http.lowSpeedLimit={LOW_SPEED_LIMIT_BYTES}",
+    "-c",
+    f"http.lowSpeedTime={LOW_SPEED_TIME_SECONDS}",
+)
+
+#: The subcommands that move objects. `ls-remote` reads refs only and stays as it was.
+TRANSFERS = frozenset({"clone", "fetch", "pull", "push", "submodule"})
+
+#: The global options this adapter passes that take the next argument as their value.
+VALUED_OPTIONS = frozenset({"-C", "-c"})
 
 #: The variable `askpass.sh` reads, and the only place the token exists at run time.
 ASKPASS_TOKEN_VAR = "ORCHESTRATOR_GIT_TOKEN"
@@ -116,6 +139,22 @@ def command_environment(askpass: Path, home: Path, token: str) -> dict[str, str]
     if allowed:
         environment[GIT_ALLOW_PROTOCOL_VAR] = allowed
     return environment
+
+
+def network_options(arguments: tuple[str, ...]) -> tuple[str, ...]:
+    """`LOW_SPEED` when the subcommand moves objects, else nothing."""
+    index = 0
+    while index < len(arguments) and arguments[index] in VALUED_OPTIONS:
+        index += 2
+    if index < len(arguments) and arguments[index] in TRANSFERS:
+        return LOW_SPEED
+    return ()
+
+
+def timeout_output(seconds: int, written: str) -> str:
+    """The timeout line, then what the command wrote before it was stopped."""
+    line = f"timeout after {seconds} s"
+    return f"{line}\n{written.strip()}" if written.strip() else line
 
 
 def tree_bytes(root: Path) -> int:
@@ -298,23 +337,23 @@ class SubprocessGit(AnalysisCommands, WorktreeCommands, SubmoduleCommands, Remot
 
     def _run(self, *arguments: str) -> str:
         """One git command. A non-zero exit and a timeout are both a redacted `GitError`."""
-        command = self._command(arguments)
+        command = self._command((*network_options(arguments), *arguments))
         shown = redact(" ".join(command), self._token)
         try:
-            completed = subprocess.run(  # fixed argv, no shell
+            completed = run_in_group(
                 command,
-                env=command_environment(self._askpass, self._home, self._token),
-                capture_output=True,
-                text=True,
-                timeout=self._timeout,
-                check=False,
+                command_environment(self._askpass, self._home, self._token),
+                self._timeout,
             )
-        except subprocess.TimeoutExpired as error:
-            raise GitError(
+        except GroupTimedOut as error:
+            timed_out = GitError(
                 command=shown,
                 exit_code=TIMEOUT_EXIT_CODE,
-                output=f"timeout after {self._timeout} s",
-            ) from error
+                output=redact(timeout_output(self._timeout, error.output), self._token),
+            )
+            # what lets a row name the timeout rather than read it as a refusal
+            timed_out.timeout_seconds = self._timeout
+            raise timed_out from error
         if completed.returncode != 0:
             raise GitError(
                 command=shown,

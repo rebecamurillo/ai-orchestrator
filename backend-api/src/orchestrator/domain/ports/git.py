@@ -87,6 +87,8 @@ class GitError(Exception):
     — which is exactly what the clone check does — cannot leak one.
     """
 
+    timeout_seconds: int | None = None
+
     def __init__(self, *, command: str, exit_code: int, output: str) -> None:
         super().__init__(f"{command} exited {exit_code}: {output}")
         self.command = command
