@@ -223,9 +223,10 @@ def _skip_epic(
 
 
 def _budget_raise(
-    ports: WriterPorts, _run: Run, _rows: Sequence[StepRun], park_row: StepRun | None, s: Signal
+    ports: WriterPorts, run: Run, _rows: Sequence[StepRun], park_row: StepRun | None, s: Signal
 ) -> Effect:
-    """The budget rises. A row that was `blocked | checkpoint` keeps the Run parked there;
+    """The budget rises. A row that was `blocked | checkpoint` keeps the Run parked there,
+    under that stop's own reason;
     any other parked row resumes from itself — a Retry for the one AD-13 leaves `error`, a
     step-over to the next row for the one it leaves `done`.
 
@@ -248,8 +249,22 @@ def _budget_raise(
         # and no row to resume from; `next_row` starts the plan, as it does from `queued`.
         return Effect(run_update=update)
     if park_row.status in ("blocked", "checkpoint"):
-        return Effect(run_update={**update, "park_kind": park_row.status}, resume=False)
+        held = {"park_kind": park_row.status, "park_reason": _routed_reason(ports, run, park_row)}
+        return Effect(run_update={**update, **held}, resume=False)
     return Effect(run_update=update, finished=not resume_from(ports, park_row))
+
+
+def _routed_reason(ports: WriterPorts, run: Run, park_row: StepRun) -> str | None:
+    """The reason of the stop the budget park was written over (issue #46).
+
+    `budget_second_record` overwrote `park_reason` with the budget sentence; the routed stop's
+    own words survive only on its gate record. A Run with no such record (parked by an older
+    backend) keeps the reason it has.
+    """
+    for line in reversed(ports.records.list_for_run(run.id)):
+        if line.event == park_row.status and line.path == park_row.path:
+            return line.text
+    return run.park_reason
 
 
 def _cancel(
