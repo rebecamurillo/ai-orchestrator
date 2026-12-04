@@ -31,12 +31,12 @@ wrote.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import structlog
 
-from orchestrator.application.rules.protected_paths import uncommitted
-from orchestrator.application.steps import agent_answer, agent_tail, records
+from orchestrator.application.rules.protected_paths import uncommitted, untracked
+from orchestrator.application.steps import agent_answer, agent_tail, gate_verdict, records
 from orchestrator.application.steps.context import (
     StepContext,
     redispatched,
@@ -46,7 +46,11 @@ from orchestrator.application.steps.context import (
     resolved_text,
 )
 from orchestrator.application.story_file import after_verify
-from orchestrator.application.templates.agent_row import SPEC_FOLDER_KEY, STORY_ID_KEY
+from orchestrator.application.templates.agent_row import (
+    EXPECT_KEY,
+    SPEC_FOLDER_KEY,
+    STORY_ID_KEY,
+)
 from orchestrator.domain.entities.run_records import ROOT_PATH
 from orchestrator.domain.ports.git import GitError
 from orchestrator.domain.values import Park, StepResult
@@ -81,7 +85,11 @@ def writes(ctx: StepContext, *, moves_only: bool = False) -> StepResult | None:
 
 def _write_and_commit(ctx: StepContext, *, moves_only: bool) -> None:
     """The phase itself. Every git call it makes is inside `writes`'s one `except`."""
-    moved = (*agent_answer.archive_with_answer(ctx), *agent_answer.archive_ambiguous(ctx))
+    moved = (
+        *agent_answer.archive_with_answer(ctx),
+        *agent_answer.archive_ambiguous(ctx),
+        *_cleared_gate_result(ctx),
+    )
     written: tuple[str | None, ...] = (
         () if moves_only else (_context_document(ctx), _verify_failure(ctx))
     )
@@ -118,6 +126,33 @@ def _staged(status: str, targets: Sequence[str]) -> bool:
     commit of nothing whenever a target's `stage` was a no-op (`GitError`: nothing added)."""
     names = frozenset(targets)
     return any(change.path in names for change in uncommitted(status))
+
+
+def _cleared_gate_result(ctx: StepContext) -> tuple[str, ...]:
+    """A `spec-gate` row's own result files, removed before it dispatches — the paths to
+    stage, which leave out any git never tracked (`agent_answer.archive_with_answer`'s rule).
+
+    The result is committed on the branch, so a later round, a `retry` or an Operator's
+    *Retry* finds the earlier verdict in the tree; an attempt that wrote nothing was routed
+    on it, and a stale `pass` opened the build (#48). Cleared, a missing result takes the
+    `no story file` route. Only the declared `expect.files`: FR-16's fallback glob matches
+    Story files, which are inputs. Runs after the archives, so an Answer's file is moved,
+    not lost.
+    """
+    if ctx.row.role != gate_verdict.SPEC_GATE_ROLE:
+        return ()
+    expect = ctx.with_resolved.get(EXPECT_KEY)
+    declared = expect.get(agent_tail.EXPECT_FILES) if isinstance(expect, Mapping) else None
+    if not declared:
+        return ()
+    workspace = require_workspace(ctx, ctx.cwd)
+    found = sorted({path for pattern in declared for path in workspace.glob(str(pattern))})
+    if not found:
+        return ()
+    never_tracked = untracked(ctx.ports.git.status(require_cwd(ctx)))
+    for path in found:
+        workspace.remove(path)
+    return tuple(path for path in found if path not in never_tracked)
 
 
 def _verify_failure(ctx: StepContext) -> str | None:

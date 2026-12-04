@@ -137,6 +137,12 @@ steps:
       success: [pass, fail]
       blocked: [blocked]
     gate: liveness
+  # Issue #48, 2026-12-03: the gate's result is cleared before it dispatches, so what the
+  # gate writes is always a change and reaches the branch only through this commit.
+  - id: commit-gate
+    uses: git.commit
+    with: { message: "gate result" }
+    gate: deterministic
   - id: push
     uses: git.push
     with: { branch: '{{branch}}' }
