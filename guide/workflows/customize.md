@@ -123,16 +123,16 @@ A step with no `gate` still runs, and is reported `unvalidated` — never shown 
 
 | Kind | `with` keys | What it does |
 | --- | --- | --- |
-| `run:` (shell) | — | Runs the command in the Run's worktree with the Project's env. A command that resolves empty plans the row `skipped` |
-| `agent` | `harness`, `model`, `workdir`, and one dispatch form: `skill` (+ `args`, `prompt_extra`), `prompt`, or `prompt_file` | Dispatches a coding agent |
+| `run:` (shell) | — | Runs the command in the Run's worktree with the Project's env. The orchestrator fetches the origin first, so `origin/*` refs are current on every run and every retry. A command that resolves empty plans the row `skipped` |
+| `agent` | `harness`, `model`, `workdir`, and one dispatch form: `skill` (+ `args`, `prompt_extra`), `prompt`, or `prompt_file` | Dispatches a coding agent. The orchestrator fetches the origin before each dispatch; the agent holds no git credential, so its prompt must not tell it to `git fetch` or push — it reads `origin/*` as already fetched |
 | `checkpoint` | `when` | Stops the Run for a human; a falsy `when` plans it `skipped` |
 | `template` | `name`, `version` (omit to follow latest), `inputs` | Calls another template. No `timeout_min`/`on_fail` on the call itself |
 | `git.worktree` | `base`, `branch`, `mode` | Opens the Run's worktree |
 | `git.sync` | — | Fetch and fast-forward |
-| `git.merge` | `from` | Merges `origin/{from}` into the Run's branch |
+| `git.merge` | `from` | Merges `origin/{from}` into the Run's branch, first fast-forwarding that branch to its origin head when it is strictly behind; a branch with commits of its own is merged as it stands |
 | `git.submodule` | none or `update`, **or** `workdir` + `branch` (+ `base`) | Init/update submodules, or check out a branch inside one |
 | `git.commit` | `message`, `workdir` | Commits (the protected-path check runs here) |
-| `git.push` | `branch`, `workdir`, `allow_default_branch` | Pushes; refuses the default branch unless `allow_default_branch: true` in an `interactive` template on an attached worktree. A step-level `retry: {max: 1-3, sync_first: true}` syncs and pushes again after a rejection, each try in the step log |
+| `git.push` | `branch`, `workdir`, `allow_default_branch` | Pushes; refuses the default branch unless `allow_default_branch: true` in an `interactive` template on an attached worktree. A step-level `retry: {max: 1-3, sync_first: true}` syncs and pushes again after a rejection, each try in the step log. The sync only fast-forwards: a branch holding commits the moved origin lacks (a merge commit included) still parks `push_rejected` |
 | `pr.link` | `branch` | Records the compare URL |
 | `bmad.install` | — | Installs the BMAD method into the worktree |
 
