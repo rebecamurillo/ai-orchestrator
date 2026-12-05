@@ -95,7 +95,9 @@ not watching:
    `install_command`, then `unit_test_command` as the baseline. A red baseline fails the Run
    there, before any agent spends anything.
 2. For each story, an agent is dispatched into the worktree with the project context and the
-   `env_vars`. It commits its own work. It never pushes and never holds a git credential.
+   `env_vars`. It commits its own work. It never pushes, never fetches and never holds a git
+   credential: the orchestrator fetches the origin before every agent and `run:` step, so
+   `origin/*` in the worktree is already current.
 3. After each attempt the orchestrator diffs exactly what the agent changed against the
    frozen set from `test_globs` plus the four anchors, then runs `unit_test_command` again.
 4. The Run **stops for a human** (`needs_you`) on: a frozen file touched (`protected_path`),

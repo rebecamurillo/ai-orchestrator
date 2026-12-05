@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from orchestrator.application.steps import remote_refs
 from orchestrator.application.steps.context import StepContext, log_path
 from orchestrator.application.steps.registry import register
 from orchestrator.application.templates.plan_model import (
@@ -71,6 +72,9 @@ class ShellExecutor:
         process = ctx.ports.process
         if process is None:
             raise RuntimeError(NO_RUNNER)
+        refused = remote_refs.refresh(ctx)
+        if refused is not None:
+            return refused
         cwd = Path(ctx.cwd) if ctx.cwd is not None else None
         handle = process.start(command, cwd=cwd, env={}, timeout_min=timeout_min, log_path=log)
         outcome = process.wait(handle)
