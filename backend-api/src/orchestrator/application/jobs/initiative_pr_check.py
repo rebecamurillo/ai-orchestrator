@@ -28,7 +28,7 @@ COMPARE_URL_PATTERN = re.compile(
 UNREADABLE = "GitHub unreadable"
 UNPARSABLE = "unparsable compare url"
 
-PullRequestKey = tuple[str, str, str]
+PullRequestKey = tuple[str, str, str, str]  # owner, repo, base, branch
 
 
 @dataclass(frozen=True)
@@ -76,17 +76,26 @@ def _build_keys(ports: InitiativePrCheckPorts, initiative: Initiative) -> list[P
                 initiative_id=str(initiative.id),
             )
             continue
-        keys.append((found["owner"], found["repo"], found["branch"]))
+        keys.append((found["owner"], found["repo"], found["base"], found["branch"]))
     return keys
 
 
 def _all_merged(
     ports: InitiativePrCheckPorts, initiative_id: UUID, keys: list[PullRequestKey]
 ) -> bool:
-    answers = [ports.pull_requests.merged(*key) for key in keys]
+    answers = [_landed(ports, key) for key in keys]
     if None in answers:
         log.warning("initiative_pr_check", reason=UNREADABLE, initiative_id=str(initiative_id))
     return all(answer is True for answer in answers)
+
+
+def _landed(ports: InitiativePrCheckPorts, key: PullRequestKey) -> bool | None:
+    owner, repo, base, branch = key
+    merged = ports.pull_requests.merged(owner, repo, branch)
+    if merged is not False:
+        return merged
+    # A branch landed without a pull request has none to find: its head sits in the base.
+    return ports.pull_requests.contained(owner, repo, base, branch)
 
 
 def _mark_merged(ports: InitiativePrCheckPorts, initiative_id: UUID) -> bool:
