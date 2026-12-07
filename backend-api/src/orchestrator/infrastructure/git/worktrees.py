@@ -32,6 +32,7 @@ from typing import Protocol
 
 from orchestrator.application.rules.merge_conflicts import CONFLICTED_HEADING
 from orchestrator.domain.ports.git import NO_UPSTREAM, Change, ChangeKind, GitError, NoUpstream
+from orchestrator.infrastructure.git.catch_up import catch_up
 
 #: Where a base clone's origin refs live. The same word `subprocess_git.py` uses.
 ORIGIN = "origin"
@@ -179,7 +180,8 @@ class WorktreeCommands:
         return fetched + merged
 
     def merge(self: _Runner, worktree: Path, branch: str) -> str | NoUpstream | None:
-        """Abort any merge in progress, fetch, and merge `origin/{branch}` with `--no-ff`.
+        """Abort any merge in progress, fast-forward the worktree's own branch onto its origin
+        head when strictly behind (`catch_up.py`, #53), fetch, merge `origin/{branch}` --no-ff.
 
         **A branch the origin does not hold is `NO_UPSTREAM`, decided before the fetch** —
         the fetch would fail on it, and a fresh initiative branch has no origin ref until its
@@ -205,6 +207,7 @@ class WorktreeCommands:
         """
         if self.merge_in_progress(worktree):
             self._run("-C", str(worktree), *NO_HOOKS, "merge", "--abort")
+        catch_up(self._run, self._attempt, worktree)
         if not _origin_holds(self._attempt, worktree, branch):
             return NO_UPSTREAM
         self._run("-C", str(worktree), "fetch", ORIGIN, END_OF_OPTIONS, branch)
