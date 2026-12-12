@@ -97,7 +97,7 @@ TDD is hard rule 6; these are the enforced numbers behind it. `orchestrator.doma
 
 - Ids are UUIDv7; times are ISO 8601 UTC with `Z`; money is a decimal string in USD.
 - Errors are RFC 9457 `application/problem+json`; lists are `{items, next_cursor}`.
-- Status tokens are exactly: Run `queued running needs_you done failed cancelled`; Step `planned queued running done blocked checkpoint error skipped`; UI `QUE RUN BLK CHK DON ERR CAN SKP`. `skipped` and `unvalidated` are words on screen, never green.
+- Status tokens are exactly: Run `queued running needs_you done failed cancelled`; Step `planned queued running done blocked checkpoint error skipped`. On screen a status is one of eight states, always shown as word + mark + colour together, never colour alone: running · waiting on you (Run `needs_you`; Step `blocked`, `checkpoint`) · failed (Step `error`) · done · queued · cancelled · skipped · to come (Step `planned`). Only done is green; `unvalidated` is a word on screen, never green. (Operator revision 2026-12-12, initiative orchestrator-ui-rebuild.)
 - **Comments earn their place** (Operator rule, 2026-09-30). A comment says what the code
   cannot: a hazard, a non-obvious constraint, an exception, a warning, a known bug, a temporary
   fix and what retires it, or a dated ruling. It never narrates the change that introduced it
