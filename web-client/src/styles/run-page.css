@@ -1,0 +1,267 @@
+/* Run page frame (orchestrator-ui-rebuild 2-1; DESIGN.md, mockups/run.html). The state
+   block's 2 px rule is `.state-rule` of components/state/state.css, the one owner of state
+   colours. */
+
+.rp-frame {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.rp-head {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rp-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--type-micro);
+  line-height: var(--type-micro-line);
+  color: var(--color-text-tertiary);
+}
+
+.rp-crumb a {
+  color: var(--color-text-secondary);
+}
+
+.rp-crumb a[aria-current='page'] {
+  font-family: var(--font-mono);
+}
+
+.rp-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.rp-title {
+  margin: 0;
+  font-size: var(--type-detail-title);
+  line-height: var(--type-detail-title-line);
+  font-weight: 400;
+}
+
+.rp-branch {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-title-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.rp-apart {
+  margin-left: var(--space-6);
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--color-line);
+}
+
+.rp-details {
+  position: relative;
+}
+
+.rp-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-2));
+  z-index: 20;
+  min-width: 320px;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface-raised);
+}
+
+.rp-details-table th {
+  padding: var(--space-1) var(--space-5) var(--space-1) 0;
+  text-align: left;
+  font-weight: 400;
+  color: var(--color-text-tertiary);
+}
+
+.rp-details-table td {
+  padding: var(--space-1) 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  overflow-wrap: anywhere;
+}
+
+.rp-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-control);
+  color: var(--color-text);
+  font-size: var(--type-meta);
+}
+
+.rp-btn:hover {
+  text-decoration: none;
+  border-color: var(--color-line-strong);
+}
+
+.rp-btn:disabled {
+  cursor: not-allowed;
+  color: var(--color-text-tertiary);
+}
+
+.rp-btn-primary {
+  border-color: var(--color-accent);
+}
+
+.rp-btn-danger {
+  color: var(--color-danger);
+}
+
+.rp-btn-quiet {
+  border-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+.rp-btn-sm {
+  padding: 0 var(--space-2);
+  font-size: var(--type-micro);
+}
+
+.rp-state {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  padding: var(--space-4) var(--space-6);
+  background: var(--color-surface-raised);
+  position: relative;
+}
+
+.rp-state-rule {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.rp-state-reason {
+  font-size: var(--type-row-body);
+  line-height: var(--type-row-body-line);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.rp-state-next {
+  margin-top: var(--space-1);
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-state-act {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.rp-signal-error {
+  margin: 0;
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-figs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-4) 0;
+}
+
+.rp-fig {
+  min-width: 120px;
+  margin-right: var(--space-8);
+  padding-right: var(--space-8);
+  border-right: 1px solid var(--color-line);
+}
+
+.rp-fig:last-of-type {
+  border-right: 0;
+}
+
+.rp-fig-value {
+  display: block;
+  font-size: var(--type-detail-title);
+  line-height: var(--type-detail-title-line);
+  color: var(--color-text);
+}
+
+.rp-fig-value:hover {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.rp-fig-key {
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-fig-origin {
+  font-size: var(--type-micro);
+  color: var(--color-text-tertiary);
+}
+
+.rp-figs-more {
+  align-self: center;
+  margin-left: auto;
+  font-size: var(--type-meta);
+}
+
+.rp-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: var(--color-bg);
+}
+
+.rp-dialog {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 560px;
+  padding: var(--space-8);
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface-raised);
+}
+
+.rp-dialog p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rp-dialog-title {
+  margin: 0;
+  font-size: var(--type-surface-title);
+  font-weight: 400;
+}
+
+.rp-dialog-field {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-dialog-field input {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-control);
+  background: var(--color-surface-input);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+}
+
+.rp-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
