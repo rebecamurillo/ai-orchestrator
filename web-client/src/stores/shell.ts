@@ -23,6 +23,9 @@ type Read<T> = { ok: true; value: T } | { ok: false; error: ReadError };
 type BoardOut = components['schemas']['BoardOut'];
 
 let seq = 0;
+// the newest read applied so far: a read older than it is dropped, but a read is never dropped
+// only because a newer one is still in flight — reads slower than the tick would never land
+let applied = 0;
 let unbind: (() => void) | null = null;
 
 async function readBoard(): Promise<Read<BoardOut>> {
@@ -53,7 +56,8 @@ async function readInitiatives(): Promise<Read<NonNullable<ShellView['initiative
 export async function readShell(): Promise<void> {
   const mine = ++seq;
   const [board, initiatives] = await Promise.all([readBoard(), readInitiatives()]);
-  if (mine !== seq) return;
+  if (mine < applied) return;
+  applied = mine;
 
   const next = { ...$shell.get() };
   if (board.ok) {
@@ -91,6 +95,7 @@ export function startShell(): () => void {
 export function resetShell(): void {
   unbind?.();
   seq += 1;
+  applied = seq;
   $shellBoard.set(null);
   $shell.set(emptyView(Date.now()));
 }

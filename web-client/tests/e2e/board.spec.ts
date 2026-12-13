@@ -167,7 +167,9 @@ test.describe('/ (Board)', () => {
     let running = true;
     const calls: number[] = [];
     await page.route('**/api/runs?view=board*', (route: Route) => {
-      calls.push(Date.now());
+      // orchestrator-ui-rebuild 1-4, 2026-12-13 (Operator ruling, park 2): on a project-filtered
+      // board the rail reads the global counts too; only the island's poll carries project_id
+      if (new URL(route.request().url()).searchParams.has('project_id')) calls.push(Date.now());
       return route.fulfill({
         status: 200,
         contentType: 'application/json',

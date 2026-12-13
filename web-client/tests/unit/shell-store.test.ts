@@ -170,6 +170,27 @@ it('never lets a slow read overwrite a newer one', async () => {
   expect($shell.get().board?.counts).toEqual({ running: 0, queued: 0, needs_you: 0 });
 });
 
+it('applies an older read that lands while a newer one is still in flight', async () => {
+  let releaseNewer: (value: unknown) => void = () => {};
+  const newer = new Promise((resolve) => {
+    releaseNewer = resolve;
+  });
+  const quiet = { ...BOARD, counts: { running: 0, queued: 0, needs_you: 0 } };
+  GET.mockImplementationOnce(() => Promise.resolve({ data: quiet, response: { status: 200 } }))
+    .mockImplementationOnce(() => Promise.resolve({ data: LIST, response: { status: 200 } }))
+    .mockImplementationOnce(() => newer)
+    .mockImplementationOnce(() => Promise.resolve({ data: LIST, response: { status: 200 } }));
+
+  const first = readShell();
+  const second = readShell();
+  await first;
+  expect($shell.get().board?.counts).toEqual(quiet.counts);
+
+  releaseNewer({ data: BOARD, response: { status: 200 } });
+  await second;
+  expect($shell.get().board?.counts).toEqual(BOARD.counts);
+});
+
 it('moves lastOkAt only on a good board read', async () => {
   vi.spyOn(Date, 'now').mockReturnValue(1_000);
   GET.mockImplementation((path: string) =>
