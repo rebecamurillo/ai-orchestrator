@@ -171,6 +171,37 @@ describe('PanelNow', () => {
     expect(files).toHaveLength(1);
     expect(files[0]![1].params.query).toEqual({ path: 'docs/initiative/stories/1-1-*.md' });
   });
+
+  it("never shows the previous checkpoint's planned file while the next one is read", async () => {
+    const checkpoint = (story: string, seq: number) =>
+      runDetail([], {
+        run: { status: 'needs_you', park_seq: seq },
+        alert: {
+          token: 'CHK',
+          reason: 'spec ready',
+          park_kind: 'checkpoint',
+          row_kind: 'agent',
+          attribution: null,
+        },
+        stories: [{ epic_index: 0, story_id: story, state: 'current' }],
+        admitted_signals: ['continue', 'cancel'],
+      });
+    GET.mockResolvedValueOnce({
+      data: { path: 'docs/initiative/stories/1-1-x.md', content: 'PLANNED-ONE', size: 11 },
+      response: { status: 200 },
+    });
+    let view: ReturnType<typeof render> | undefined;
+    await act(async () => {
+      view = render(createElement(PanelNow, props({ detail: checkpoint('1-1', 1) })));
+    });
+    expect(document.getElementById('now')!.textContent).toContain('PLANNED-ONE');
+
+    GET.mockReturnValueOnce(new Promise(() => {}));
+    await act(async () => {
+      view!.rerender(createElement(PanelNow, props({ detail: checkpoint('1-2', 2) })));
+    });
+    expect(document.getElementById('now')!.textContent).not.toContain('PLANNED-ONE');
+  });
 });
 
 describe('PanelNow session messages', () => {

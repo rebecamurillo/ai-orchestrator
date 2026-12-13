@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import KeysHelp from '../../src/components/run-page/KeysHelp';
 import RunPanes, { PaneControls } from '../../src/components/run-page/RunPanes';
+import { focusFiles } from '../../src/stores/files-focus';
 import { $panes, PANES_KEY, startPrefs } from '../../src/stores/prefs';
 
 function mount() {
@@ -151,6 +152,23 @@ describe('RunPanes', () => {
     key('?');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Keyboard' })).toBeNull();
+  });
+
+  it('a node Files click brings a hidden panel back and shows the panel on a phone', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'left pane full width' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Diagram' })[0]!);
+    expect(root().dataset.panes).toBe('left');
+    expect(root().dataset.phonePane).toBe('diagram');
+
+    act(() => focusFiles('epic-1'));
+    expect(root().dataset.panes).toBe('both');
+    expect(localStorage.getItem(PANES_KEY)).toBe('both');
+    expect(root().dataset.phonePane).toBe('panel');
+
+    fireEvent.click(screen.getByRole('button', { name: 'hide the left pane' }));
+    act(() => focusFiles('epic-1'));
+    expect(root().dataset.panes).toBe('right');
   });
 });
 

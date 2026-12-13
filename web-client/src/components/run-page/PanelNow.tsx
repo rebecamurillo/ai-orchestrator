@@ -59,10 +59,9 @@ export default function PanelNow({
   // the planned story file a spec checkpoint shows inline: `run_detail` never reads a
   // workspace, so it is a second read beside the polled detail
   useEffect(() => {
-    if (!plannedPath) {
-      setPlannedFile(null);
-      return;
-    }
+    // cleared first: the next stop's Accept must never show the previous checkpoint's file
+    setPlannedFile(null);
+    if (!plannedPath) return;
     let cancelled = false;
     void (async () => {
       const { data } = await api.GET('/runs/{run_id}/files', {

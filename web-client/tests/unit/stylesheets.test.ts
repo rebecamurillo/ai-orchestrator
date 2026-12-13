@@ -158,6 +158,15 @@ it('uses no media query except the colour-scheme query of tokens.css and the pho
       expect(mediaQueries(sheet.css), sheet.path).toEqual(['(max-width: 760px)']);
       continue;
     }
+    // Revised: orchestrator-ui-rebuild 2-2, 2026-12-13 (Operator answer, park 4; ARCHITECTURE.md
+    // § 5 Widths) — the run page's panes fold at exactly these two widths, in this sheet only.
+    if (sheet.path === 'src/styles/run-page.css') {
+      expect(mediaQueries(sheet.css), sheet.path).toEqual([
+        '(max-width: 1100px)',
+        '(max-width: 760px)',
+      ]);
+      continue;
+    }
     expect(sheet.css, sheet.path).not.toContain('@media');
   }
   expect(SHEETS.map((sheet) => sheet.path)).toContain('src/layouts/Shell.astro');

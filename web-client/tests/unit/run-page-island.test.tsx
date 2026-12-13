@@ -184,17 +184,22 @@ describe('the run page island', () => {
     expect(await screen.findByTestId('fetch-failed')).toBeTruthy();
   });
 
+  // Revised: orchestrator-ui-rebuild 2-2, 2026-12-13 (Operator answer, park 4) — the island
+  // renders its own Now (`#now`), so the stand-in is gone and focus must land on the island's.
   it('Answer focuses Now when the page has one', async () => {
     detail = runDetail([], { run: { status: 'needs_you' }, admitted_signals: ['answer'] });
+    // jsdom lays nothing out and has no `scrollIntoView`
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
     await mount('page');
-    const now = document.createElement('section');
-    now.id = 'now';
-    now.tabIndex = -1;
-    now.scrollIntoView = vi.fn();
-    document.body.appendChild(now);
+    const now = screen.getByTestId('run-page').querySelector<HTMLElement>('#now')!;
+    expect(now).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
     expect(document.activeElement).toBe(now);
-    now.remove();
+    expect(scroll).toHaveBeenCalled();
+    // with another tab open the page has no Now, and Answer still does not throw
+    fireEvent.click(screen.getByRole('tab', { name: 'Steps' }));
+    expect(document.getElementById('now')).toBeNull();
     expect(() => fireEvent.click(screen.getByRole('button', { name: 'Answer' }))).not.toThrow();
   });
 });
