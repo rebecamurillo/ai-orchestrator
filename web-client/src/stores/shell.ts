@@ -1,6 +1,7 @@
 /**
  * The shell's counts (ARCHITECTURE UI-7): `GET /runs?view=board` and `GET /initiatives`, read
- * once at start and once per `$poll` tick, shared by every subscriber of the page.
+ * once at start and once per `$poll` tick, shared by every subscriber of the page. The
+ * unfiltered Board island takes its board from `$shellBoard` rather than reading it again.
  *
  * A failed read never calls `stopPolling`: the rail failing must not stop other regions
  * refreshing. Known edge: when a page island's own failure stops the loop, the shell stops
@@ -8,18 +9,23 @@
  */
 import { atom } from 'nanostores';
 
+import type { components } from '../api/schema';
 import { api } from '../api/client';
 import { emptyView, type ReadError, type ShellView } from '../lib/shell/readout';
 import { $poll, ensurePolling } from './poll';
 
 export const $shell = atom<ShellView>(emptyView(Date.now()));
 
+/** The last good unfiltered board, whole, for the Board island on `/` with no project. */
+export const $shellBoard = atom<components['schemas']['BoardOut'] | null>(null);
+
 type Read<T> = { ok: true; value: T } | { ok: false; error: ReadError };
+type BoardOut = components['schemas']['BoardOut'];
 
 let seq = 0;
 let unbind: (() => void) | null = null;
 
-async function readBoard(): Promise<Read<NonNullable<ShellView['board']>>> {
+async function readBoard(): Promise<Read<BoardOut>> {
   try {
     const { data, error, response } = await api.GET('/runs', {
       params: { query: { view: 'board' } },
@@ -28,7 +34,7 @@ async function readBoard(): Promise<Read<NonNullable<ShellView['board']>>> {
     if (error || !data || !('columns' in data)) {
       return { ok: false, error: { status: response.status, at: Date.now() } };
     }
-    return { ok: true, value: { counts: data.counts, generated_at: data.generated_at } };
+    return { ok: true, value: data };
   } catch {
     return { ok: false, error: { status: null, at: Date.now() } };
   }
@@ -51,7 +57,7 @@ export async function readShell(): Promise<void> {
 
   const next = { ...$shell.get() };
   if (board.ok) {
-    next.board = board.value;
+    next.board = { counts: board.value.counts, generated_at: board.value.generated_at };
     next.boardError = null;
     next.lastOkAt = Date.now();
   } else {
@@ -63,6 +69,7 @@ export async function readShell(): Promise<void> {
   } else {
     next.initiativesError = initiatives.error;
   }
+  if (board.ok) $shellBoard.set(board.value);
   $shell.set(next);
   ensurePolling((next.board?.counts.running ?? 0) > 0);
 }
@@ -84,5 +91,6 @@ export function startShell(): () => void {
 export function resetShell(): void {
   unbind?.();
   seq += 1;
+  $shellBoard.set(null);
   $shell.set(emptyView(Date.now()));
 }

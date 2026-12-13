@@ -8,6 +8,10 @@
  * **Staleness guard.** `requestSeqRef` is `NewWorkflow.tsx`'s own pattern: a poll response
  * only applies while it is still the most recent request in flight, so a slow poll N can
  * never overwrite poll N+1's result — the property the brief requires of the polling store.
+ *
+ * **Shared read.** With no project filter the island reads nothing itself: the shell already
+ * reads the unfiltered board once per tick for the rail (ARCHITECTURE UI-7; Operator ruling
+ * 2026-12-13), and the island renders `$shellBoard`. A filtered board is a different read.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@nanostores/react';
@@ -25,6 +29,7 @@ import {
 } from '../lib/board/format';
 import { $board, setBoard } from '../stores/board';
 import { $poll, configurePolling, forceTick, stopPolling } from '../stores/poll';
+import { $shell, $shellBoard } from '../stores/shell';
 import '../styles/board.css';
 
 type CardOut = components['schemas']['CardOut'];
@@ -43,6 +48,9 @@ export default function Board({ initialProjectId, initialView }: Props) {
   const pollTick = useStore($poll);
   const requestSeqRef = useRef(0);
   const mountedTickRef = useRef(pollTick);
+  const shared = initialProjectId === null;
+  const shell = useStore($shell);
+  const sharedBoard = useStore($shellBoard);
 
   function switchView(v: 'board' | 'list'): void {
     const params = new URLSearchParams(window.location.search);
@@ -85,15 +93,27 @@ export default function Board({ initialProjectId, initialView }: Props) {
   }
 
   useEffect(() => {
-    void fetchBoard();
+    if (!shared) void fetchBoard();
     return () => stopPolling();
     // fires once on mount; every later fetch is driven by the `$poll` effect below
   }, []);
 
   useEffect(() => {
-    if (pollTick === mountedTickRef.current) return;
+    if (shared || pollTick === mountedTickRef.current) return;
     void fetchBoard();
   }, [pollTick]);
+
+  useEffect(() => {
+    if (!shared) return;
+    if (shell.boardError) {
+      setPhase({ kind: 'error', status: shell.boardError.status });
+      return;
+    }
+    if (!sharedBoard) return;
+    setBoard(sharedBoard);
+    setPhase({ kind: 'ready' });
+    configurePolling(sharedBoard.counts.running > 0);
+  }, [shell.boardError, sharedBoard]);
 
   if (phase.kind === 'error') {
     return (

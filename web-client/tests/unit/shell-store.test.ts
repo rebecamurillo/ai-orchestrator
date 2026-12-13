@@ -19,7 +19,7 @@ vi.mock('../../src/stores/poll', async (importOriginal) => ({
 }));
 
 import { forceTick } from '../../src/stores/poll';
-import { $shell, readShell, resetShell, startShell } from '../../src/stores/shell';
+import { $shell, $shellBoard, readShell, resetShell, startShell } from '../../src/stores/shell';
 
 const BOARD = {
   columns: { queued: [], running: [], needs_you: [], done: [], failed: [] },
@@ -195,4 +195,17 @@ it('stamps the start time when it starts', () => {
   startShell();
   expect($shell.get().startedAt).toBe(5_000);
   vi.restoreAllMocks();
+});
+
+it('shares the whole unfiltered board and keeps it across a failed read', async () => {
+  answer();
+  await readShell();
+  expect($shellBoard.get()).toEqual(BOARD);
+
+  GET.mockRejectedValue(new Error('down'));
+  await readShell();
+  expect($shellBoard.get()).toEqual(BOARD);
+
+  resetShell();
+  expect($shellBoard.get()).toBeNull();
 });

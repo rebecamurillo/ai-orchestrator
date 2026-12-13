@@ -110,8 +110,9 @@ const waitingMark = renderToStaticMarkup(
     display: none;
   }
 
-  /* a hidden link must not compute the waiting colour either: nothing waiting, no waiting pixel */
-  .topbar-waiting[hidden] :global(.state) {
+  /* above 760 px the top bar is not drawn, so its link must not compute the waiting colour
+     (Operator ruling 2026-12-13, story 1-4); the phone query below gives it back */
+  .topbar-waiting :global(.state) {
     color: inherit;
   }
 
@@ -152,6 +153,10 @@ const waitingMark = renderToStaticMarkup(
 
     .topbar-waiting[hidden] {
       display: none;
+    }
+
+    .topbar-waiting:not([hidden]) :global(.state) {
+      color: var(--color-waiting);
     }
 
     .shell > :global(.rail) {
