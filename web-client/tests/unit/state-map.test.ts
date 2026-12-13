@@ -197,13 +197,24 @@ it('AC2: an unknown string renders its raw word in the idle colour, with no mark
   expect(stateColours(readFileSync(STATE_CSS, 'utf8')).get('raw')).toBe('var(--color-idle)');
 });
 
+// orchestrator-ui-rebuild 1-5, 2026-12-13 (Operator answer, park 3): `tokenState` maps a
+// token to a state inside this one module (UI-1); the module still reads no payload `.token`
+// field and never returns or exposes a token string — the token map is a total Record over
+// `StepToken` whose values are states.
 it('never reads a payload token field', () => {
   const source = readFileSync(
     fileURLToPath(new URL('../../src/lib/state-map.ts', import.meta.url)),
     'utf8',
   );
 
-  expect(source).not.toMatch(/token/i);
+  expect(source).not.toMatch(/\.token\b/);
+  expect(source).toMatch(/const STEP_TOKEN: Record<StepToken, StateName> = \{/);
+  const states = Object.keys(STATE_WORDS);
+  for (const code of ['QUE', 'RUN', 'BLK', 'CHK', 'DON', 'ERR', 'CAN', 'SKP']) {
+    const shown = tokenState(code);
+    expect(states).toContain(shown);
+    expect(wordOf(shown)).not.toContain(code);
+  }
 });
 
 // orchestrator-ui-rebuild 1-5, 2026-12-13: the Projects runs list carries a token and no status.

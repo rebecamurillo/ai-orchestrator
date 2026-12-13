@@ -84,7 +84,10 @@ export function stateOfString(value: string): Shown {
   return Object.hasOwn(STEP, value) ? STEP[value as StepStatus] : { raw: value };
 }
 
-const CODE: Record<string, StateName> = {
+/** The eight three-letter tokens the payloads carry (`StepToken`); the contract types them as `string`. */
+type StepToken = 'QUE' | 'RUN' | 'BLK' | 'CHK' | 'DON' | 'ERR' | 'CAN' | 'SKP';
+
+const STEP_TOKEN: Record<StepToken, StateName> = {
   QUE: 'queued',
   RUN: 'running',
   BLK: 'waiting',
@@ -97,7 +100,7 @@ const CODE: Record<string, StateName> = {
 
 /** A three-letter token, only where a payload carries no status field (`ProjectRunOut`). */
 export function tokenState(token: string): Shown {
-  return Object.hasOwn(CODE, token) ? CODE[token] : stateOfString(token);
+  return Object.hasOwn(STEP_TOKEN, token) ? STEP_TOKEN[token as StepToken] : stateOfString(token);
 }
 
 /** `StoryCellOut.state` (`run_views_summary.py` writes done, skipped, current, future). */
