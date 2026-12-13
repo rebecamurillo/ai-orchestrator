@@ -1,6 +1,6 @@
 ---
 /**
- * Workflows — the home surface (4.14, SPEC CAP-14). One SSR read, `GET /projects`, decides
+ * Runs — the home surface (4.14, SPEC CAP-14). One SSR read, `GET /projects`, decides
  * which of two things renders: with no Project registered, the same static `NOTHING
  * REGISTERED` empty state this page has shown since story 2/3-era placeholders (kept
  * verbatim — `tests/e2e/login.spec.ts` (frozen) asserts its exact headline, link text and
@@ -14,9 +14,8 @@
  * UNAVAILABLE` readout is not one of the two states the brief names, but conflating it with
  * either would tell the Operator something false).
  *
- * The project filter and *+ New workflow* are static, server-rendered links in the
- * `filters` slot: switching
- * Project is a full navigation to `/?project=`, never client-side state, so `Board.tsx`
+ * The project filter is a static, server-rendered set of links in the `filters` slot (the
+ * shell's `SurfaceBar` adds *+ New run* after it): switching Project is a full navigation to `/?project=`, never client-side state, so `Board.tsx`
  * only ever needs to read `project_id` once, at mount.
  *
  * A `?project=` deep link resolves through `GET /projects/{id}` when the bare list itself
@@ -24,7 +23,6 @@
  * below for why.
  */
 import type { components } from '../api/schema';
-import Button from '../components/Button.astro';
 import EmptyState from '../components/EmptyState.astro';
 import Shell from '../layouts/Shell.astro';
 import Board from '../islands/Board';
@@ -68,7 +66,7 @@ if (!listUnavailable && projects.length === 0 && selectedProjectId) {
 }
 ---
 
-<Shell active="workflows" title="WORKFLOWS" count={projects.length > 0 ? undefined : '0 runs'}>
+<Shell active="runs" title="RUNS" count={projects.length > 0 ? undefined : '0 runs'}>
   {
     projects.length > 0 && (
       <Fragment slot="filters">
@@ -85,7 +83,6 @@ if (!listUnavailable && projects.length === 0 && selectedProjectId) {
             </a>
           ))}
         </div>
-        <Button label="+ New workflow" href="/workflows/new" testId="board-new" />
       </Fragment>
     )
   }

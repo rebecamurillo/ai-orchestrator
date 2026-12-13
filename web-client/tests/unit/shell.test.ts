@@ -32,35 +32,45 @@ it('renders a document with the surface title in its <title>', async () => {
   expect(html).toContain('RUNS · ai-orchestrator');
 });
 
-it('puts the three shell parts around the page slot', async () => {
+// Revised for orchestrator-ui-rebuild 1-4, 2026-12-13: the readout moved into the rail, the
+// Shell takes no count props (the counts are read live, see `app-shell.test.tsx`), and a phone
+// top bar opens the rail.
+it('puts the shell parts around the page slot, the readout inside the rail', async () => {
   const html = await render();
+  const readout = html.indexOf('data-testid="footer-readout"');
 
   expect(html).toContain('data-testid="nav-runs"');
   expect(html).toContain('data-testid="surface-title"');
-  expect(html).toContain('data-testid="footer-readout"');
+  expect(readout).toBeGreaterThan(html.indexOf('<nav'));
+  expect(readout).toBeLessThan(html.indexOf('</nav>'));
   expect(html).toMatch(/<main[^>]*>\s*<p data-testid="page">BODY<\/p>\s*<\/main>/);
 });
 
-it('passes the needs-you count to the rail and the footer, not to one of them', async () => {
-  const html = await render({ needsYou: 3, running: 2, queued: 1 });
-  const footer = html.slice(html.indexOf('data-testid="footer-readout"'));
+it('renders the phone top bar with a Menu button controlling the rail', async () => {
+  const html = await render();
 
-  expect(html).toContain('data-testid="nav-needs-you"');
-  expect(footer).toContain('3');
-  expect(footer).toContain('2');
-  expect(footer).toContain('1');
+  expect(html).toContain('data-testid="topbar"');
+  const menu = html.match(/<button[^>]*data-testid="topbar-menu"[^>]*>/)![0];
+  expect(menu).toContain('aria-controls="rail"');
+  expect(menu).toContain('aria-expanded="false"');
+  expect(html).toMatch(/<nav[^>]*id="rail"|<nav[^>]*\sid="rail"/);
+  expect(html.indexOf('data-testid="topbar"')).toBeLessThan(html.indexOf('<nav'));
 });
 
-it('defaults every figure to zero and the timestamp to an em dash', async () => {
-  const html = await render();
-  const footer = html.slice(html.indexOf('data-testid="footer-readout"'));
+it('takes no count props: the waiting lines are hidden and the readout reads pre-read', async () => {
+  const html = await render({ needsYou: 3, running: 2, queued: 1 });
 
-  expect(footer).toContain('—');
-  expect(html).not.toContain('data-testid="nav-needs-you"');
+  for (const id of ['nav-initiatives-waiting', 'nav-runs-waiting', 'topbar-runs-waiting']) {
+    expect(html).toMatch(new RegExp(`<a[^>]*data-testid="${id}"[^>]*\\shidden[\\s>=]`));
+  }
+  expect(html.replace(/<[^>]+>/g, '')).toContain(
+    '— running · — queued · — waiting on you · not read yet',
+  );
+  expect(html).not.toContain('need you');
 });
 
 // Additions for orchestrator-ui-rebuild 1-3, 2026-12-13 (the theme control and the pre-paint
-// theme script); the four tests above are unchanged.
+// theme script).
 it('ends the rail with the Theme group, after the last CONFIGURE item', async () => {
   const html = await render();
   const control = html.indexOf('data-testid="theme-control"');

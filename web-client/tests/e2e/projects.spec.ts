@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { CLEAN_ID, MIXED_ID, NO_REPOS_ID, UNKNOWN_ID } from './projects-fixtures.mjs';
+import { quietRail } from './rail';
 
 /**
  * The Projects screen (2.4). `shell.spec.ts` is frozen and already proves the empty state at
@@ -201,6 +202,8 @@ test.describe('?id=<MIXED>', () => {
 
 test.describe('?id=<CLEAN>', () => {
   test('paints no amber or red pixel when every Repository is ok', async ({ page }) => {
+    // orchestrator-ui-rebuild 1-4, 2026-12-13: the rail reads live counts on every page
+    await quietRail(page);
     await page.goto(`/projects?id=${CLEAN_ID}`);
 
     await expect(page.getByTestId('projects-detail')).toBeVisible();

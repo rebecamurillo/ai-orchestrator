@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { MIXED_ID } from './projects-fixtures.mjs';
+import { quietRail } from './rail';
 
 /**
  * The Board (4.14, SPEC CAP-14, FR-22, FR-24).
@@ -151,13 +152,12 @@ test.describe('/ (Board)', () => {
       text.findIndex((line) => line.includes('initiative v1')),
     );
 
-    // the rail and the footer pick up the same counts (`web-client/AGENTS.md`'s "the rail
-    // and footer counts fed by the store"), patched by `Board.tsx` onto the already-rendered
-    // shell — see that island's own module doc for why
+    // the rail and the readout pick up the same counts from the shell's own read of the
+    // board (orchestrator-ui-rebuild 1-4, 2026-12-13: "waiting on you", read by the shell)
     await expect(page.getByTestId('footer-readout')).toContainText(
-      '1 running · 1 queued / 1 need you',
+      '1 running · 1 queued · 1 waiting on you',
     );
-    await expect(page.getByTestId('nav-needs-you')).toHaveText('1 need you');
+    await expect(page.getByTestId('nav-runs-waiting')).toHaveText(/^\s*1 waiting on you\s*$/);
 
     await runningCard.click();
     await expect(page).toHaveURL(/\/workflows\/r1$/);
@@ -327,6 +327,8 @@ test.describe('/ (Board)', () => {
         counts: { queued: 0, running: 1, needs_you: 0 },
       }),
     );
+    // orchestrator-ui-rebuild 1-4, 2026-12-13: the rail reads live counts on every page
+    await quietRail(page);
     await page.goto(BOARD_URL);
     await expect(page.getByTestId('board-card-r1')).toBeVisible();
 
@@ -349,6 +351,8 @@ test.describe('/ (Board)', () => {
         counts: { queued: 0, running: 0, needs_you: 1 },
       }),
     );
+    // orchestrator-ui-rebuild 1-4, 2026-12-13: the rail reads live counts on every page
+    await quietRail(page);
     await page.goto(BOARD_URL);
     await expect(page.getByTestId('board-card-n1')).toBeVisible();
 
@@ -360,11 +364,11 @@ test.describe('/ (Board)', () => {
     ).toHaveCSS('color', AMBER);
 
     // every remaining amber pixel is inside the needs_you column (the n1 card, its own
-    // head) or the rail's own "1 need you" badge — the same fact, read from the same
-    // counts, in the one other place UX-DR3 allows it (`Board.tsx`'s own `syncRail`)
+    // head) or the rail's own "1 waiting on you" line — the same fact, read from the same
+    // counts (orchestrator-ui-rebuild 1-4, 2026-12-13: the shell's read, renamed)
     const signals = await unexpectedSignals(page, [
       '[data-testid="board-column-needs_you"]',
-      '[data-testid="nav-needs-you"]',
+      '[data-testid="nav-runs-waiting"]',
     ]);
     expect(signals, JSON.stringify(signals)).toEqual([]);
   });

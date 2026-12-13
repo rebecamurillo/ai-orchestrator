@@ -19,6 +19,6 @@ const { id, path } = Astro.params;
 if (!id || path === undefined) return Astro.redirect('/workflows');
 ---
 
-<Shell active="workflows" title="STEP DETAIL">
+<Shell active="runs" title="STEP DETAIL">
   <StepDetail client:load runId={id} dotPath={path} />
 </Shell>

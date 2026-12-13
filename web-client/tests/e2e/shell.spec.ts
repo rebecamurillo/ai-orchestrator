@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { quietRail } from './rail';
+import { NO_SESSION } from './session';
+
 /**
  * One shell wraps every route (UX-DR3), and every route renders as an empty readout before
  * its data exists. The unit tests check the components in isolation; this is the only place
@@ -8,14 +11,15 @@ import { expect, test, type Page } from '@playwright/test';
  */
 
 const ROUTES = [
+  // orchestrator-ui-rebuild 1-4, 2026-12-13: "Workflows" reads "Runs", "Runs" reads "Queue"
   {
     path: '/',
-    nav: 'nav-workflows',
-    title: 'WORKFLOWS',
+    nav: 'nav-runs',
+    title: 'RUNS',
     empty: 'board-empty',
     headline: 'NOTHING REGISTERED',
   },
-  { path: '/runs', nav: 'nav-runs', title: 'RUNS', empty: 'runs-empty', headline: 'NO RUNS' },
+  { path: '/runs', nav: 'nav-queue', title: 'QUEUE', empty: 'runs-empty', headline: 'NO RUNS' },
   {
     path: '/projects',
     nav: 'nav-projects',
@@ -32,14 +36,38 @@ const ROUTES = [
   },
   {
     path: '/workflows/new',
-    nav: 'nav-workflows',
+    nav: 'nav-runs',
     title: 'NEW WORKFLOW',
     empty: 'newwf-empty',
     headline: 'NO TEMPLATE TO BIND',
   },
 ] as const;
 
-const FOOTER = '0 running · 0 queued / 0 need you / updated —';
+/** Pages with no empty-state headline of their own: the rail is all this file measures there. */
+const RAIL_ROUTES = [
+  { path: '/initiatives', nav: 'nav-initiatives' },
+  { path: '/initiatives/new', nav: 'nav-initiatives' },
+  { path: '/initiatives/0193a000-0000-7000-8000-0000000000f1', nav: 'nav-initiatives' },
+  { path: '/metrics', nav: 'nav-metrics' },
+  { path: '/projects/new', nav: 'nav-projects' },
+] as const;
+
+const RAIL = [
+  'nav-initiatives',
+  'nav-runs',
+  'nav-queue',
+  'nav-metrics',
+  'nav-projects',
+  'nav-templates',
+];
+
+// orchestrator-ui-rebuild 1-4, 2026-12-13: the readout reads the stub's empty board live
+const FOOTER = /^0 running · 0 queued · 0 waiting on you · updated \d+ s ago$/;
+
+async function readoutText(page: Page): Promise<string> {
+  const text = await page.getByTestId('footer-readout').textContent();
+  return (text ?? '').replace(/\s+/g, ' ').trim();
+}
 
 /** The two hues that mean "this needs you" and "this failed", as the browser reports them. */
 const AMBER = 'rgb(228, 179, 60)';
@@ -99,18 +127,21 @@ for (const route of ROUTES) {
       expect(response?.status()).toBe(200);
       await expect(page.getByTestId('surface-title')).toHaveText(route.title);
       await expect(page.getByTestId(route.empty)).toContainText(route.headline);
-      await expect(page.getByTestId('footer-readout')).toHaveText(FOOTER);
+      await expect.poll(() => readoutText(page)).toMatch(FOOTER);
     });
 
     test('marks its rail item active and offers the whole rail', async ({ page }) => {
+      await quietRail(page);
       await page.goto(route.path);
 
       await expect(page.getByTestId(route.nav)).toHaveAttribute('aria-current', 'page');
-      for (const id of ['nav-workflows', 'nav-runs', 'nav-projects', 'nav-templates']) {
+      for (const id of RAIL) {
         await expect(page.getByTestId(id)).toBeVisible();
       }
-      // nothing needs the Operator, so the amber count is not on the page at all
-      await expect(page.getByTestId('nav-needs-you')).toHaveCount(0);
+      // nothing waits on the Operator, so no waiting line shows
+      await expect.poll(() => readoutText(page)).toMatch(FOOTER);
+      await expect(page.getByTestId('nav-runs-waiting')).toBeHidden();
+      await expect(page.getByTestId('nav-initiatives-waiting')).toBeHidden();
     });
 
     // Addition for orchestrator-ui-rebuild 1-3, 2026-12-13: the theme control in the rail.
@@ -128,7 +159,10 @@ for (const route of ROUTES) {
     });
 
     test('paints no amber and no red pixel', async ({ page }) => {
+      // orchestrator-ui-rebuild 1-4, 2026-12-13: the rail reads live counts on every page
+      await quietRail(page);
       await page.goto(route.path);
+      await expect.poll(() => readoutText(page)).toMatch(FOOTER);
 
       const painted = await paintedColours(page);
 
@@ -186,4 +220,107 @@ test('every corner is square and nothing casts a shadow but the active rail mark
   expect(shadowed.map((shape) => shape.shadow)).toEqual([
     `rgb(127, 212, 193) 2px 0px 0px 0px inset`,
   ]);
+});
+
+// Additions for orchestrator-ui-rebuild 1-4, 2026-12-13: one shared shell on every page.
+const BOARD_WITH_WAITING = {
+  columns: { queued: [], running: [], needs_you: [], done: [], failed: [] },
+  counts: { running: 3, queued: 1, needs_you: 2 },
+};
+
+for (const route of [...ROUTES, ...RAIL_ROUTES]) {
+  test.describe(`${route.path} — shared shell`, () => {
+    test('shows the rail in order, Metrics without a count, and one Runs waiting figure', async ({
+      page,
+    }) => {
+      await page.route('**/api/runs?view=board*', (r) =>
+        r.fulfill({ json: { ...BOARD_WITH_WAITING, generated_at: new Date().toISOString() } }),
+      );
+      const response = await page.goto(route.path);
+      expect(response?.status()).toBe(200);
+
+      await expect(page.getByTestId(route.nav)).toHaveAttribute('aria-current', 'page');
+      const rail = page.getByRole('navigation', { name: 'Surfaces' });
+      const ids = await rail
+        .locator('[data-testid^="nav-"]')
+        .evaluateAll((els) =>
+          els
+            .map((el) => el.getAttribute('data-testid') ?? '')
+            .filter((id) => !/-(count|waiting)$/.test(id)),
+        );
+      expect(ids).toEqual(RAIL);
+      await expect(page.getByTestId('nav-metrics')).toHaveText('Metrics');
+
+      await expect(page.getByTestId('nav-runs-waiting')).toBeVisible();
+      const railFigure = await page
+        .getByTestId('nav-runs-waiting')
+        .locator('[data-role="n"]')
+        .textContent();
+      expect(railFigure).toBe('2');
+      await expect.poll(() => readoutText(page)).toContain(`${railFigure} waiting on you`);
+      await expect(page.getByText('MVP · single operator')).toHaveCount(0);
+    });
+
+    test('new run button and readout age', async ({ page }) => {
+      const now = new Date('2026-12-13T14:00:00Z');
+      await page.clock.setFixedTime(now);
+      await page.route('**/api/runs?view=board*', (r) =>
+        r.fulfill({
+          json: {
+            ...BOARD_WITH_WAITING,
+            generated_at: new Date(now.getTime() - 5_000).toISOString(),
+          },
+        }),
+      );
+      await page.goto(route.path);
+
+      await expect(page.getByTestId('new-run')).toHaveText('+ New run');
+      await expect(page.getByText('+ New workflow')).toHaveCount(0);
+      await expect.poll(() => readoutText(page)).toMatch(/updated 5 s ago$/);
+    });
+  });
+}
+
+test.describe('phone width', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('a 44 px top bar whose Menu opens the rail and Esc closes it', async ({ page }) => {
+    await page.goto('/');
+
+    const topbar = page.getByTestId('topbar');
+    await expect(topbar).toBeVisible();
+    expect((await topbar.boundingBox())?.height).toBe(44);
+    await expect(page.getByTestId('nav-runs')).toBeHidden();
+
+    await page.getByTestId('topbar-menu').click();
+    await expect(page.getByTestId('nav-runs')).toBeVisible();
+    await expect(page.getByTestId('topbar-menu')).toHaveAttribute('aria-expanded', 'true');
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('nav-runs')).toBeHidden();
+    await expect(page.getByTestId('topbar-menu')).toBeFocused();
+  });
+
+  test('the top bar links the Runs waiting figure', async ({ page }) => {
+    await page.route('**/api/runs?view=board*', (r) =>
+      r.fulfill({ json: { ...BOARD_WITH_WAITING, generated_at: new Date().toISOString() } }),
+    );
+    await page.goto('/projects');
+
+    const link = page.getByTestId('topbar-runs-waiting');
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', '/');
+    await expect(link.locator('[data-role="n"]')).toHaveText('2');
+  });
+});
+
+test.describe('login', () => {
+  test.use({ storageState: NO_SESSION });
+
+  test('carries no "MVP · single operator"', async ({ page }) => {
+    await page.goto('/login');
+
+    await expect(page.getByText('ai-orchestrator').first()).toBeVisible();
+    await expect(page.getByText('MVP · single operator')).toHaveCount(0);
+  });
 });

@@ -18,6 +18,6 @@ export const prerender = false;
 const { id } = Astro.params;
 ---
 
-<Shell active="workflows" title="RUN DETAIL">
+<Shell active="runs" title="RUN DETAIL">
   <RunDetail client:load runId={id as string} />
 </Shell>

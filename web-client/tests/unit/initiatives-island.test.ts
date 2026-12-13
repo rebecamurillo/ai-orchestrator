@@ -151,9 +151,14 @@ describe('Initiatives island', () => {
     await waitFor(() => expect(document.body.textContent).toContain('/api/initiatives?filter='));
   });
 
-  it('patches the rail count and need-you line, then removes the line', async () => {
+  // Revised for orchestrator-ui-rebuild 1-4, 2026-12-13: the shared shell reads the rail's
+  // counts itself (`app-shell.test.tsx` asserts the Initiatives count and waiting line, filled
+  // and hidden at 0); the island no longer touches the rail.
+  it('leaves the rail untouched', async () => {
     document.body.innerHTML =
-      '<ul><li><a data-testid="nav-initiatives" data-astro-cid-x="">Initiatives</a></li></ul>';
+      '<ul><li><a data-testid="nav-initiatives" data-astro-cid-x="">Initiatives' +
+      '<span data-testid="nav-initiatives-count"></span></a></li></ul>';
+    const before = document.body.innerHTML;
     GET.mockResolvedValueOnce(
       ok(list([row('a', 'waiting for her')], { ongoing: 4, need_you: 1 })),
     ).mockResolvedValueOnce(ok(list([row('a', 'running')], { ongoing: 4, need_you: 0 })));
@@ -162,21 +167,14 @@ describe('Initiatives island', () => {
     render(createElement(Initiatives, { initialProjectId: null, initialFilter: 'ongoing' }), {
       container: host,
     });
-    await waitFor(() =>
-      expect(document.querySelector('[data-testid="nav-initiatives"] .count')?.textContent).toBe(
-        '4',
-      ),
-    );
-    const badge = document.querySelector('[data-testid="nav-initiatives-needs-you"]')!;
-    expect(badge.textContent).toBe('1 need you');
-    expect(badge.getAttribute('data-astro-cid-x')).toBe('');
-    expect(badge.getAttribute('style')).toBeNull();
+    await screen.findByTestId('initiatives-board');
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'ALL' }));
     });
-    await waitFor(() =>
-      expect(document.querySelector('[data-testid="nav-initiatives-needs-you"]')).toBeNull(),
-    );
+    await waitFor(() => expect(GET).toHaveBeenCalledTimes(2));
+
+    host.remove();
+    expect(document.body.innerHTML).toBe(before);
   });
 });
 

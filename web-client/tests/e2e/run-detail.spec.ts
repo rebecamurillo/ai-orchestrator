@@ -1,5 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
+import { quietRail } from './rail';
+
 /**
  * Run detail (4.15, SPEC CAP-15, FR-23).
  *
@@ -382,6 +384,8 @@ test.describe('/workflows/[id] (Run detail)', () => {
         admitted_signals: [],
       }),
     );
+    // orchestrator-ui-rebuild 1-4, 2026-12-13: the rail reads live counts on every page
+    await quietRail(page);
     await page.goto(URL);
 
     await expect(page.getByTestId('wf-summary')).toContainText('1/1 epics');

@@ -741,6 +741,25 @@ createServer(async (request, response) => {
     send(response, 200, JSON_TYPE, JSON.stringify({ items: [], next_cursor: null }));
     return;
   }
+  if (
+    pathname === '/api/v1/runs' &&
+    request.method === 'GET' &&
+    new URL(request.url, `http://127.0.0.1:${PORT}`).searchParams.get('view') === 'board'
+  ) {
+    // orchestrator-ui-rebuild 1-4: the shell reads the board's counts on every page; an empty
+    // board keeps every page's Runs region out of its failure sentence
+    send(
+      response,
+      200,
+      JSON_TYPE,
+      JSON.stringify({
+        columns: { queued: [], running: [], needs_you: [], done: [], failed: [] },
+        counts: { running: 0, queued: 0, needs_you: 0 },
+        generated_at: new Date().toISOString(),
+      }),
+    );
+    return;
+  }
   if (pathname === '/api/v1/initiatives' && request.method === 'GET') {
     send(
       response,

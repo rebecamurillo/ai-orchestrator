@@ -97,19 +97,6 @@ export function oldestWaitSeconds(cards: CardOut[]): number | null {
   return Math.max(...waiting.map((card) => card.age_seconds));
 }
 
-/** The footer readout (UX-DR3), byte-identical in shape to `FooterReadout.astro`'s own
- * `readout` template — `Board.tsx` patches the rendered element's text with this string
- * rather than reusing the component (see its own module doc for why). */
-export function footerReadoutText(
-  counts: { running: number; queued: number; needsYou: number },
-  updated: string,
-): string {
-  return (
-    `${counts.running} running · ${counts.queued} queued / ` +
-    `${counts.needsYou} need you / updated ${updated}`
-  );
-}
-
 /** The bar readout: `{n} runs · {k} need you · oldest wait {age}`. */
 export function surfaceReadoutText(
   totalRuns: number,

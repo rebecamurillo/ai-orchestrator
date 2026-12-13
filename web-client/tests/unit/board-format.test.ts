@@ -11,7 +11,6 @@ import {
   capColumn,
   clockText,
   fetchFailureMessage,
-  footerReadoutText,
   hasLeftRule,
   isAgedNeedsYou,
   moreNotShownText,
@@ -151,13 +150,8 @@ describe('oldestWaitSeconds', () => {
   });
 });
 
-describe('footerReadoutText', () => {
-  it('matches FooterReadout.astro byte-for-byte', () => {
-    expect(footerReadoutText({ running: 2, queued: 1, needsYou: 3 }, '14:05:02')).toBe(
-      '2 running · 1 queued / 3 need you / updated 14:05:02',
-    );
-  });
-});
+// orchestrator-ui-rebuild 1-4, 2026-12-13: `footerReadoutText` is removed; the readout's format
+// lives in `lib/shell/readout.ts` and is asserted in `readout.test.ts`.
 
 describe('surfaceReadoutText', () => {
   it('renders the bar readout with a real oldest wait', () => {

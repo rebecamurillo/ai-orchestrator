@@ -1,24 +1,27 @@
 ---
 /**
- * One shell wraps every route (UX-DR3): a fixed rail on the left, a surface bar over the
- * body, a footer readout under it. It imports the stylesheets, so the token set reaches a
- * guarded screen exactly once; `src/pages/login.astro` is the only page that renders outside
- * this shell — there is nothing to navigate to before a session exists — and it is therefore
- * the only other module that imports them.
+ * One shell wraps every route (ARCHITECTURE § 5 Shell): the rail on the left with the readout
+ * and the theme control at its foot, a surface bar over the body, and at ≤ 760 px a 44 px top
+ * bar whose Menu opens the rail over the page. It imports the stylesheets, so the token set
+ * reaches a guarded screen exactly once; `src/pages/login.astro` is the only page that renders
+ * outside this shell and therefore the only other module that imports them.
  *
- * The four footer figures default to zero and an em dash. Nothing in this story has data to
- * put there; the readout still states what it measured and when, which is the difference
- * between a screen that is empty and a screen that is stale.
+ * The rail's counts and the readout are read live by `stores/shell.ts`, once per `$poll` tick
+ * for the whole page; the script below binds them to the server-rendered markup. No island:
+ * this layout is rendered in unit tests without the React renderer.
  *
- * A page's own `filters` named slot is forwarded straight through to `SurfaceBar`'s: the bar
- * is owned by the shell, so a page cannot render into it directly, and a bare `<slot>` with a
- * matching `slot` attribute is Astro's way of relaying one named slot into a child component
- * (story 2.4, the first screen with filters to offer).
+ * A page's own `filters` named slot is forwarded straight through to `SurfaceBar`'s: a bare
+ * `<slot>` with a matching `slot` attribute is Astro's way of relaying one named slot into a
+ * child component.
  */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
 import AppRail, { type RailItem } from '../components/AppRail.astro';
-import FooterReadout from '../components/FooterReadout.astro';
+import StateBadge from '../components/state/StateBadge';
 import SurfaceBar from '../components/SurfaceBar.astro';
 import { themeScript } from '../stores/prefs';
+import '../components/state/state.css';
 import '../styles/tokens.css';
 import '../styles/base.css';
 
@@ -26,29 +29,13 @@ interface Props {
   active: RailItem;
   title: string;
   count?: string;
-  workflows?: number;
-  runs?: number;
-  needsYou?: number;
-  initiatives?: number;
-  initiativesNeedYou?: number;
-  running?: number;
-  queued?: number;
-  updated?: string;
 }
 
-const {
-  active,
-  title,
-  count,
-  workflows = 0,
-  runs = 0,
-  needsYou = 0,
-  initiatives = 0,
-  initiativesNeedYou = 0,
-  running = 0,
-  queued = 0,
-  updated = '—',
-} = Astro.props;
+const { active, title, count } = Astro.props;
+
+const waitingMark = renderToStaticMarkup(
+  createElement(StateBadge, { shown: 'waiting', wordHidden: true }),
+);
 ---
 
 <html lang="en">
@@ -60,24 +47,45 @@ const {
   </head>
   <body>
     <div class="shell">
-      <AppRail
-        active={active}
-        workflows={workflows}
-        runs={runs}
-        needsYou={needsYou}
-        initiatives={initiatives}
-        initiativesNeedYou={initiativesNeedYou}
-      />
+      <header class="topbar" data-testid="topbar">
+        <button
+          class="menu"
+          type="button"
+          data-testid="topbar-menu"
+          aria-controls="rail"
+          aria-expanded="false">Menu</button
+        >
+        <span class="name">ai-orchestrator</span>
+        <a class="topbar-waiting" href="/" data-testid="topbar-runs-waiting" hidden>
+          <span class="state" data-state="waiting">
+            <span aria-hidden="true"><Fragment set:html={waitingMark} /></span>
+            <span><span data-role="n"></span> waiting on you</span>
+          </span>
+        </a>
+      </header>
+      <AppRail active={active} />
       <div class="surface">
         <SurfaceBar title={title} count={count}>
           <slot name="filters" slot="filters" />
         </SurfaceBar>
         <main class="body"><slot /></main>
-        <FooterReadout running={running} queued={queued} needsYou={needsYou} updated={updated} />
       </div>
     </div>
   </body>
 </html>
+
+<script>
+  import { bindShell } from '../lib/shell/app-shell';
+  import { bindPhoneMenu } from '../lib/shell/phone-menu';
+  import { startShell } from '../stores/shell';
+
+  bindShell(document);
+  startShell();
+  bindPhoneMenu(
+    document.querySelector<HTMLElement>('.shell'),
+    document.querySelector<HTMLButtonElement>('[data-testid="topbar-menu"]'),
+  );
+</script>
 
 <style>
   .shell {
@@ -96,5 +104,68 @@ const {
     flex: 1;
     width: 100%;
     max-width: var(--page-max);
+  }
+
+  .topbar {
+    display: none;
+  }
+
+  /* a hidden link must not compute the waiting colour either: nothing waiting, no waiting pixel */
+  .topbar-waiting[hidden] :global(.state) {
+    color: inherit;
+  }
+
+  @media (max-width: 760px) {
+    .shell {
+      flex-direction: column;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: var(--space-6);
+      height: 44px;
+      padding: 0 var(--space-6);
+      background: var(--color-surface-rail);
+      border-bottom: 1px solid var(--color-line);
+    }
+
+    .menu {
+      padding: var(--space-2) var(--space-4);
+      background: transparent;
+      border: 1px solid var(--color-control);
+      color: var(--color-text);
+      font-size: var(--type-control);
+      letter-spacing: var(--type-control-tracking);
+      cursor: pointer;
+    }
+
+    .name {
+      color: var(--color-text);
+      font-size: var(--type-body);
+    }
+
+    .topbar-waiting {
+      margin-left: auto;
+      text-decoration: none;
+    }
+
+    .topbar-waiting[hidden] {
+      display: none;
+    }
+
+    .shell > :global(.rail) {
+      display: none;
+    }
+
+    .shell[data-menu='open'] > :global(.rail) {
+      display: flex;
+      position: fixed;
+      top: 44px;
+      bottom: 0;
+      left: 0;
+      z-index: 10;
+      overflow-y: auto;
+    }
   }
 </style>

@@ -114,11 +114,20 @@ test('cancelled initiatives stay hidden until show', async ({ page }) => {
   await expect(page.getByTestId('initiatives-card-gone-2')).toBeVisible();
 });
 
-test('the rail shows the need-you line from the response counts', async ({ page }) => {
+// orchestrator-ui-rebuild 1-4, 2026-12-13: the shell reads the rail's counts itself, with no
+// query, and the line reads "waiting on you"
+async function mockRail(page: Page, body: unknown): Promise<void> {
+  await page.route(/\/api\/initiatives$/, (route: Route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+  );
+}
+
+test('the rail shows the waiting line from the response counts', async ({ page }) => {
   await mockInitiatives(page, MIXED);
+  await mockRail(page, MIXED);
   await page.goto('/initiatives');
 
-  await expect(page.getByTestId('nav-initiatives-needs-you')).toHaveText('1 need you');
+  await expect(page.getByTestId('nav-initiatives-waiting')).toHaveText(/^\s*1 waiting on you\s*$/);
   await expect(page.getByTestId('initiatives-readout')).toContainText('2 ongoing · 1 need you');
 });
 
@@ -139,6 +148,7 @@ test('an empty response reads NO INITIATIVES with a link to the New initiative p
   page,
 }) => {
   await mockInitiatives(page, listResponse([]));
+  await mockRail(page, listResponse([]));
   await page.goto('/initiatives');
 
   const empty = page.getByTestId('initiatives-empty');
@@ -147,7 +157,8 @@ test('an empty response reads NO INITIATIVES with a link to the New initiative p
     'href',
     '/initiatives/new',
   );
-  await expect(page.getByTestId('nav-initiatives-needs-you')).toHaveCount(0);
+  await expect(page.getByTestId('footer-readout')).toContainText('updated');
+  await expect(page.getByTestId('nav-initiatives-waiting')).toBeHidden();
 });
 
 test('a failed read swaps the board for the failed-fetch readout', async ({ page }) => {

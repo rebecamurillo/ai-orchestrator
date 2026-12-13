@@ -1,4 +1,8 @@
-/** Story 4.2 (2026-11-13): the rail reads Workflows · Runs · Metrics, then CONFIGURE. */
+/**
+ * Story 4.2 (2026-11-13): Metrics in the rail, then CONFIGURE. Revised for
+ * orchestrator-ui-rebuild 1-4, 2026-12-13: the rail reads Initiatives · Runs · Queue · Metrics
+ * and takes no count props.
+ */
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -13,12 +17,13 @@ const render = (props: Record<string, unknown>) => container.renderToString(AppR
 
 describe('AppRail Metrics item', () => {
   it('orders the items and puts CONFIGURE after Metrics', async () => {
-    const html = await render({ active: 'workflows' });
+    const html = await render({ active: 'runs' });
     const at = (needle: string) => html.indexOf(needle);
     const order = [
-      at('nav-workflows'),
-      at('nav-runs'),
-      at('nav-metrics'),
+      at('nav-initiatives"'),
+      at('nav-runs"'),
+      at('nav-queue"'),
+      at('nav-metrics"'),
       at('CONFIGURE'),
       at('nav-projects'),
       at('nav-templates'),
@@ -28,7 +33,7 @@ describe('AppRail Metrics item', () => {
   });
 
   it('links to /metrics and carries no count', async () => {
-    const html = await render({ active: 'workflows', runs: 4, workflows: 3 });
+    const html = await render({ active: 'runs' });
     const item = html.match(/<a[^>]*nav-metrics[\s\S]*?<\/a>/)![0];
     expect(item).toContain('href="/metrics"');
     expect(item).not.toContain('class="count');

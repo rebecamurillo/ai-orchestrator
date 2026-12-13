@@ -41,6 +41,14 @@ export function configurePolling(hasRunning: boolean): void {
   timer = setInterval(tick, intervalMs);
 }
 
+/**
+ * Starts the loop only when none runs: the shell calls this after each of its reads, so a page
+ * with no polling island still refreshes, and an island's own cadence is never re-timed.
+ */
+export function ensurePolling(hasRunning: boolean): void {
+  if (timer === undefined) configurePolling(hasRunning);
+}
+
 /** The *refresh* control: one immediate tick, independent of the interval's own schedule. */
 export function forceTick(): void {
   tick();

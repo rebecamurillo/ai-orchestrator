@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { MIXED_ID } from './projects-fixtures.mjs';
+import { quietRail } from './rail';
 
 /**
  * Board LIST view (story 8-4).
@@ -181,6 +182,8 @@ test.describe('/ (Board — LIST view)', () => {
         counts: { queued: 0, running: 0, needs_you: 1 },
       }),
     );
+    // orchestrator-ui-rebuild 1-4, 2026-12-13: the rail reads live counts on every page
+    await quietRail(page);
 
     await page.goto(`${BOARD_URL}&view=list`);
     await expect(page.getByTestId('board-list')).toBeVisible();
@@ -189,10 +192,11 @@ test.describe('/ (Board — LIST view)', () => {
     await expect(row.locator('.board-list-token')).toHaveCSS('color', AMBER);
     await expect(row.locator('.board-list-age')).toHaveCSS('color', AMBER);
 
-    // no amber outside the row and the nav badge (syncRail writes it for needs_you > 0)
+    // no amber outside the row and the rail's waiting line (orchestrator-ui-rebuild 1-4,
+    // 2026-12-13: the shell reads the board's needs_you and shows "1 waiting on you")
     const signals = await unexpectedSignals(page, [
       '[data-testid="board-list-row-n1"]',
-      '[data-testid="nav-needs-you"]',
+      '[data-testid="nav-runs-waiting"]',
     ]);
     expect(signals, JSON.stringify(signals)).toEqual([]);
   });

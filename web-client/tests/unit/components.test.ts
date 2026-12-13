@@ -95,60 +95,69 @@ describe('StatusToken', () => {
   });
 });
 
+// Revised for orchestrator-ui-rebuild 1-4, 2026-12-13: the shared rail reads its counts live on
+// every page (Initiatives · Runs · Queue · Metrics, "waiting on you", no "MVP · single
+// operator"), and the readout's format moved to `lib/shell/readout.ts`. The filled figures are
+// asserted in `app-shell.test.tsx` and `readout.test.ts`.
 describe('AppRail', () => {
-  const base = { active: 'workflows', workflows: 0, runs: 0, needsYou: 0 };
+  const base = { active: 'runs' };
 
-  it('carries the four navigation test-ids and the brand subtitle', async () => {
+  it('carries the navigation test-ids and no brand subtitle', async () => {
     const html = await render(AppRail, base);
 
-    for (const id of ['nav-workflows', 'nav-runs', 'nav-projects', 'nav-templates']) {
+    for (const id of [
+      'nav-initiatives',
+      'nav-runs',
+      'nav-queue',
+      'nav-metrics',
+      'nav-projects',
+      'nav-templates',
+    ]) {
       expect(html).toContain(`data-testid="${id}"`);
     }
-    expect(html).toContain('MVP · single operator');
+    expect(html).not.toContain('MVP · single operator');
     expect(html).toContain('CONFIGURE');
   });
 
-  it.each(['workflows', 'runs', 'projects', 'templates'])('marks %s active', async (active) => {
-    const html = await render(AppRail, { ...base, active });
+  it.each(['initiatives', 'runs', 'queue', 'metrics', 'projects', 'templates'])(
+    'marks %s active',
+    async (active) => {
+      const html = await render(AppRail, { ...base, active });
 
-    expect(html).toMatch(new RegExp(`data-testid="nav-${active}"[^>]*aria-current="page"`));
-    expect([...html.matchAll(/aria-current="page"/g)]).toHaveLength(1);
+      expect(html).toMatch(new RegExp(`data-testid="nav-${active}"[^>]*aria-current="page"`));
+      expect([...html.matchAll(/aria-current="page"/g)]).toHaveLength(1);
+    },
+  );
+
+  it('renders both waiting lines hidden, with no figure, before the first read', async () => {
+    const html = await render(AppRail, base);
+
+    for (const id of ['nav-initiatives-waiting', 'nav-runs-waiting']) {
+      const line = html.match(new RegExp(`<a[^>]*data-testid="${id}"[^>]*>[\\s\\S]*?</a>`))![0];
+      expect(line).toMatch(/\shidden[\s>=]/);
+      expect(line).toMatch(/data-role="n"[^>]*><\/span>/);
+      expect(line).toContain('waiting on you');
+    }
   });
 
-  it('shows the needs-you count on the amber signal when work is waiting', async () => {
-    const html = await render(AppRail, { ...base, workflows: 7, needsYou: 3 });
+  it('renders no "need you" wording at all', async () => {
+    const html = await render(AppRail, base);
 
-    expect(html).toMatch(/data-testid="nav-needs-you"[^>]*data-signal="needs-you"/);
-    expect(html).toContain('3 need you');
-  });
-
-  it('renders no needs-you element at all when nothing is waiting', async () => {
-    // NFR-6: a screen with nothing needing the Operator has no amber pixel. Not rendering
-    // the count is what makes that true; the Playwright scan only confirms it.
-    const html = await render(AppRail, { ...base, workflows: 7, needsYou: 0 });
-
-    expect(html).not.toContain('nav-needs-you');
     expect(html).not.toContain('need you');
+    expect(html).not.toContain('nav-needs-you');
   });
 });
 
 describe('FooterReadout', () => {
-  it('states the four figures in the shell format', async () => {
-    const html = await render(FooterReadout, {
-      running: 2,
-      queued: 1,
-      needsYou: 2,
-      updated: '14:07:31',
-    });
+  it('reads the pre-read text until the first board read', async () => {
+    const html = await render(FooterReadout, {});
 
     expect(html).toContain('data-testid="footer-readout"');
-    expect(html).toContain('2 running · 1 queued / 2 need you / updated 14:07:31');
-  });
-
-  it('reads an em dash for the update time before anything has been polled', async () => {
-    const html = await render(FooterReadout, { running: 0, queued: 0, needsYou: 0, updated: '—' });
-
-    expect(html).toContain('0 running · 0 queued / 0 need you / updated —');
+    expect(html.replace(/<[^>]+>/g, '')).toContain(
+      '— running · — queued · — waiting on you · not read yet',
+    );
+    expect(html).toMatch(/data-role="figures"/);
+    expect(html).toMatch(/data-role="age"/);
   });
 });
 
