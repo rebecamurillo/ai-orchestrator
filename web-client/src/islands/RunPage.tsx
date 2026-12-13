@@ -1,7 +1,7 @@
 /**
  * The run page body (orchestrator-ui-rebuild epic 2; EXPERIENCE § 4): header, state block and
  * headline figures from `GET /runs/{id}/detail` and `GET /runs/{id}/metrics`, both re-read on
- * the one `$poll` loop. Mounted by `/runs/{id}` with host `page`, and by the initiative
+ * the one `$poll` loop, then the diagram and the run panel side by side (§ 4.2). Mounted by `/runs/{id}` with host `page`, and by the initiative
  * workspace with host `workspace` (epic 3) — only `page` records a visit with `opened=true`
  * (ARCHITECTURE.md § 5 "Opened marks").
  */
@@ -11,11 +11,24 @@ import { useStore } from '@nanostores/react';
 import { api } from '../api/client';
 import type { components } from '../api/schema';
 import FailedFetch from '../components/FailedFetch';
+import OriginDrawer from '../components/metrics/OriginDrawer';
+import DiagramSection from '../components/run/DiagramSection';
+import StepDrawer from '../components/run/StepDrawer';
 import HeadlineFigures from '../components/run-page/HeadlineFigures';
+import PanelNow from '../components/run-page/PanelNow';
 import RunHeader from '../components/run-page/RunHeader';
+import RunPanel from '../components/run-page/RunPanel';
+import RunPanes, { PaneControls } from '../components/run-page/RunPanes';
 import RunStateBlock from '../components/run-page/RunStateBlock';
 import { detailRequestPath, type RunDetailOut } from '../lib/run/detail';
-import { signalBody, signalsRequestPath, withStop, type SignalKind } from '../lib/run/signals';
+import { keepsFastPoll, type SessionOut } from '../lib/run/session';
+import {
+  signalBody,
+  signalsRequestPath,
+  withStop,
+  type SignalIn,
+  type SignalKind,
+} from '../lib/run/signals';
 import { $poll, configurePolling, stopPolling } from '../stores/poll';
 import { $runMetrics, loadRunMetrics, resetRunMetrics } from '../stores/run-metrics';
 import '../styles/run-page.css';
@@ -32,8 +45,9 @@ type Phase = { kind: 'loading' } | { kind: 'ready' } | { kind: 'error'; status: 
 export default function RunPage({ runId, host }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [detail, setDetail] = useState<RunDetailOut | null>(null);
+  const [session, setSession] = useState<SessionOut | null>(null);
   const [posting, setPosting] = useState<SignalKind | null>(null);
-  const [signalError, setSignalError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<ProblemDetail | null>(null);
   const [cancelDoneSeq, setCancelDoneSeq] = useState(0);
   const pollTick = useStore($poll);
   const metrics = useStore($runMetrics);
@@ -41,6 +55,7 @@ export default function RunPage({ runId, host }: Props) {
   const mountedTickRef = useRef(pollTick);
   const openedRef = useRef(false);
   const lastStatusRef = useRef<string | null>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
 
   async function fetchDetail(onTick: boolean): Promise<void> {
     const seq = ++requestSeqRef.current;
@@ -56,18 +71,33 @@ export default function RunPage({ runId, host }: Props) {
         setPhase({ kind: 'error', status: response.status });
         return;
       }
+      // only a parked run holds a session; a failed read leaves Now without the offer
+      const read = data.run.status === 'needs_you' ? await fetchSession() : null;
+      if (seq !== requestSeqRef.current) return;
       setDetail(data);
+      setSession(read);
       setPhase({ kind: 'ready' });
       const status = data.run.status;
       const wasRunning = lastStatusRef.current === 'running';
       lastStatusRef.current = status;
-      configurePolling(status === 'running' || status === 'queued');
+      configurePolling(status === 'running' || status === 'queued' || keepsFastPoll(status, read));
       // One more read on the tick a run leaves running: its last attempt's cost lands then.
       if (onTick && (status === 'running' || wasRunning)) void loadRunMetrics(runId);
     } catch {
       if (seq !== requestSeqRef.current) return;
       stopPolling();
       setPhase({ kind: 'error', status: null });
+    }
+  }
+
+  async function fetchSession(): Promise<SessionOut | null> {
+    try {
+      const { data } = await api.GET('/runs/{run_id}/session', {
+        params: { path: { run_id: runId } },
+      });
+      return data ?? null;
+    } catch {
+      return null;
     }
   }
 
@@ -85,26 +115,40 @@ export default function RunPage({ runId, host }: Props) {
     void fetchDetail(true);
   }, [pollTick]);
 
-  async function sendSignal(kind: SignalKind): Promise<void> {
+  /** Posts one signal; returns the problem it was refused with, or `null` when it applied. */
+  async function sendSignal(kind: SignalKind, body?: SignalIn): Promise<ProblemDetail | null> {
     setPosting(kind);
-    setSignalError(null);
+    setProblem(null);
     try {
       const { error } = await api.POST('/runs/{run_id}/signals', {
         params: { path: { run_id: runId } },
-        body: withStop(signalBody(kind), detail?.run.park_seq),
+        body: withStop(body ?? signalBody(kind), detail?.run.park_seq),
       });
       if (error) {
-        setSignalError(refusal(error));
+        setProblem(error);
         if (error.status === 409) await fetchDetail(false);
-        return;
+        return error;
       }
       if (kind === 'cancel') setCancelDoneSeq((n) => n + 1);
       await fetchDetail(false);
+      return null;
     } catch {
-      setSignalError(`POST ${signalsRequestPath(runId)} → network error`);
+      const failed: ProblemDetail = {
+        status: 0,
+        title: 'the request failed',
+        type: 'about:blank',
+        detail: `POST ${signalsRequestPath(runId)} → network error`,
+      };
+      setProblem(failed);
+      return failed;
     } finally {
       setPosting(null);
     }
+  }
+
+  /** The stop's own Cancel opens the header's dialog: one cancel dialog on the page. */
+  function openCancel(): void {
+    frameRef.current?.querySelector<HTMLButtonElement>('.rp-apart button')?.click();
   }
 
   if (phase.kind === 'error') {
@@ -122,7 +166,7 @@ export default function RunPage({ runId, host }: Props) {
   const items = metrics.runId === runId ? (metrics.metrics?.items ?? null) : null;
 
   return (
-    <div className="rp-frame" data-testid="run-page">
+    <div className="rp-frame" data-testid="run-page" ref={frameRef}>
       <RunHeader
         detail={detail}
         cancelPosting={posting === 'cancel'}
@@ -135,21 +179,54 @@ export default function RunPage({ runId, host }: Props) {
         onSignal={(kind) => void sendSignal(kind)}
         onAnswer={focusNow}
       />
-      {signalError !== null ? (
+      {problem !== null ? (
         <p className="rp-signal-error" role="alert">
-          {signalError}
+          {refusal(problem)}
         </p>
       ) : null}
       <HeadlineFigures runId={runId} detail={detail} items={items} />
+      <RunPanes
+        leftName="Diagram"
+        left={
+          <DiagramSection
+            runId={runId}
+            detail={detail}
+            paneControls={<PaneControls side="left" />}
+          />
+        }
+        panel={(controls) => (
+          <RunPanel
+            runId={runId}
+            detail={detail}
+            paneControls={controls}
+            now={
+              <PanelNow
+                runId={runId}
+                detail={detail}
+                session={session}
+                posting={posting}
+                error={problem}
+                onSignal={sendSignal}
+                onCancelClick={openCancel}
+                onRefresh={() => fetchDetail(false)}
+              />
+            }
+          />
+        )}
+      />
+      <StepDrawer runId={runId} />
+      <OriginDrawer />
     </div>
   );
 }
 
 function refusal(error: ProblemDetail): string {
+  // a request that never reached the API names itself, as the failed-read readout does
+  if (error.status === 0 && error.detail) return error.detail;
   return `The signal was not recorded: ${error.detail ?? error.title}.`;
 }
 
-/** Answer opens Now and focuses the request; Now arrives with story 4. */
+/** Answer focuses Now; story 4 makes it the request itself. */
 function focusNow(): void {
   const now = document.getElementById('now');
   if (!now) return;

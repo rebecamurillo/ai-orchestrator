@@ -31,7 +31,7 @@ if (!isRunId(id)) {
 if (missing !== null) Astro.response.status = 404;
 ---
 
-<Shell active="runs" title="RUN">
+<Shell active="runs" title="Run">
   {
     missing !== null ? (
       <p class="rp-missing" data-testid="run-missing">

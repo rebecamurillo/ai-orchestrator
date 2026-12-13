@@ -3,6 +3,11 @@ import { atom } from 'nanostores';
 
 export const $filesFocus = atom<string | null>(null);
 
+/** Counts *Files* clicks: nanostores does not notify an equal value, and a second click on the
+ * same node must still open the run panel's Files tab. */
+export const $filesRequest = atom(0);
+
 export function focusFiles(path: string): void {
   $filesFocus.set(path);
+  $filesRequest.set($filesRequest.get() + 1);
 }

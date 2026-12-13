@@ -27,6 +27,7 @@ import {
   retriesOf,
   ROOT_ID,
   RUN_STATUS_WORD,
+  shownOf,
   statusWord,
   STEP_STATUS_WORD,
 } from '../../src/lib/diagram/run-tree';
@@ -837,5 +838,48 @@ describe('statusWord', () => {
     const strip = byId('epics[1].stories[0]')!.guardrail!;
 
     expect(strip.entries.map((entry) => entry.word)).toEqual(['done', 'queued', 'queued']);
+  });
+});
+
+describe('shown (orchestrator-ui-rebuild 2-2)', () => {
+  it('reads a step status through the state map', () => {
+    expect(shownOf('blocked')).toBe('waiting');
+    expect(shownOf('planned', 'QUE')).toBe('to-come');
+    expect(shownOf('error')).toBe('failed');
+  });
+
+  it('reads a run status the step map does not know', () => {
+    expect(shownOf('needs_you')).toBe('waiting');
+    expect(shownOf('failed')).toBe('failed');
+    expect(shownOf('cancelled')).toBe('cancelled');
+  });
+
+  it('reads a three-letter status, then the token when there is no status', () => {
+    expect(shownOf('CAN')).toBe('cancelled');
+    expect(shownOf(null, 'SKP')).toBe('skipped');
+    expect(shownOf(undefined, 'DON')).toBe('done');
+  });
+
+  it('is null when neither exists, and a raw word for a status no map knows', () => {
+    expect(shownOf(null, null)).toBeNull();
+    expect(shownOf('')).toBeNull();
+    expect(shownOf('paused')).toEqual({ raw: 'paused' });
+  });
+
+  it('is on every built card', () => {
+    const built = buildHierarchy(twoEpicGraph(), twoEpicSteps(), new Set(['epics[1]']));
+    expect(built.nodes.find((entry) => entry.id === ROOT_ID)!.shown).toBe('running');
+    expect(built.nodes.find((entry) => entry.id === 'epics[0]')!.shown).toBe('done');
+    expect(built.nodes.find((entry) => entry.id === 'epics[1]')!.shown).toBe('running');
+  });
+
+  it('is null on a root the graph did not name', () => {
+    const graph = twoEpicGraph();
+    const built = buildHierarchy(
+      { ...graph, nodes: graph.nodes.filter((entry) => entry.id !== ROOT_ID) },
+      twoEpicSteps(),
+      new Set(),
+    );
+    expect(built.nodes.find((entry) => entry.id === ROOT_ID)!.shown).toBeNull();
   });
 });

@@ -163,8 +163,9 @@ test.describe('/workflows/[id] — the run diagram (v3)', () => {
       ).toBeVisible();
     }
     // the heads describe the columns actually drawn, every one of them
+    // orchestrator-ui-rebuild 2-2 (2026-12-13): the run head is the word `Run` (AC7)
     await expect(page.locator('.wf-flow-head-node')).toHaveText([
-      'RUN',
+      'Run',
       'EPICS',
       'STORIES + EPIC AGENTS',
       'AGENTS',
@@ -307,7 +308,11 @@ test.describe('/workflows/[id] — the run diagram (v3)', () => {
     for (const id of ['wf-diagram-node-root', 'wf-diagram-node-epics.1']) {
       const ancestor = page.getByTestId(id);
       await expect(ancestor).toHaveAttribute('data-status', 'inflight');
-      await expect(ancestor.locator('.wf-node-token')).toHaveText('RUN');
+      // orchestrator-ui-rebuild 2-2 (2026-12-13), nodes drawn with the state set (UI-1)
+      await expect(ancestor.locator('.state[data-state="running"] .state-word')).toHaveText(
+        'running',
+      );
+      await expect(ancestor.locator('.wf-node-token')).toHaveCount(0);
     }
   });
 
@@ -324,7 +329,8 @@ test.describe('/workflows/[id] — the run diagram (v3)', () => {
 
     const card = page.getByTestId('wf-diagram-node-epics.1.stories.0.build');
     await expect(card).toHaveAttribute('data-status', 'error');
-    await expect(card.locator('.wf-node-token')).toHaveText('ERR');
+    // orchestrator-ui-rebuild 2-2 (2026-12-13), nodes drawn with the state set (UI-1)
+    await expect(card.locator('.state[data-state="failed"] .state-word')).toHaveText('failed');
     // a row is `error`; the Run above it is `blocked` — the footer reads the Run's word
     await expect(card).toHaveAccessibleName('build · error · current step');
     await expect(page.getByTestId('wf-diagram-footer')).toContainText('· blocked ');
@@ -385,7 +391,10 @@ test.describe('/workflows/[id] — the run diagram (v3)', () => {
     settled = true;
     // the diagram re-fetches on the shared poll tick
     await page.clock.runFor(POLL_MS + 500);
-    await expect(card.locator('.wf-node-token')).toHaveText('BLK');
+    // orchestrator-ui-rebuild 2-2 (2026-12-13), nodes drawn with the state set (UI-1)
+    await expect(card.locator('.state[data-state="waiting"] .state-word')).toHaveText(
+      'waiting on you',
+    );
 
     // the status swapped in place: the card is exactly where the operator left it
     expect(await placedAt(page, id)).toEqual(dragged);
@@ -537,17 +546,19 @@ test.describe('/workflows/[id] — the run diagram (v3)', () => {
     await mockGraph(page, () => cancelled);
     await openDiagram(page);
 
-    await expect(page.getByTestId('wf-diagram-node-root').locator('.wf-node-token')).toHaveText(
-      'CAN',
-    );
+    // orchestrator-ui-rebuild 2-2 (2026-12-13), nodes drawn with the state set (UI-1)
+    await expect(
+      page
+        .getByTestId('wf-diagram-node-root')
+        .locator('.state[data-state="cancelled"] .state-word'),
+    ).toHaveText('cancelled');
     for (const id of ['epics.0', 'epics.1', 'epics.2']) {
       await expect(page.getByTestId(`wf-diagram-node-${id}`)).toHaveAttribute(
         'data-status',
         'none',
       );
-      await expect(page.getByTestId(`wf-diagram-node-${id}`).locator('.wf-node-token')).toHaveCount(
-        0,
-      );
+      // orchestrator-ui-rebuild 2-2 (2026-12-13), nodes drawn with the state set (UI-1)
+      await expect(page.getByTestId(`wf-diagram-node-${id}`).locator('.state')).toHaveCount(0);
     }
   });
 
@@ -632,7 +643,10 @@ test.describe('/workflows/[id] — the run diagram (v3)', () => {
     await page.clock.runFor(POLL_MS + 500);
 
     const card = page.getByTestId('wf-diagram-node-epics.1.stories.0.build');
-    await expect(card.locator('.wf-node-token')).toHaveText('BLK');
+    // orchestrator-ui-rebuild 2-2 (2026-12-13), nodes drawn with the state set (UI-1)
+    await expect(card.locator('.state[data-state="waiting"] .state-word')).toHaveText(
+      'waiting on you',
+    );
     // the expansion is state of this section, and a re-fetch is not a reason to drop it
     await expect(page.getByTestId('wf-diagram-node-epics.0.stories.1')).toBeVisible();
     await expect(page.getByTestId('wf-diagram-toggle-epics.0')).toHaveAttribute(
@@ -697,7 +711,8 @@ test.describe('/workflows/[id] — a Run with no epics[i] or stories[j] frame', 
     await mockRun(page, frameLess());
     await openDiagram(page);
 
-    await expect(page.locator('.wf-flow-head-node')).toHaveText(['RUN', 'AGENTS']);
+    // orchestrator-ui-rebuild 2-2 (2026-12-13): the run head is the word `Run` (AC7)
+    await expect(page.locator('.wf-flow-head-node')).toHaveText(['Run', 'AGENTS']);
     await expect(page.getByTestId('wf-diagram-node-build')).toHaveAttribute('data-rank', '1');
     await expect(page.locator('[data-id="root->build"]')).toHaveCount(1);
     expect(await overlappingCards(page)).toEqual([]);

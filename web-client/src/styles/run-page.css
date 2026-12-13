@@ -2,9 +2,36 @@
    block's 2 px rule is `.state-rule` of components/state/state.css, the one owner of state
    colours. */
 
+/* The height chain (EXPERIENCE § 4.1, AC-2.1): above 760 px the page itself never scrolls and
+   each pane scrolls inside. Every `:has()` is anchored on `.rp-frame`, so no other page is
+   touched; `body` lifts these over the layout's scoped rules of equal specificity. */
+body .shell:has(.rp-frame) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+body .surface:has(.rp-frame),
+body main:has(.rp-frame) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .rp-frame {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   gap: var(--space-5);
+  min-height: 0;
+}
+
+.rp-frame > * {
+  flex: none;
+}
+
+.rp-frame > .rp-panes {
+  flex: 1;
 }
 
 .rp-head {
@@ -264,4 +291,227 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--space-3);
+}
+
+/* Panes (orchestrator-ui-rebuild 2-2; EXPERIENCE § 4.2, § 10; mockups/mock.css `panes`). Which
+   pane shows is decided here, on `data-panes` and `data-phone-pane`, and nowhere else. */
+.rp-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  min-height: 0;
+}
+
+.rp-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.rp-pane-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.rp-pane-ctl {
+  display: flex;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.rp-strip {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--type-micro);
+  letter-spacing: 0.06em;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  cursor: pointer;
+}
+
+.rp-strip:hover {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.rp-phone-switch {
+  display: none;
+}
+
+.rp-panes[data-panes='left'] {
+  grid-template-columns: minmax(0, 1fr) var(--space-15);
+}
+
+.rp-panes[data-panes='right'] {
+  grid-template-columns: var(--space-15) minmax(0, 1fr);
+}
+
+.rp-panes[data-panes='left'] .rp-pane-r > :not(.rp-strip),
+.rp-panes[data-panes='right'] .rp-pane-l > :not(.rp-strip) {
+  display: none;
+}
+
+.rp-panes[data-panes='left'] .rp-pane-r > .rp-strip,
+.rp-panes[data-panes='right'] .rp-pane-l > .rp-strip {
+  display: flex;
+}
+
+/* The diagram fills its pane; the old page keeps flow.css's fixed canvas height. */
+.rp-pane-l .rp-pane-body > div:has(> .wf-flow) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.rp-pane-l .wf-flow {
+  flex: 1;
+  height: auto;
+  min-height: 240px;
+}
+
+.rp-pane-l .wf-flow-bar {
+  flex-wrap: wrap;
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.rp-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.rp-pane-head {
+  display: flex;
+  align-items: stretch;
+  padding-right: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.rp-pane-head .rp-pane-ctl {
+  align-items: center;
+}
+
+.rp-tabs {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.rp-tab {
+  padding: var(--space-4) var(--space-6) var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: var(--type-row-body);
+  cursor: pointer;
+}
+
+.rp-tab[aria-selected='true'] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.rp-tabpanel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-6);
+}
+
+.rp-now {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.rp-keys {
+  position: fixed;
+  top: var(--space-16);
+  right: var(--space-16);
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rp-keys-note {
+  font-size: var(--type-micro);
+  color: var(--color-text-tertiary);
+}
+
+@media (max-width: 1100px) {
+  /* AC-2.9: "both" shows the panel and folds the diagram to its strip */
+  .rp-panes[data-panes='both'] {
+    grid-template-columns: var(--space-15) minmax(0, 1fr);
+  }
+
+  .rp-panes[data-panes='both'] .rp-pane-l > :not(.rp-strip) {
+    display: none;
+  }
+
+  .rp-panes[data-panes='both'] .rp-pane-l > .rp-strip {
+    display: flex;
+  }
+}
+
+@media (max-width: 760px) {
+  /* P-3: one pane at a time; the page may scroll down, never sideways */
+  html:has(.rp-frame) {
+    min-width: 0;
+  }
+
+  body .shell:has(.rp-frame) {
+    height: auto;
+    overflow: visible;
+  }
+
+  .rp-panes,
+  .rp-panes[data-panes] {
+    display: block;
+  }
+
+  .rp-pane {
+    min-height: 70vh;
+  }
+
+  .rp-panes[data-panes] .rp-pane > .rp-strip,
+  .rp-panes .rp-pane-ctl {
+    display: none;
+  }
+
+  .rp-phone-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+
+  .rp-panes[data-panes] .rp-pane > :not(.rp-strip) {
+    display: flex;
+  }
+
+  .rp-panes[data-phone-pane='panel'] .rp-pane-l,
+  .rp-panes[data-phone-pane='diagram'] .rp-pane-r {
+    display: none;
+  }
+
+  .rp-tab {
+    padding: var(--space-4) var(--space-4) var(--space-3);
+  }
 }

@@ -18,8 +18,8 @@
  *
  * **The card is the focusable thing.** `FlowCanvas` turns React Flow's own node focus off, so
  * Tab lands on the card — a labelled group announcing `{title} · {status word}` — then its
- * controls. Colour is never the sole carrier: the word token sits beside every border, and the
- * guardrail words are text.
+ * controls. Colour is never the sole carrier: the state word and mark sit beside every border,
+ * and the guardrail words are text.
  */
 import { useStore } from '@nanostores/react';
 import type { ReactNode } from 'react';
@@ -27,6 +27,8 @@ import { Handle, Position } from '@xyflow/react';
 
 import type { FlowNodeData } from '../../../lib/diagram/flow-layout';
 import { statusWord, type HierarchyNode } from '../../../lib/diagram/run-tree';
+import type { Shown } from '../../../lib/state-map';
+import StateBadge from '../../state/StateBadge';
 import { focusFiles } from '../../../stores/files-focus';
 import { $stepDrawer, openStepDrawer } from '../../../stores/step-drawer';
 import { GuardrailStrip, RetryCard, RetryMoreCard } from './strips';
@@ -38,13 +40,9 @@ export interface CardProps {
   onToggle: (id: string) => void;
 }
 
-function Token({ token }: { token: string | null }) {
-  if (token === null) return null;
-  return (
-    <span className="wf-node-token" data-token={token}>
-      {token}
-    </span>
-  );
+function State({ shown }: { shown: Shown | null }) {
+  if (shown === null) return null;
+  return <StateBadge shown={shown} />;
 }
 
 /** The epic/story caret: one level per click, `aria-expanded` on a real button. */
@@ -99,7 +97,7 @@ function Head({ node, onToggle }: { node: HierarchyNode; onToggle?: (id: string)
           Files
         </button>
       )}
-      <Token token={node.token} />
+      <State shown={node.shown} />
     </div>
   );
 }
