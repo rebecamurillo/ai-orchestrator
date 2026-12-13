@@ -144,10 +144,21 @@ it('declares the focus ring once, in base.css', () => {
   expect(declarations(base?.css ?? '', 'outline-offset')).toContain('1px');
 });
 
-it('uses no media query, because the product declares no breakpoint', () => {
+// Revised: orchestrator-ui-rebuild 1-1, 2026-12-13 (UI-2) — `tokens.css` applies the light
+// value set for `data-theme="system"` under `prefers-color-scheme: light`; no other sheet
+// holds a media query.
+it('uses no media query except the colour-scheme query of tokens.css', () => {
   for (const sheet of SHEETS) {
+    if (sheet.path === 'src/styles/tokens.css') continue;
     expect(sheet.css, sheet.path).not.toContain('@media');
   }
+
+  const tokens = SHEETS.find((sheet) => sheet.path === 'src/styles/tokens.css');
+  const queries = [...(tokens?.css ?? '').matchAll(/@media\s*([^{]*)\{/g)].map((match) =>
+    match[1]!.trim(),
+  );
+
+  expect(queries).toEqual(['(prefers-color-scheme: light)']);
 });
 
 it('reads the source of every component under src/', () => {

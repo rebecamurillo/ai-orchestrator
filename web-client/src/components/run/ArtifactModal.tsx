@@ -27,6 +27,7 @@ import {
   readOnlyLine,
 } from '../../lib/run/artifacts';
 import { parseQuestionMarkdown, type MdBlock } from '../../lib/run/markdown';
+import { editorTheme } from '../../lib/editor/editorTheme';
 import FileEditor from './FileEditor';
 
 type ProblemDetail = components['schemas']['ProblemDetail'];
@@ -105,7 +106,7 @@ export default function ArtifactModal({ runId, path, run, folder, onClose, onSav
     const view = new EditorView({
       state: EditorState.create({
         doc: content,
-        extensions: [yaml(), EditorState.readOnly.of(true), EditorView.lineWrapping],
+        extensions: [yaml(), EditorState.readOnly.of(true), EditorView.lineWrapping, editorTheme()],
       }),
       parent: cmRef.current,
     });

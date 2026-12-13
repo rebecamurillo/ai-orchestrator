@@ -1,46 +1,61 @@
 /*
- * The visual system (UX-DR1, DESIGN.md). Every colour, type role, spacing step and layout
- * figure in the product is decided here and nowhere else; `tests/unit/tokens.test.ts` holds
- * this file to the exact values, and `tests/unit/stylesheets.test.ts` refuses a hex literal
- * anywhere but here.
+ * The visual system (UX-DR1, DESIGN.md; UI-2). Every colour, type role, spacing step and
+ * layout figure in the product is decided here and nowhere else; `tests/unit/tokens.test.ts`
+ * holds this file to the exact values, `tests/unit/contrast.test.ts` to the P-6 floor (text
+ * 4.5:1, marks, control boundaries and focus 3:1, both value sets), and
+ * `tests/unit/no-colour-literals.test.ts` refuses a hex literal anywhere but here.
  *
- * The register is instrumental: four near-black grounds, two hairline weights, three greys
- * of text, three signal hues, one accent. Colour is signal and nothing else — anything
- * filling an area larger than a 7px chip has gone wrong.
+ * One set of colour names, two value sets: dark on `:root` (the default), light under
+ * `data-theme="light"` on `<html>`, and light for `data-theme="system"` when the computer
+ * prefers light. Colour signals state and nothing else: green is done only, running is blue.
+ *
+ * Hazard: the `:root` block must stay first. `src/lib/charts/export.ts` and
+ * `tests/unit/chart-export.test.ts` read the first `--color-*:` match of this file.
  */
 :root {
-  /* Ground — four tonal planes, near-black and slightly green-cool, never warmed or tinted.
-     `surface-inset` is darker than the page and is reserved for the command block: the one
-     element that is a quotation from the operator's shell rather than part of the app. */
+  color-scheme: dark;
+
+  /* Ground — five tonal planes, near-black and slightly green-cool. `surface-inset` is darker
+     than the page and holds logs, diffs and the command block; `surface-input` is the inside
+     of a text field. */
   --color-bg: #0b0d0e;
   --color-surface: #111416;
   --color-surface-raised: #171b1d;
   --color-surface-rail: #0e1113;
   --color-surface-inset: #08090a;
+  --color-surface-input: #0a0c0d;
 
-  /* Hairlines — structure comes from these two values, not from shadow and not from fill.
-     `line` divides; `line-strong` frames a self-contained thing. */
+  /* Hairlines divide (`line`) and frame (`line-strong`); both stay under 3:1 on purpose and
+     never carry the only boundary of a control — `control` does. */
   --color-line: #21272a;
   --color-line-strong: #2c3438;
+  --color-control: #63707a;
 
   /* Text — three weights of legibility. Emphasis is text against text-secondary, never a
      font weight. Nothing below tertiary exists. */
   --color-text: #dde3e5;
   --color-text-secondary: #8b979b;
-  --color-text-tertiary: #5c686c;
+  --color-text-tertiary: #808c90;
 
-  /* Signal — three hues, one rule: a row or card carries exactly one of them, on the 7px
-     chip and its three-letter token. Green is running, amber is "needs you", red failed.
-     `--color-signal-criterion` is the diagram-only fourth signal: the blue that marks the
-     step actively running in the embedded run diagram (story 1-5, SPEC.md). */
-  --color-signal-run: #4fb477;
-  --color-signal-needs-you: #e4b33c;
-  --color-signal-failed: #e05252;
-  --color-signal-criterion: #6c8cd5;
-
-  /* Accent — interaction and identifier literals only. Pale teal sits outside the three
-     signal hues, so it can never be misread as a status. */
+  /* Accent — interaction and identifier literals only, outside every state hue. */
   --color-accent: #7fd4c1;
+
+  /* State — on a mark, the state word, a 2px rule or a diagram node's border, never a fill.
+     `idle` covers queued, cancelled, skipped and to come. */
+  --color-running: #6c8cd5;
+  --color-waiting: #e4b33c;
+  --color-failed: #e05252;
+  --color-done: #4fb477;
+  --color-idle: #8b979b;
+
+  /* Aliases that follow the applied set. The `signal-*` names keep today's dark values for
+     their remaining users and are removed by story 5 of epic 1 (orchestrator-ui-rebuild). */
+  --color-signal-run: var(--color-done);
+  --color-signal-needs-you: var(--color-waiting);
+  --color-signal-failed: var(--color-failed);
+  --color-signal-criterion: var(--color-running);
+  --color-diff-add: var(--color-done);
+  --color-diff-del: var(--color-failed);
 
   /* Chart — colour chart marks and exports only, never chrome or status. chart-ink is below
      4.5:1 on the app grounds (4.29:1 on bg) by the owner's accepted exception (D7, D26
@@ -137,4 +152,54 @@
      product so the eye learns one horizontal position per field. A row that needs a sixth
      field does not get one. */
   --record-grid: 52px 128px 210px 1fr 74px;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --color-bg: #f5f6f6;
+  --color-surface: #ffffff;
+  --color-surface-raised: #eceff0;
+  --color-surface-rail: #eef1f2;
+  --color-surface-inset: #e6eaeb;
+  --color-surface-input: #ffffff;
+  --color-line: #dde2e4;
+  --color-line-strong: #c9d0d3;
+  --color-control: #76828a;
+  --color-text: #15191b;
+  --color-text-secondary: #4b565a;
+  --color-text-tertiary: #5c676b;
+  --color-accent: #0b6b5e;
+  --color-running: #2453b8;
+  --color-waiting: #8a5700;
+  --color-failed: #b8302e;
+  --color-done: #1c7339;
+  --color-idle: #5c676b;
+}
+
+/* The light set again, for `system` on a computer set to light; kept equal to the block above
+   by `tests/unit/tokens.test.ts`. */
+@media (prefers-color-scheme: light) {
+  :root[data-theme='system'] {
+    color-scheme: light;
+
+    --color-bg: #f5f6f6;
+    --color-surface: #ffffff;
+    --color-surface-raised: #eceff0;
+    --color-surface-rail: #eef1f2;
+    --color-surface-inset: #e6eaeb;
+    --color-surface-input: #ffffff;
+    --color-line: #dde2e4;
+    --color-line-strong: #c9d0d3;
+    --color-control: #76828a;
+    --color-text: #15191b;
+    --color-text-secondary: #4b565a;
+    --color-text-tertiary: #5c676b;
+    --color-accent: #0b6b5e;
+    --color-running: #2453b8;
+    --color-waiting: #8a5700;
+    --color-failed: #b8302e;
+    --color-done: #1c7339;
+    --color-idle: #5c676b;
+  }
 }
