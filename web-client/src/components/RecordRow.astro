@@ -9,7 +9,9 @@
  * no border change, no transform, no shadow. Cells truncate rather than wrap — the fixed
  * grid is worth more than the tail of a string.
  */
-import StatusToken, { type Token } from './StatusToken.astro';
+import { tokenState } from '../lib/state-map';
+import StateBadge from './state/StateBadge.astro';
+import type { Token } from './StatusToken.astro';
 
 interface Props {
   token: Token;
@@ -25,7 +27,7 @@ const { token, project, repository, title, hint, age, href } = Astro.props;
 ---
 
 <a class="row" href={href}>
-  <span class="cell"><StatusToken token={token} /></span>
+  <span class="cell"><StateBadge shown={tokenState(token)} /></span>
   <span class="cell secondary">{project}</span>
   <span class="cell secondary">{repository}</span>
   <span class="what">

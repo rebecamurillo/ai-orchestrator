@@ -48,7 +48,7 @@
 }
 
 .channel-form .field-error {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
   font-size: var(--type-meta);
   line-height: var(--type-meta-line);
 }

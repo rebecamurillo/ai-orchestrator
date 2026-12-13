@@ -1,17 +1,15 @@
 /**
- * One Board card (SPEC CAP-14): chip + token, branch, project, repository, the current or
- * last step's label, progress, `{template} v{version}`, age — the binding rule's fixed
- * field order, never reordered per Run.
+ * One Board card (SPEC CAP-14): state, branch, project, repository, the current or last
+ * step's label, progress, `{template} v{version}`, age — the binding rule's fixed field
+ * order, never reordered per Run.
  *
  * Stateless and DOM-free to unit-test (`renderToStaticMarkup`): every input is `CardOut`
- * itself plus `now` isn't needed (`age_seconds` already accounts for it server-side).
- *
- * The chip+token here is not `StatusToken.astro` (React cannot import a `.astro` component)
- * — `src/lib/board/format.ts::tokenSignal` is the same three-hue mapping that component
- * carries, duplicated rather than derived, same as `StatusToken.astro`'s own module doc
- * documents for its `SIGNALS` table.
+ * itself (`age_seconds` already accounts for now server-side). The state comes from
+ * `status`; the token still decides the 2px left rule and the aged age.
  */
 import type { components } from '../api/schema';
+import { runState } from '../lib/state-map';
+import StateBadge from './state/StateBadge';
 import Tag from './initiatives/Tag';
 import '../styles/initiatives.css';
 import {
@@ -22,7 +20,6 @@ import {
   hasLeftRule,
   isAgedNeedsYou,
   progressText,
-  tokenSignal,
 } from '../lib/board/format';
 
 type CardOut = components['schemas']['CardOut'];
@@ -32,7 +29,7 @@ interface Props {
 }
 
 export default function RunCard({ card }: Props) {
-  const signal = tokenSignal(card.token);
+  const rule = card.token === 'ERR' ? 'failed' : 'needs-you';
   const aged = isAgedNeedsYou(card.token, card.age_seconds);
   const progress = progressText(card.progress, card.kind_label);
 
@@ -40,13 +37,10 @@ export default function RunCard({ card }: Props) {
     <article
       className="run-card"
       data-testid={`board-card-${card.id}`}
-      data-left-rule={hasLeftRule(card.token) ? signal : undefined}
+      data-left-rule={hasLeftRule(card.token) ? rule : undefined}
     >
       <p className="run-card-head">
-        <span className="run-card-token" data-signal={signal}>
-          <span className="run-card-chip" />
-          <span className="run-card-token-word">{card.token}</span>
-        </span>
+        <StateBadge shown={runState(card.status)} />
         <span className="run-card-type">{cardTypeText(card.template_type, card.harness)}</span>
       </p>
       <p className="run-card-branch">

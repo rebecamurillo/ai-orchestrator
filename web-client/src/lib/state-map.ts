@@ -84,6 +84,22 @@ export function stateOfString(value: string): Shown {
   return Object.hasOwn(STEP, value) ? STEP[value as StepStatus] : { raw: value };
 }
 
+const CODE: Record<string, StateName> = {
+  QUE: 'queued',
+  RUN: 'running',
+  BLK: 'waiting',
+  CHK: 'waiting',
+  DON: 'done',
+  ERR: 'failed',
+  CAN: 'cancelled',
+  SKP: 'skipped',
+};
+
+/** A three-letter token, only where a payload carries no status field (`ProjectRunOut`). */
+export function tokenState(token: string): Shown {
+  return Object.hasOwn(CODE, token) ? CODE[token] : stateOfString(token);
+}
+
 /** `StoryCellOut.state` (`run_views_summary.py` writes done, skipped, current, future). */
 export function storyCellState(state: string, runStatus: RunStatus): Shown {
   if (state === 'done') return 'done';

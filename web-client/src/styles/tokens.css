@@ -48,12 +48,10 @@
   --color-done: #4fb477;
   --color-idle: #8b979b;
 
-  /* Aliases that follow the applied set. The `signal-*` names keep today's dark values for
-     their remaining users and are removed by story 5 of epic 1 (orchestrator-ui-rebuild). */
-  --color-signal-run: var(--color-done);
-  --color-signal-needs-you: var(--color-waiting);
-  --color-signal-failed: var(--color-failed);
-  --color-signal-criterion: var(--color-running);
+  /* Aliases that follow the applied set. `attention` and `danger` are for what is not a state
+     (errors, danger buttons, the stale readout): only the state component names a state colour. */
+  --color-attention: var(--color-waiting);
+  --color-danger: var(--color-failed);
   --color-diff-add: var(--color-done);
   --color-diff-del: var(--color-failed);
 

@@ -21,6 +21,7 @@ import {
   stateOfString,
   stepState,
   storyCellState,
+  tokenState,
   wordOf,
   workflowState,
 } from '../../src/lib/state-map';
@@ -203,4 +204,26 @@ it('never reads a payload token field', () => {
   );
 
   expect(source).not.toMatch(/token/i);
+});
+
+// orchestrator-ui-rebuild 1-5, 2026-12-13: the Projects runs list carries a token and no status.
+describe('tokenState', () => {
+  it.each([
+    ['QUE', 'queued'],
+    ['RUN', 'running'],
+    ['BLK', 'waiting'],
+    ['CHK', 'waiting'],
+    ['DON', 'done'],
+    ['ERR', 'failed'],
+    ['CAN', 'cancelled'],
+    ['SKP', 'skipped'],
+  ] as const)('maps %s to %s', (code, state) => expect(tokenState(code)).toBe(state));
+
+  it('shows an unknown code as its raw word', () => {
+    expect(tokenState('XYZ')).toEqual({ raw: 'XYZ' });
+  });
+
+  it('keeps an inherited name raw', () => {
+    expect(tokenState('toString')).toEqual({ raw: 'toString' });
+  });
 });

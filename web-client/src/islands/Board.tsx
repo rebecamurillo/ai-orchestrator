@@ -155,7 +155,7 @@ export default function Board({ initialProjectId, initialView }: Props) {
     : [];
 
   const listGroups: { label: string; cards: CardOut[] }[] = [
-    { label: 'Needs you', cards: board?.columns.needs_you ?? [] },
+    { label: 'Waiting on you', cards: board?.columns.needs_you ?? [] },
     { label: 'Running', cards: board?.columns.running ?? [] },
     { label: 'Queued', cards: board?.columns.queued ?? [] },
     { label: 'Done', cards: board?.columns.done ?? [] },
@@ -212,7 +212,7 @@ export default function Board({ initialProjectId, initialView }: Props) {
           <BoardColumn status="running" label="Running" cards={board?.columns.running ?? []} />
           <BoardColumn
             status="needs_you"
-            label="Needs you"
+            label="Waiting on you"
             cards={board?.columns.needs_you ?? []}
           />
           <BoardColumn status="done" label="Done" cards={board?.columns.done ?? []} cap={20} />

@@ -10,7 +10,9 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { getContainerRenderer } from '@astrojs/react';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
+import { loadRenderers } from 'astro:container';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import AlertBanner from '../../src/components/AlertBanner.astro';
@@ -182,18 +184,29 @@ describe('RecordRow', () => {
     expect(source('RecordRow.astro')).toContain('grid-template-columns: var(--record-grid)');
   });
 
-  it('opens with the status token in the leftmost column', async () => {
-    const html = await render(RecordRow, {
-      token: 'BLK',
-      project: 'orchestrator',
-      repository: 'ai-orchestrator',
-      title: 'story 4-1 · build',
-      hint: 'waiting for your answer',
-      age: '2d 04h',
-      href: '/workflows/abc',
+  // orchestrator-ui-rebuild 1-5, 2026-12-13: the Projects list shows the state component, not the token.
+  it('opens with the state in the leftmost column', async () => {
+    // the state component is a React island, so this case needs the React renderer
+    const withReact = await AstroContainer.create({
+      renderers: await loadRenderers([getContainerRenderer()]),
+    });
+    const html = await withReact.renderToString(RecordRow, {
+      props: {
+        token: 'BLK',
+        project: 'orchestrator',
+        repository: 'ai-orchestrator',
+        title: 'story 4-1 · build',
+        hint: 'waiting for your answer',
+        age: '2d 04h',
+        href: '/workflows/abc',
+      },
     });
 
-    expect(html.indexOf('data-token="BLK"')).toBeLessThan(html.indexOf('orchestrator'));
+    expect(html.indexOf('data-state="waiting"')).toBeGreaterThan(-1);
+    expect(html.indexOf('data-state="waiting"')).toBeLessThan(html.indexOf('orchestrator'));
+    expect(html).toContain('waiting on you');
+    expect(html).toContain('<svg');
+    expect(html).not.toContain('BLK');
     expect(html).toContain('waiting for your answer');
     expect(html).toContain('2d 04h');
   });

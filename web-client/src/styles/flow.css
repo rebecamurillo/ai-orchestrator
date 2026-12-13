@@ -135,14 +135,14 @@
 }
 
 .wf-flow-edge-retry .react-flow__edge-path {
-  stroke: var(--color-signal-failed);
+  stroke: var(--color-danger);
   stroke-width: 1;
   stroke-dasharray: 3 3;
   opacity: 0.5;
 }
 
 .wf-flow-edge-retry .react-flow__edge-text {
-  fill: var(--color-signal-failed);
+  fill: var(--color-danger);
   font-size: var(--type-micro);
 }
 
@@ -174,11 +174,11 @@
 }
 
 .wf-node[data-status='done'] {
-  border-color: var(--color-signal-run);
+  border-color: var(--color-done);
 }
 
 .wf-node[data-status='running'] {
-  border-color: var(--color-signal-criterion);
+  border-color: var(--color-running);
 }
 
 /* a running ancestor: the strong hairline, and the blue stays on the word token */
@@ -187,12 +187,12 @@
 }
 
 .wf-node[data-status='error'] {
-  border-color: var(--color-signal-failed);
+  border-color: var(--color-danger);
 }
 
 .wf-node[data-status='blocked'],
 .wf-node[data-status='checkpoint'] {
-  border-color: var(--color-signal-needs-you);
+  border-color: var(--color-attention);
 }
 
 .wf-node[data-status='queued'] {
@@ -243,20 +243,20 @@
 }
 
 .wf-node-token[data-token='DON'] {
-  color: var(--color-signal-run);
+  color: var(--color-done);
 }
 
 .wf-node-token[data-token='RUN'] {
-  color: var(--color-signal-criterion);
+  color: var(--color-running);
 }
 
 .wf-node-token[data-token='BLK'],
 .wf-node-token[data-token='CHK'] {
-  color: var(--color-signal-needs-you);
+  color: var(--color-attention);
 }
 
 .wf-node-token[data-token='ERR'] {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
 }
 
 .wf-node-title {
@@ -346,11 +346,11 @@ button.wf-guardrail-entry.wf-guardrail-entry-selected {
 }
 
 .wf-guardrail-dot[data-status='done'] {
-  color: var(--color-signal-run);
+  color: var(--color-done);
 }
 
 .wf-guardrail-dot[data-status='running'] {
-  color: var(--color-signal-criterion);
+  color: var(--color-running);
 }
 
 /* a guardrail row is never the current step, so `inflight` is the ancestor reading: the
@@ -360,12 +360,12 @@ button.wf-guardrail-entry.wf-guardrail-entry-selected {
 }
 
 .wf-guardrail-dot[data-status='error'] {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
 }
 
 .wf-guardrail-dot[data-status='blocked'],
 .wf-guardrail-dot[data-status='checkpoint'] {
-  color: var(--color-signal-needs-you);
+  color: var(--color-attention);
 }
 
 .wf-guardrail-dot[data-status='queued'],
@@ -447,7 +447,7 @@ button.wf-node-cta {
   width: 100%;
   height: 100%;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-signal-failed);
+  border: 1px solid var(--color-danger);
   background: var(--color-surface);
   font-size: var(--type-micro);
   line-height: var(--type-micro-line);
@@ -462,7 +462,7 @@ button.wf-node-cta {
 }
 
 .wf-retry-failed {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
   font-style: normal;
 }
 

@@ -14,6 +14,7 @@ vi.mock('../../src/api/client', () => ({ api: { GET } }));
 
 import Initiatives from '../../src/islands/Initiatives';
 import { stopPolling } from '../../src/stores/poll';
+import { $shellBoard } from '../../src/stores/shell';
 
 const row = (slug: string, status: Row['status'], workflow = 'spec'): Row => ({
   attention: null,
@@ -52,6 +53,7 @@ const mount = (filter: 'ongoing' | 'needs_you' | 'all' = 'ongoing') =>
 
 beforeEach(() => {
   GET.mockReset();
+  $shellBoard.set(null);
   window.history.replaceState(null, '', '/initiatives');
 });
 afterEach(() => {
@@ -98,13 +100,14 @@ describe('Initiatives island', () => {
     GET.mockResolvedValue(ok(list([row('a', 'running')])));
     mount();
     await screen.findByTestId('initiatives-board');
-    fireEvent.click(screen.getByRole('button', { name: 'NEEDS YOU' }));
+    // orchestrator-ui-rebuild 1-5, 2026-12-13: the filter reads "Waiting on you".
+    fireEvent.click(screen.getByRole('button', { name: 'Waiting on you' }));
     await waitFor(() => expect(GET).toHaveBeenCalledTimes(2));
     expect(GET.mock.calls[1][1].params.query.filter).toBe('needs_you');
     expect(window.location.search).toBe('?filter=needs_you');
-    expect(screen.getByRole('button', { name: 'NEEDS YOU' }).getAttribute('aria-current')).toBe(
-      'true',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Waiting on you' }).getAttribute('aria-current'),
+    ).toBe('true');
   });
 
   it('passes project_id when given', async () => {
@@ -123,6 +126,39 @@ describe('Initiatives island', () => {
       'An initiative starts from a project: a name and a first message.',
     );
     expect(empty.querySelector('a')!.getAttribute('href')).toBe('/initiatives/new');
+  });
+
+  // orchestrator-ui-rebuild 1-5, 2026-12-13 (AC7): the empty "Waiting on you" filter.
+  const board = (running: number): components['schemas']['BoardOut'] => ({
+    columns: { queued: [], running: [], needs_you: [], done: [], failed: [] },
+    counts: { needs_you: 0, queued: 0, running },
+    generated_at: '2026-12-13T12:00:00Z',
+  });
+
+  it('AC7 (1-5): nothing waiting, with the shell running count', async () => {
+    $shellBoard.set(board(3));
+    GET.mockResolvedValue(ok(list([])));
+    mount('needs_you');
+    const empty = await screen.findByTestId('initiatives-empty');
+    expect(empty.textContent).toContain('Nothing is waiting on you. 3 runs are running.');
+    expect(empty.textContent).not.toContain('NO INITIATIVES');
+    expect(GET).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC7 (1-5): one running run in the singular', async () => {
+    $shellBoard.set(board(1));
+    GET.mockResolvedValue(ok(list([])));
+    mount('needs_you');
+    const empty = await screen.findByTestId('initiatives-empty');
+    expect(empty.textContent).toContain('Nothing is waiting on you. 1 run is running.');
+  });
+
+  it('AC7 (1-5): the sentence alone when no board read has succeeded', async () => {
+    GET.mockResolvedValue(ok(list([])));
+    mount('needs_you');
+    const empty = await screen.findByTestId('initiatives-empty');
+    expect(empty.textContent).toContain('Nothing is waiting on you.');
+    expect(empty.textContent).not.toContain('running');
   });
 
   it('AC9: readout with and without need-you', async () => {

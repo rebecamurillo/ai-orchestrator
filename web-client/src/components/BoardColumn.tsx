@@ -22,10 +22,9 @@ interface Props {
   cap?: number;
 }
 
-/** The Running header is green, the Needs-you header amber only when its own count is
- * greater than 0 (binding rule) — every other column head is plain. */
-function headSignal(status: Status, count: number): 'run' | 'needs-you' | undefined {
-  if (status === 'running') return 'run';
+/** The waiting header is amber only when its own count is greater than 0 — every other
+ * column head is plain (only done is green, and no column head is a state). */
+function headSignal(status: Status, count: number): 'needs-you' | undefined {
   if (status === 'needs_you' && count > 0) return 'needs-you';
   return undefined;
 }

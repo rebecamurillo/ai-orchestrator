@@ -46,7 +46,7 @@
 }
 
 .newwf-field-note {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
   font-size: var(--type-meta);
   line-height: var(--type-meta-line);
 }
@@ -140,7 +140,7 @@
 }
 
 .newwf-preflight-word[data-signal='failed'] {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
 }
 
 .newwf-preflight-fix {
@@ -180,7 +180,7 @@ table.newwf-plan td {
 }
 
 .newwf-plan-error {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
   font-size: var(--type-row-body);
   line-height: var(--type-row-body-line);
 }
@@ -195,7 +195,7 @@ table.newwf-plan td {
 }
 
 .newwf-bar-error {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
   font-size: var(--type-meta);
   line-height: var(--type-meta-line);
 }
@@ -238,7 +238,7 @@ table.newwf-plan td {
 }
 
 .newwf-consent {
-  border-left: 2px solid var(--color-signal-needs-you);
+  border-left: 2px solid var(--color-attention);
   padding: var(--space-3) var(--space-4);
   margin-bottom: var(--space-4);
 }

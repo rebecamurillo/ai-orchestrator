@@ -17,11 +17,13 @@ import {
   cancelledHiddenText,
   hasRunning,
   initiativesRequestPath,
+  nothingWaitingText,
   placeItems,
   readoutText,
   type InitiativeFilter,
 } from '../lib/initiatives/format';
 import { $poll, configurePolling, forceTick, stopPolling } from '../stores/poll';
+import { $shellBoard } from '../stores/shell';
 import '../styles/initiatives.css';
 
 type ListOut = components['schemas']['InitiativeListOut'];
@@ -36,7 +38,7 @@ type Phase = { kind: 'loading' } | { kind: 'ready' } | { kind: 'error'; status: 
 
 const FILTERS: { value: InitiativeFilter; label: string }[] = [
   { value: 'ongoing', label: 'ONGOING' },
-  { value: 'needs_you', label: 'NEEDS YOU' },
+  { value: 'needs_you', label: 'Waiting on you' },
   { value: 'all', label: 'ALL' },
 ];
 
@@ -47,6 +49,7 @@ export default function Initiatives({ initialProjectId, initialFilter, initialVi
   const [view, setView] = useState<'board' | 'list'>(initialView ?? 'board');
   const [showCancelled, setShowCancelled] = useState(false);
   const pollTick = useStore($poll);
+  const shellBoard = useStore($shellBoard);
   const requestSeqRef = useRef(0);
   const mountedTickRef = useRef(pollTick);
   const filterRef = useRef(filter);
@@ -155,7 +158,11 @@ export default function Initiatives({ initialProjectId, initialFilter, initialVi
           {readoutText(data.counts, nowMs)}
         </p>
       </div>
-      {data.items.length === 0 ? (
+      {data.items.length === 0 && filter === 'needs_you' ? (
+        <section className="ini-empty" data-testid="initiatives-empty">
+          <p>{nothingWaitingText(shellBoard ? shellBoard.counts.running : null)}</p>
+        </section>
+      ) : data.items.length === 0 ? (
         <section className="ini-empty" data-testid="initiatives-empty">
           <p className="ini-empty-headline">NO INITIATIVES</p>
           <p>An initiative starts from a project: a name and a first message.</p>

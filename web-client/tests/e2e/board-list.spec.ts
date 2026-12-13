@@ -122,12 +122,30 @@ test.describe('/ (Board — LIST view)', () => {
     await expect(page.getByTestId('board-list')).toBeVisible();
 
     // groups appear in the spec-mandated order (text-transform: uppercase in CSS)
+    // orchestrator-ui-rebuild 1-5, 2026-12-13: "Waiting on you" heads the waiting group, and
+    // each row shows its state (word + mark) in place of the token
     const heads = await page.locator('.board-list-group-head').allInnerTexts();
-    expect(heads).toEqual(['NEEDS YOU', 'RUNNING', 'QUEUED', 'DONE', 'FAILED']);
+    expect(heads).toEqual(['WAITING ON YOU', 'RUNNING', 'QUEUED', 'DONE', 'FAILED']);
 
     // all 7 text fields for a known row
     const knownRow = page.getByTestId('board-list-row-r1');
-    await expect(knownRow).toContainText('RUN');
+    await expect(knownRow.locator('.state[data-state="running"] svg.state-mark')).toBeVisible();
+    await expect(knownRow.locator('.state-word')).toHaveText('running');
+    for (const [id, state, word] of [
+      ['q1', 'queued', 'queued'],
+      ['n1', 'waiting', 'waiting on you'],
+      ['d1', 'done', 'done'],
+      ['f1', 'failed', 'failed'],
+    ]) {
+      const badge = page
+        .getByTestId(`board-list-row-${id}`)
+        .locator(`.state[data-state="${state}"]`);
+      await expect(badge.locator('svg.state-mark')).toBeVisible();
+      await expect(badge.locator('.state-word')).toHaveText(word);
+    }
+    expect(await page.getByTestId('board-list').innerText()).not.toMatch(
+      /\b(QUE|RUN|BLK|CHK|DON|ERR|CAN|SKP)\b/,
+    );
     await expect(knownRow).toContainText('Mixed Signals');
     await expect(knownRow).toContainText('orchestrator');
     await expect(knownRow).toContainText('epics/1');
@@ -167,7 +185,8 @@ test.describe('/ (Board — LIST view)', () => {
     await expect(page.getByTestId('board-list')).toBeVisible();
   });
 
-  test('BLK card aged ≥48h in list view: token cell and age cell are amber, nothing else outside the row is', async ({
+  // orchestrator-ui-rebuild 1-5, 2026-12-13: the row's state component replaces the token cell.
+  test('BLK card aged ≥48h in list view: state and age cell are amber, nothing else outside the row is', async ({
     page,
   }) => {
     await mockBoard(
@@ -189,7 +208,7 @@ test.describe('/ (Board — LIST view)', () => {
     await expect(page.getByTestId('board-list')).toBeVisible();
 
     const row = page.getByTestId('board-list-row-n1');
-    await expect(row.locator('.board-list-token')).toHaveCSS('color', AMBER);
+    await expect(row.locator('.state[data-state="waiting"]')).toHaveCSS('color', AMBER);
     await expect(row.locator('.board-list-age')).toHaveCSS('color', AMBER);
 
     // no amber outside the row and the rail's waiting line (orchestrator-ui-rebuild 1-4,

@@ -16,7 +16,7 @@ const DAY_S = 24 * HOUR_S;
 
 /** The one tolerated pair (UX-DR2): a `BLK`/`CHK` card older than this has both its token
  * and its age amber. */
-const AGED_THRESHOLD_S = 48 * HOUR_S;
+export const AGED_THRESHOLD_S = 48 * HOUR_S;
 
 /** `"2d 04h"`, `"3h 07m"`, `"12m"` — mirrors `src/lib/projects/runs.ts::ageText`'s own
  * breakdown, but from a card's `age_seconds` directly rather than an ISO `created_at` and a

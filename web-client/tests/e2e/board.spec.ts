@@ -102,7 +102,9 @@ async function unexpectedSignals(
 }
 
 test.describe('/ (Board)', () => {
-  test('renders five columns, right counts, fixed field order; a cancelled Run reads CAN · cancelled; a card navigates to its detail', async ({
+  // orchestrator-ui-rebuild 1-5, 2026-12-13: states replace tokens (cancelled word + mark; the
+  // field order starts at the state word "running").
+  test('renders five columns, right counts, fixed field order; a cancelled Run reads cancelled; a card navigates to its detail', async ({
     page,
   }) => {
     await mockBoard(
@@ -138,13 +140,16 @@ test.describe('/ (Board)', () => {
     await expect(failedColumn.getByTestId('board-card-c1')).toBeVisible();
 
     const cancelled = failedColumn.getByTestId('board-card-c1');
-    await expect(cancelled).toContainText('CAN');
-    await expect(cancelled).toContainText('cancelled');
+    await expect(cancelled.locator('.state[data-state="cancelled"] svg.state-mark')).toBeVisible();
+    await expect(cancelled.locator('.state-word')).toHaveText('cancelled');
+    await expect(cancelled).not.toContainText('CAN');
 
     // fixed field order on one full card
     const runningCard = page.getByTestId('board-card-r1');
     const text = (await runningCard.innerText()).split('\n');
-    expect(text.indexOf('RUN')).toBeLessThan(text.findIndex((line) => line.includes('epics/1')));
+    const stateAt = text.findIndex((line) => line.startsWith('running'));
+    expect(stateAt).toBeGreaterThan(-1);
+    expect(stateAt).toBeLessThan(text.findIndex((line) => line.includes('epics/1')));
     expect(text.findIndex((line) => line.includes('epics/1'))).toBeLessThan(
       text.findIndex((line) => line.includes('Mixed Signals')),
     );
@@ -338,7 +343,8 @@ test.describe('/ (Board)', () => {
     expect(signals, JSON.stringify(signals)).toEqual([]);
   });
 
-  test('a BLK card older than 48h has its token and its age amber, and nothing else does (needs-you scenario)', async ({
+  // orchestrator-ui-rebuild 1-5, 2026-12-13: the card's state component replaces the amber token.
+  test('a BLK card older than 48h has its state and its age amber, and nothing else does (needs-you scenario)', async ({
     page,
   }) => {
     await mockBoard(
@@ -359,7 +365,7 @@ test.describe('/ (Board)', () => {
     await expect(page.getByTestId('board-card-n1')).toBeVisible();
 
     const card1 = page.getByTestId('board-card-n1');
-    await expect(card1.locator('.run-card-token')).toHaveCSS('color', AMBER);
+    await expect(card1.locator('.state[data-state="waiting"]')).toHaveCSS('color', AMBER);
     await expect(card1.locator('.run-card-age')).toHaveCSS('color', AMBER);
     await expect(
       page.getByTestId('board-column-needs_you').locator('.board-column-head'),
@@ -373,6 +379,58 @@ test.describe('/ (Board)', () => {
       '[data-testid="nav-runs-waiting"]',
     ]);
     expect(signals, JSON.stringify(signals)).toEqual([]);
+  });
+
+  // orchestrator-ui-rebuild 1-5, 2026-12-13 (AC1): every status in words and marks, no token.
+  test('every status in words and marks', async ({ page }) => {
+    await mockBoard(
+      page,
+      boardResponse({
+        columns: {
+          queued: [card({ id: 'q1', token: 'QUE', status: 'queued' })],
+          running: [card({ id: 'r1', token: 'RUN', status: 'running' })],
+          needs_you: [
+            card({ id: 'n1', token: 'BLK', status: 'needs_you' }),
+            card({ id: 'n2', token: 'CHK', status: 'needs_you' }),
+          ],
+          done: [card({ id: 'd1', token: 'DON', status: 'done' })],
+          failed: [
+            card({ id: 'f1', token: 'ERR', status: 'failed' }),
+            card({ id: 'c1', token: 'CAN', status: 'cancelled' }),
+          ],
+        },
+        counts: { queued: 1, running: 1, needs_you: 2 },
+      }),
+    );
+    await page.goto(BOARD_URL);
+    await expect(page.getByTestId('board-card-c1')).toBeVisible();
+
+    const expected: [string, string, string][] = [
+      ['q1', 'queued', 'queued'],
+      ['r1', 'running', 'running'],
+      ['n1', 'waiting', 'waiting on you'],
+      ['n2', 'waiting', 'waiting on you'],
+      ['d1', 'done', 'done'],
+      ['f1', 'failed', 'failed'],
+      ['c1', 'cancelled', 'cancelled'],
+    ];
+    for (const [id, state, word] of expected) {
+      const badge = page.getByTestId(`board-card-${id}`).locator(`.state[data-state="${state}"]`);
+      await expect(badge.locator('svg.state-mark')).toBeVisible();
+      await expect(badge.locator('.state-word')).toHaveText(word);
+    }
+    const visible = await page.getByTestId('board').innerText();
+    expect(visible).not.toMatch(/\b(QUE|RUN|BLK|CHK|DON|ERR|CAN|SKP)\b/);
+  });
+
+  // orchestrator-ui-rebuild 1-5, 2026-12-13 (AC3): "Needs you" reads "Waiting on you".
+  test('the waiting column reads Waiting on you', async ({ page }) => {
+    await mockBoard(page, boardResponse({ columns: { ...EMPTY_COLUMNS, running: [card()] } }));
+    await page.goto(BOARD_URL);
+
+    await expect(
+      page.getByTestId('board-column-needs_you').locator('.board-column-label'),
+    ).toHaveText('Waiting on you');
   });
 
   test('an empty board (a Project exists, no Runs) reads NOTHING RUNNING, linking to New workflow', async ({

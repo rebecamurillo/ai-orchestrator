@@ -319,7 +319,8 @@ describe('flowLayout — the attempts gutter', () => {
       expect(edge.sourceHandle).toBe('back');
       expect(edge.targetHandle).toBe('retry');
       expect(edge.label).toBe('retry');
-      expect(edge.markerEnd.color).toBe('var(--color-signal-failed)');
+      // orchestrator-ui-rebuild 1-5, 2026-12-13: the signal alias is renamed to its non-state name.
+      expect(edge.markerEnd.color).toBe('var(--color-danger)');
     }
   });
 

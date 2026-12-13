@@ -44,9 +44,13 @@ describe('RunListRow', () => {
     expect(markup).toContain('href="/workflows/run-abc"');
   });
 
-  it('renders all 7 text fields: token, project, repo, branch, step, progress, age', () => {
+  // orchestrator-ui-rebuild 1-5, 2026-12-13: the state component (from `status`) replaces the
+  // token and its token-cell signal; the aged age signal stays.
+  it('renders all 7 fields: state, project, repo, branch, step, progress, age', () => {
     const markup = render();
-    expect(markup).toContain('RUN');
+    expect(markup).toContain('data-state="running"');
+    expect(markup).toContain('>running<');
+    expect(markup).not.toContain('>RUN<');
     expect(markup).toContain('demo');
     expect(markup).toContain('demo-repo');
     expect(markup).toContain('epics/1');
@@ -55,28 +59,33 @@ describe('RunListRow', () => {
     expect(markup).toContain('1m');
   });
 
-  it('non-aged RUN card: token cell carries data-signal="run", age cell has no data-signal', () => {
+  it('running row: running state, no token cell, age cell has no data-signal', () => {
     const markup = render({ token: 'RUN', age_seconds: 60 });
-    // token cell
-    expect(markup).toContain('class="board-list-token" data-signal="run"');
-    // age cell — must not have data-signal
+    expect(markup).toContain('data-state="running"');
+    expect(markup).not.toContain('board-list-token');
+    expect(markup).not.toContain('data-signal="run"');
     const ageSpan = /<span class="board-list-age"[^>]*>/.exec(markup);
     expect(ageSpan?.[0]).not.toContain('data-signal');
   });
 
-  it('BLK card aged >48h: token cell and age cell both carry data-signal="needs-you"', () => {
+  it('BLK row aged >48h: waiting state, age cell carries data-signal="needs-you"', () => {
     const markup = render({ token: 'BLK', status: 'needs_you', age_seconds: 49 * 3600 });
-    expect(markup).toContain('class="board-list-token" data-signal="needs-you"');
+    expect(markup).toContain('data-state="waiting"');
+    expect(markup).toContain('>waiting on you<');
     const ageSpan = /<span class="board-list-age"[^>]*>/.exec(markup);
     expect(ageSpan?.[0]).toContain('data-signal="needs-you"');
   });
 
-  it('CHK card (young, <48h): token carries data-signal="needs-you" (tokenSignal), age cell has no data-signal', () => {
+  it('CHK row (young, <48h): waiting state, age cell has no data-signal', () => {
     const markup = render({ token: 'CHK', status: 'needs_you', age_seconds: 3600 });
-    // CHK maps to needs-you via tokenSignal, but isAgedNeedsYou is false (age < threshold)
-    expect(markup).toContain('class="board-list-token" data-signal="needs-you"');
+    expect(markup).toContain('data-state="waiting"');
     const ageSpan = /<span class="board-list-age"[^>]*>/.exec(markup);
     expect(ageSpan?.[0]).not.toContain('data-signal');
+  });
+
+  it('maps the state from the status field', () => {
+    expect(render({ token: 'ERR', status: 'failed' })).toContain('data-state="failed"');
+    expect(render({ token: 'CAN', status: 'cancelled' })).toContain('data-state="cancelled"');
   });
 
   // `renders the initiative badge when the row is a member (S8)` and `omits the

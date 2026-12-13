@@ -3,6 +3,9 @@
  * `environment: 'node'` with `renderToStaticMarkup` (`PreflightLines.tsx`'s own precedent).
  * JSX stays out of this file because `vitest.config.ts` collects `.test.ts` only.
  */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -44,9 +47,10 @@ describe('RunCard', () => {
     expect(markup).toContain('href="/workflows/run-1"');
   });
 
-  it('renders the fixed field order: token, branch, project/repository, step, progress, template, age', () => {
+  // orchestrator-ui-rebuild 1-5, 2026-12-13: the state component replaces the token first in line.
+  it('renders the fixed field order: state, branch, project/repository, step, progress, template, age', () => {
     const markup = render();
-    const tokenAt = markup.indexOf('>RUN<');
+    const tokenAt = markup.indexOf('data-state="running"');
     const branchAt = markup.indexOf('epics/1');
     const metaAt = markup.indexOf('demo-repo');
     const stepAt = markup.indexOf('build');
@@ -78,10 +82,34 @@ describe('RunCard', () => {
     expect(render({ progress: null, kind_label: 'repo-init' })).toContain('repo-init');
   });
 
-  it('marks a cancelled card with the CAN token and the word cancelled', () => {
+  // orchestrator-ui-rebuild 1-5, 2026-12-13: the cancelled state (word + mark), never the CAN token.
+  it('marks a cancelled card with the cancelled state', () => {
     const markup = render({ token: 'CAN', status: 'cancelled' });
-    expect(markup).toContain('>CAN<');
-    expect(markup).toContain('cancelled');
+    expect(markup).toContain('data-state="cancelled"');
+    expect(markup).toContain('data-mark="cancelled"');
+    expect(markup).toContain('>cancelled<');
+    expect(markup).not.toContain('CAN');
+  });
+
+  // orchestrator-ui-rebuild 1-5, 2026-12-13 (AC2): a running card is never painted done.
+  it('shows a running card in the running state and nothing in the done colour', () => {
+    const markup = render({ token: 'RUN', status: 'running' });
+    expect(markup).toContain('data-state="running"');
+    expect(markup).toContain('>running<');
+    expect(markup).not.toContain('data-state="done"');
+    expect(markup).not.toContain('data-signal="run"');
+    expect(markup).not.toContain('>RUN<');
+    const css = readFileSync(
+      fileURLToPath(new URL('../../src/styles/board.css', import.meta.url)),
+      'utf8',
+    );
+    expect(css).not.toContain('--color-done');
+  });
+
+  it('shows the state from the status field, not the token', () => {
+    const markup = render({ token: 'CHK', status: 'needs_you' });
+    expect(markup).toContain('data-state="waiting"');
+    expect(markup).toContain('>waiting on you<');
   });
 
   it('carries the left rule for a BLK card, in the needs-you signal', () => {

@@ -135,12 +135,12 @@ const LIGHT: Record<string, string> = {
   '--color-idle': '#5C676B',
 };
 
-/** Declared once on `:root`; they follow the applied set through the names they point at. */
+/** Declared once on `:root`; they follow the applied set through the names they point at.
+ * orchestrator-ui-rebuild 1-5, 2026-12-13: the `signal-*` aliases are removed; the two
+ * non-state names take their non-state users. */
 const ALIASES: Record<string, string> = {
-  '--color-signal-run': 'var(--color-done)',
-  '--color-signal-needs-you': 'var(--color-waiting)',
-  '--color-signal-failed': 'var(--color-failed)',
-  '--color-signal-criterion': 'var(--color-running)',
+  '--color-attention': 'var(--color-waiting)',
+  '--color-danger': 'var(--color-failed)',
   '--color-diff-add': 'var(--color-done)',
   '--color-diff-del': 'var(--color-failed)',
 };
@@ -196,7 +196,7 @@ describe('colours, dark value set (the default, on :root)', () => {
     expect(SETS.dark.get(name)).toBe(value);
   });
 
-  it('carries the eighteen hex tokens, four signal aliases, two diff aliases and three chart colours, nothing else', () => {
+  it('carries the eighteen hex tokens, two non-state aliases, two diff aliases and three chart colours, nothing else', () => {
     expect(colourNames(SETS.dark)).toEqual(Object.keys({ ...DARK, ...ALIASES, ...CHART }).sort());
   });
 

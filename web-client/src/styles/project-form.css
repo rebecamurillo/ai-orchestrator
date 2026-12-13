@@ -43,7 +43,7 @@
 }
 
 .project-form .field-error {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
   font-size: var(--type-meta);
   line-height: var(--type-meta-line);
 }
@@ -127,7 +127,7 @@
 }
 
 .project-form-error {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
   font-size: var(--type-row-body);
   line-height: var(--type-row-body-line);
 }
