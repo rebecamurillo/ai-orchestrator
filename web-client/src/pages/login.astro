@@ -15,6 +15,7 @@
 import { actions } from 'astro:actions';
 
 import Button from '../components/Button.astro';
+import { themeScript } from '../stores/prefs';
 import '../styles/tokens.css';
 import '../styles/base.css';
 
@@ -39,6 +40,7 @@ if (rejected || locked) Astro.response.status = 200;
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <script is:inline set:html={themeScript()} />
     <meta name="viewport" content="width=device-width" />
     <title>LOGIN · ai-orchestrator</title>
   </head>

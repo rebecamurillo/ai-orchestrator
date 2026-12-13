@@ -58,3 +58,21 @@ it('defaults every figure to zero and the timestamp to an em dash', async () => 
   expect(footer).toContain('—');
   expect(html).not.toContain('data-testid="nav-needs-you"');
 });
+
+// Additions for orchestrator-ui-rebuild 1-3, 2026-12-13 (the theme control and the pre-paint
+// theme script); the four tests above are unchanged.
+it('ends the rail with the Theme group, after the last CONFIGURE item', async () => {
+  const html = await render();
+  const control = html.indexOf('data-testid="theme-control"');
+
+  expect(control).toBeGreaterThan(html.indexOf('data-testid="nav-templates"'));
+  expect(control).toBeLessThan(html.indexOf('</nav>'));
+  expect(html.slice(control)).toMatch(/<legend[^>]*>Theme<\/legend>/);
+});
+
+it('carries the orch.theme script inside <head>', async () => {
+  const html = await render();
+  const head = html.slice(html.indexOf('<head>'), html.indexOf('</head>'));
+
+  expect(head).toContain('orch.theme');
+});

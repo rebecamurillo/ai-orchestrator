@@ -8,6 +8,8 @@
  * The one exception is the amber `n need you`, and it is not rendered at all when n is 0.
  * That is what makes "an empty screen has no amber pixel" true by construction (NFR-6).
  */
+import ThemeControl from './ThemeControl.astro';
+
 export type RailItem = 'initiatives' | 'workflows' | 'runs' | 'metrics' | 'projects' | 'templates';
 
 interface Props {
@@ -92,6 +94,8 @@ const configure: { id: RailItem; label: string; href: string }[] = [
       ))
     }
   </ul>
+
+  <ThemeControl />
 </nav>
 
 <style>

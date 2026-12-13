@@ -113,6 +113,20 @@ for (const route of ROUTES) {
       await expect(page.getByTestId('nav-needs-you')).toHaveCount(0);
     });
 
+    // Addition for orchestrator-ui-rebuild 1-3, 2026-12-13: the theme control in the rail.
+    test('holds the Theme group with its three options in the rail', async ({ page }) => {
+      await page.goto(route.path);
+
+      const group = page.getByRole('navigation', { name: 'Surfaces' }).getByRole('group', {
+        name: 'Theme',
+      });
+      await expect(group).toBeVisible();
+      for (const name of ['Light', 'Dark', 'System']) {
+        await expect(group.getByText(name, { exact: true })).toBeVisible();
+        await expect(group.getByRole('radio', { name })).toHaveCount(1);
+      }
+    });
+
     test('paints no amber and no red pixel', async ({ page }) => {
       await page.goto(route.path);
 
