@@ -347,8 +347,12 @@ test.describe('/workflows/[id] (Run detail)', () => {
     // the header's "Cancel run…" opens a typed confirmation (story 1's dialog copy)
     const dialog = page.getByRole('dialog', { name: 'Cancel run' });
     await cancelRun(page).click();
-    await expect(dialog).toContainText(`stops run ${RUN_ID} after the step that is running`);
-    await expect(dialog).toContainText('branches and files stay; it cannot be resumed');
+    await expect(dialog).toContainText(
+      `Stops run ${RUN_ID}: running processes are stopped and its working copies removed.`,
+    );
+    await expect(dialog).toContainText(
+      'A branch it created and never pushed is deleted; a pushed branch stays. It cannot be resumed.',
+    );
 
     await dialog.getByRole('button', { name: 'Keep it' }).click();
     await expect(dialog).toHaveCount(0);

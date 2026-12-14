@@ -157,7 +157,7 @@ function failedBlock(detail: RunDetailOut): StateBlock {
   return {
     shown: 'failed',
     reason: exit == null ? head : `${head} (exit ${exit})`,
-    next: 'Retry the step, or cancel the run. The branch and the files stay either way.',
+    next: 'Retry the step, or cancel the run. Retry keeps the branch and its files; cancel removes the working copies and deletes the branch if it was never pushed.',
     button: detail.admitted_signals.includes('retry') ? 'retry' : null,
     newRun: newRunHref(detail.run),
     tail: step?.latest?.log_tail ?? [],
@@ -212,7 +212,7 @@ export function stateBlock(detail: RunDetailOut, now: Date): StateBlock {
       return {
         shown,
         reason: cancel ? `Cancelled by you at ${calculatedAt(cancel.at)}` : 'Cancelled by you',
-        next: 'The branch and its files stay.',
+        next: 'Its working copies were removed; a branch it never pushed was deleted, a pushed branch stays.',
         button: null,
       };
     }

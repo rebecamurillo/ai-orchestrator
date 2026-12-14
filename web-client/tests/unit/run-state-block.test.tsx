@@ -144,7 +144,7 @@ const CASES: [string, () => RunDetailOut, Expected][] = [
     {
       shown: 'failed',
       reason: `${BUILD} — 3 tests failed (exit 1)`,
-      next: 'Retry the step, or cancel the run. The branch and the files stay either way.',
+      next: 'Retry the step, or cancel the run. Retry keeps the branch and its files; cancel removes the working copies and deletes the branch if it was never pushed.',
       button: 'Retry step',
     },
   ],
@@ -187,7 +187,7 @@ const CASES: [string, () => RunDetailOut, Expected][] = [
     {
       shown: 'cancelled',
       reason: 'Cancelled by you at 2026-09-07 10:05Z',
-      next: 'The branch and its files stay.',
+      next: 'Its working copies were removed; a branch it never pushed was deleted, a pushed branch stays.',
       button: null,
     },
   ],

@@ -60,8 +60,11 @@ export default function CancelRunDialog({ runId, opener, posting, onConfirm, onC
         <h2 id="rp-cancel-title" className="rp-dialog-title">
           Cancel run
         </h2>
-        <p>{`stops run ${runId} after the step that is running`}</p>
-        <p>branches and files stay; it cannot be resumed</p>
+        <p>{`Stops run ${runId}: running processes are stopped and its working copies removed.`}</p>
+        <p>
+          A branch it created and never pushed is deleted; a pushed branch stays. It cannot be
+          resumed.
+        </p>
         <label className="rp-dialog-field">
           <span>{`type ${runId} to confirm`}</span>
           <input

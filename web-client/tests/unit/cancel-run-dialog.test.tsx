@@ -45,12 +45,17 @@ const confirmButton = () => screen.getByRole('button', { name: 'Cancel run' }) a
 const field = () => screen.getByLabelText(`type ${RUN_ID} to confirm`) as HTMLInputElement;
 
 describe('the Cancel run dialog', () => {
-  it('says what cancelling does and what stays', () => {
+  it('says what cancelling removes and deletes, and what stays', () => {
     openFromHeader();
     const dialog = screen.getByRole('dialog', { name: 'Cancel run' });
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(dialog.textContent).toContain(`stops run ${RUN_ID} after the step that is running`);
-    expect(dialog.textContent).toContain('branches and files stay; it cannot be resumed');
+    expect(dialog.textContent).toContain(
+      `Stops run ${RUN_ID}: running processes are stopped and its working copies removed.`,
+    );
+    // the mechanism of cancel (signals.py _apply_cancel): an unpushed branch is deleted
+    expect(dialog.textContent).toContain('A branch it created and never pushed is deleted');
+    expect(dialog.textContent).toContain('a pushed branch stays. It cannot be resumed.');
+    expect(dialog.textContent).not.toContain('branches and files stay');
     expect(document.activeElement).toBe(field());
   });
 
