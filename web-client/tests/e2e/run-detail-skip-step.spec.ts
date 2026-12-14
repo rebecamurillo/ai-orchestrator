@@ -1,5 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
+import { choice, choiceCard, openRunPage, requestForm, sendAnswer } from './run-detail-page';
+
 /**
  * *Skip step* and its inline confirm in a real browser (CAP-1, story 1, 2026-09-25).
  *
@@ -14,7 +16,6 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939cf';
-const URL = `/workflows/${RUN_ID}`;
 
 const BUILD = 'epics[0].stories[0].build';
 
@@ -123,28 +124,32 @@ async function mockDetail(page: Page, body: Record<string, unknown>): Promise<vo
   );
 }
 
-async function open(page: Page, body = detail()): Promise<void> {
+async function openRun(page: Page, body = detail()): Promise<void> {
   await mockDetail(page, body);
-  await page.goto(URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
+  await openRunPage(page, RUN_ID);
 }
 
 test.describe('Skip step', () => {
-  test('a stop with skip_step admitted offers it, and clicking states what it will do', async ({
+  test('a stop with skip_step admitted offers it, and clicking states what it will do (story 7, 2026-12-14)', async ({
     page,
   }) => {
-    await open(page);
+    await openRun(page);
 
-    await expect(page.getByTestId('wf-confirm-skip_step')).toHaveCount(0);
-    await page.getByTestId('wf-signal-skip_step').click();
+    // the inline confirm became the request's card: choosing it states what it will do, and
+    // Send answer is the confirming button
+    await expect(choice(page, 'skip_step')).not.toBeChecked();
+    await expect(sendAnswer(page)).toBeDisabled();
+    await choice(page, 'skip_step').check();
 
-    await expect(page.getByTestId('wf-confirm-skip_step-line')).toHaveText(CONFIRM_LINE);
-    await expect(page.getByTestId('wf-confirm-skip_step-yes')).toBeVisible();
-    await expect(page.getByTestId('wf-confirm-skip_step-keep')).toBeVisible();
+    await expect(choiceCard(page, 'skip_step').locator('.rp-choice-causes')).toHaveText(
+      CONFIRM_LINE,
+    );
+    await expect(requestForm(page)).toContainText('After your answer:');
+    await expect(sendAnswer(page)).toBeEnabled();
   });
 
-  test('confirming posts skip_step once and re-fetches', async ({ page }) => {
-    await open(page);
+  test('confirming posts skip_step once and re-fetches (story 7, 2026-12-14)', async ({ page }) => {
+    await openRun(page);
 
     const posted: Record<string, unknown>[] = [];
     await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) => {
@@ -157,16 +162,17 @@ test.describe('Skip step', () => {
     });
     await mockDetail(page, detail({ run: { status: 'running' }, alert: null }));
 
-    await page.getByTestId('wf-signal-skip_step').click();
-    await page.getByTestId('wf-confirm-skip_step-yes').click();
+    await choice(page, 'skip_step').check();
+    await sendAnswer(page).click();
 
     await expect.poll(() => posted.length).toBe(1);
     expect(posted[0].kind).toBe('skip_step');
-    await expect(page.getByTestId('wf-stop-verify_failed')).toHaveCount(0);
+    // the request replaced the stop body; it goes once the run moved on
+    await expect(requestForm(page)).toHaveCount(0);
   });
 
-  test('Keep posts nothing and puts the button back', async ({ page }) => {
-    await open(page);
+  test('Keep posts nothing and puts the button back (story 7, 2026-12-14)', async ({ page }) => {
+    await openRun(page);
 
     let calls = 0;
     await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) => {
@@ -174,16 +180,19 @@ test.describe('Skip step', () => {
       return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     });
 
-    await page.getByTestId('wf-signal-skip_step').click();
-    await page.getByTestId('wf-confirm-skip_step-keep').click();
+    // backing out of a chosen card is choosing another one; nothing posts before Send answer
+    await choice(page, 'skip_step').check();
+    await choice(page, 'retry').check();
 
-    await expect(page.getByTestId('wf-signal-skip_step')).toBeVisible();
-    await expect(page.getByTestId('wf-confirm-skip_step')).toHaveCount(0);
+    await expect(choice(page, 'skip_step')).toBeVisible();
+    await expect(choice(page, 'skip_step')).not.toBeChecked();
     expect(calls).toBe(0);
   });
 
-  test('skip_step is absent when not in admitted_signals', async ({ page }) => {
-    await open(
+  test('skip_step is absent when not in admitted_signals (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    await openRun(
       page,
       detail({
         admitted_signals: ['retry', 'skip_story', 'skip_epic', 'cancel'],
@@ -191,7 +200,8 @@ test.describe('Skip step', () => {
       }),
     );
 
-    await expect(page.getByTestId('wf-signal-skip_step')).toHaveCount(0);
-    await expect(page.getByTestId('wf-signal-skip_story')).toBeVisible();
+    // the signal buttons became the request's cards
+    await expect(choice(page, 'skip_step')).toHaveCount(0);
+    await expect(choice(page, 'skip_story')).toBeVisible();
   });
 });

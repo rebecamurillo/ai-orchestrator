@@ -7,8 +7,8 @@ import { createElement } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { GET, POST } = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }));
-vi.mock('../../src/api/client', () => ({ api: { GET, POST } }));
+const { GET, POST, PATCH } = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn() }));
+vi.mock('../../src/api/client', () => ({ api: { GET, POST, PATCH } }));
 
 import RunHeader from '../../src/components/run-page/RunHeader';
 import RunPage from '../../src/islands/RunPage';
@@ -35,6 +35,7 @@ const inInitiative = () =>
 beforeEach(() => {
   GET.mockReset();
   POST.mockReset();
+  PATCH.mockReset();
 });
 
 afterEach(() => {
@@ -141,6 +142,59 @@ describe('the run page header', () => {
     expect(screen.getByRole('dialog', { name: 'Cancel run' })).toBeTruthy();
     rerender(createElement(RunHeader, { ...p, cancelDoneSeq: 1 }));
     expect(screen.queryByRole('dialog', { name: 'Cancel run' })).toBeNull();
+  });
+
+  // story 2-7, 2026-12-14 (BR-5, Operator ruling (2)): the old header's label editor
+  it('Details holds the label editor; a save patches the run and calls onSaved', async () => {
+    PATCH.mockResolvedValue({ data: {}, response: { status: 200 } });
+    const onSaved = vi.fn(() => Promise.resolve());
+    render(createElement(RunHeader, { ...props(), onSaved }));
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    const pop = screen.getByRole('dialog', { name: 'Run details' });
+    expect(within(pop).getByTestId('wf-title').textContent).toBe('savings build');
+    fireEvent.click(within(pop).getByTestId('wf-label-edit'));
+    fireEvent.change(within(pop).getByRole('textbox', { name: 'Run label' }), {
+      target: { value: '  new name  ' },
+    });
+    await act(async () => {
+      fireEvent.click(within(pop).getByTestId('wf-label-edit'));
+    });
+    expect(PATCH).toHaveBeenCalledWith('/runs/{run_id}', {
+      params: { path: { run_id: RUN_ID } },
+      body: { label: 'new name' },
+    });
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(within(pop).getByTestId('wf-title').textContent).toBe('new name');
+  });
+
+  it('a refused label save shows the problem and keeps the editor open', async () => {
+    PATCH.mockResolvedValue({
+      error: { status: 422, title: 'invalid', detail: 'label too long' },
+      response: { status: 422 },
+    });
+    const onSaved = vi.fn(() => Promise.resolve());
+    render(createElement(RunHeader, { ...props(), onSaved }));
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    const pop = screen.getByRole('dialog', { name: 'Run details' });
+    fireEvent.click(within(pop).getByTestId('wf-label-edit'));
+    await act(async () => {
+      fireEvent.click(within(pop).getByTestId('wf-label-edit'));
+    });
+    expect(pop.textContent).toContain('label too long');
+    expect(within(pop).getByRole('textbox', { name: 'Run label' })).toBeTruthy();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('a label save that cannot be sent names the request', async () => {
+    PATCH.mockRejectedValue(new Error('offline'));
+    render(createElement(RunHeader, props()));
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    const pop = screen.getByRole('dialog', { name: 'Run details' });
+    fireEvent.click(within(pop).getByTestId('wf-label-edit'));
+    await act(async () => {
+      fireEvent.click(within(pop).getByTestId('wf-label-edit'));
+    });
+    expect(pop.textContent).toContain(`PATCH /api/runs/${RUN_ID} → network error`);
   });
 });
 

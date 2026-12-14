@@ -105,7 +105,8 @@ describe('runRowView', () => {
       select: 'box',
       token: 'DON',
       shortId: 'abcdef12',
-      href: '/workflows/abcdef12-0000-7000-8000-000000000001',
+      // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+      href: '/runs/abcdef12-0000-7000-8000-000000000001',
       template: 'story@3',
       harness: 'claude',
       baseBranch: 'main → feat/x',

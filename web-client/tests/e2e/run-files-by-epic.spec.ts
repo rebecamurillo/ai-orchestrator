@@ -10,7 +10,7 @@ import { runDetail, RUN_ID } from '../fixtures/run-detail';
  * reads: the shared stub knows no Run.
  */
 
-const PAGE_URL = `/workflows/${RUN_ID}`;
+const PAGE_URL = `/runs/${RUN_ID}`;
 const FOLDER = 'specs/epic-1-models';
 
 async function mockRun(page: Page): Promise<void> {
@@ -84,10 +84,12 @@ async function mockRun(page: Page): Promise<void> {
   });
 }
 
-test.describe('files by epic and story', () => {
+test.describe('files by epic and story (story 7, 2026-12-14)', () => {
   test('lists changed paths and shows a path’s diff inline', async ({ page }) => {
     await mockRun(page);
     await page.goto(PAGE_URL);
+    // story 7 (2026-12-14): the panel lives in the run page's Files tab
+    await page.getByRole('tab', { name: 'Files', exact: true }).click();
     await expect(page.getByText('FILES · BY EPIC AND STORY')).toBeVisible();
     await expect(page.getByText('epic 1 · models')).toBeVisible();
 
@@ -102,6 +104,11 @@ test.describe('files by epic and story', () => {
     await page.goto(PAGE_URL);
     // the running epic is the one the diagram opens; a collapsed epic draws no story card
     await page.getByTestId('wf-diagram-files-epics.1.stories.0').first().click();
+    // story 7 (2026-12-14): the button also brings the run page's Files tab forward
+    await expect(page.getByRole('tab', { name: 'Files', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await expect(page.locator('#files-story-1-1')).toHaveClass(/wf-files-focus/);
   });
 });

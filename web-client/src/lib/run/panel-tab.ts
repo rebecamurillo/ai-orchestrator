@@ -30,8 +30,11 @@ export function openingTab(input: {
   // the address names a row; the state block's Answer still reaches Now
   if (input.stepFragment) return 'steps';
   if (input.status === 'needs_you') return 'now';
-  // story 1's headline figures link to `?tab=metrics`; the other `tab` values are story 7's
-  if (input.queryTab === 'metrics') return 'metrics';
+  // a view opened by the address is for this visit; the panel never stores it
+  const query = input.queryTab;
+  if (query === 'metrics' || query === 'steps' || query === 'history' || query === 'now') {
+    return query;
+  }
   return input.stored;
 }
 

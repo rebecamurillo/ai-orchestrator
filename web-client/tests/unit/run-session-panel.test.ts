@@ -67,6 +67,49 @@ function panel(
   );
 }
 
+// story 2-7, 2026-12-14 (BR-5, Operator ruling (1)): on a conversation stop the request's
+// composer is the one that sends, so the panel shows its controls without its own
+describe('SessionPanel composer={false}', () => {
+  it('hides the composer only: the lock, the turns and the close stay', () => {
+    const html = renderToStaticMarkup(
+      createElement(SessionPanel, {
+        runId: 'run-1',
+        session: session({ active: true, available: false, turns: [turn()] }),
+        admitted: ['cancel', 'session_end'],
+        posting: null,
+        sending: false,
+        onStart: noop,
+        onEnd: noop,
+        onMessage: noop,
+        composer: false,
+      }),
+    );
+    expect(html).toContain('data-testid="wf-session"');
+    expect(html).toContain('data-testid="wf-session-lock"');
+    expect(html).toContain('it asserts the old mapping');
+    expect(html).toContain('data-testid="wf-session-close"');
+    expect(html).not.toContain('data-testid="wf-session-message"');
+    expect(html).not.toContain('data-testid="wf-session-send"');
+  });
+
+  it('keeps the offer to start a session', () => {
+    const html = renderToStaticMarkup(
+      createElement(SessionPanel, {
+        runId: 'run-1',
+        session: session(),
+        admitted: ['retry', 'cancel'],
+        posting: null,
+        sending: false,
+        onStart: noop,
+        onEnd: noop,
+        onMessage: noop,
+        composer: false,
+      }),
+    );
+    expect(html).toContain('data-testid="wf-session-offer"');
+  });
+});
+
 describe('SessionPanel', () => {
   it('offers the session where the read says a start would pass', () => {
     const html = panel(session());

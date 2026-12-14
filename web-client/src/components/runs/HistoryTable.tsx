@@ -7,7 +7,7 @@
  * row. Every other cell is a plain string, and `SKP`/`unvalidated` stay words — `tokenSignal`
  * maps `SKP` to `neutral`, which is what keeps a skipped attempt off the signal hues.
  *
- * The whole row is the link target (binding rule: "rows link to `/workflows/{run_id}#step-
+ * The whole row is the link target (binding rule: "rows link to `/runs/{run_id}#step-
  * {seq}`"), carried on the `path` cell's anchor and repeated on the `workflow` cell so the
  * two things an Operator reaches for both reach it. The `trace` cell is the one link that
  * leaves this product.

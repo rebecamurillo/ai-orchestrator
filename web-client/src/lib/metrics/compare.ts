@@ -6,6 +6,7 @@
 import type { components } from '../../api/schema';
 import type { OriginTarget } from '../../stores/metric-ui';
 import { TAB_GROUPS } from '../run/metrics-tab';
+import { runAddress } from '../run/left-address';
 import { metricsHref, runToken } from './home';
 
 type CompareOut = components['schemas']['CompareOut'];
@@ -112,7 +113,7 @@ export function setVersion(
 export const addRunsHref = (projectId: string, runIds: readonly string[]): string =>
   metricsHref(projectId, runIds);
 
-export const recalcHref = (id: string): string => `/workflows/${id}?tab=metrics&recalculate=1`;
+export const recalcHref = (id: string): string => `${runAddress(id)}?tab=metrics&recalculate=1`;
 
 export interface HeaderView {
   id: string;
@@ -138,7 +139,7 @@ export function headerView(h: CompareRunHeaderOut): HeaderView {
     id: h.run_id,
     token: runToken(h.status),
     shortId: h.short_id,
-    href: `/workflows/${h.run_id}`,
+    href: runAddress(h.run_id),
     label: h.label,
     ownLabel: h.label_set_by_operator,
     template:

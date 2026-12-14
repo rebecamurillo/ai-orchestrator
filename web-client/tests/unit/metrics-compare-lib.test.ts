@@ -91,7 +91,8 @@ describe('compareQuery, removeRun, setVersion, hrefs', () => {
 
   it('builds the add-runs and recalculate links', () => {
     expect(addRunsHref(PROJECT, [A, B])).toBe(`/metrics?project=${PROJECT}&select=${A},${B}`);
-    expect(recalcHref(A)).toBe(`/workflows/${A}?tab=metrics&recalculate=1`);
+    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    expect(recalcHref(A)).toBe(`/runs/${A}?tab=metrics&recalculate=1`);
   });
 });
 
@@ -102,7 +103,8 @@ describe('headerView', () => {
       id: A,
       token: 'DON',
       shortId: A.slice(0, 8),
-      href: `/workflows/${A}`,
+      // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+      href: `/runs/${A}`,
       label: `label a`,
       ownLabel: true,
       template: 'story@3',

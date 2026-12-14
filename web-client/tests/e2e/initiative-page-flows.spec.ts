@@ -48,14 +48,13 @@ test('a past step opens read-only and the current step keeps its mark', async ({
   await expect(page.getByTestId('ini-step-product')).not.toHaveAttribute('aria-current', 'step');
 });
 
-test('?workflow=2 selects the auto workflow and links its Run page', async ({ page }) => {
+test('?workflow=2 selects the auto workflow and links its Run page (story 7, 2026-12-14)', async ({
+  page,
+}) => {
   await page.goto(`/initiatives/${BUILD_STOP}?workflow=2`);
   await expect(page.getByTestId('ini-workflow-build')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('ini-steps')).toHaveCount(0);
-  await expect(page.getByTestId('ini-open-workflow')).toHaveAttribute(
-    'href',
-    `/workflows/${BUILD_RUN}`,
-  );
+  await expect(page.getByTestId('ini-open-workflow')).toHaveAttribute('href', `/runs/${BUILD_RUN}`);
 });
 
 test('Start now posts start-next with the parked Run sequence', async ({ page }) => {

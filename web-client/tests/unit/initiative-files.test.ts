@@ -107,7 +107,8 @@ describe('FilesByStep', () => {
     expect(root.textContent).toContain('2 · BUILD');
     expect(root.textContent).toContain('specs/epic-1/stories/1-1-model-list.md');
     const link = screen.getByText('all files per epic and story → workflow page');
-    expect(link.getAttribute('href')).toBe('/workflows/run-b');
+    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    expect(link.getAttribute('href')).toBe('/runs/run-b');
   });
 
   it('AC3: no Run reads not started, no link, no row', () => {

@@ -5,6 +5,7 @@
  * (`web-client/AGENTS.md`) — the island only calls these and renders what they return.
  */
 import type { components } from '../../api/schema';
+import { runAddress } from '../run/left-address';
 
 export type CardOut = components['schemas']['CardOut'];
 export type ProgressOut = components['schemas']['ProgressOut'];
@@ -170,7 +171,7 @@ export function cardHref(card: CardOut): string {
   if (card.template_type === 'interactive' && card.initiative) {
     return `/initiatives/${card.initiative.id}?workflow=${card.initiative.position}`;
   }
-  return `/workflows/${card.id}`;
+  return runAddress(card.id);
 }
 
 /** The eyebrow: `INTERACTIVE`, `AUTO · {HARNESS}` or `AUTO`; an absent type reads as auto (AD-15). */

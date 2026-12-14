@@ -27,6 +27,7 @@ import NewWorkflowFields from '../components/NewWorkflowFields';
 import PlanTable from '../components/PlanTable';
 import PreflightLines from '../components/PreflightLines';
 import type { TemplateCatalog } from '../lib/newwf/catalog';
+import { runAddress } from '../lib/run/left-address';
 import { formStateToQuery } from '../lib/newwf/query';
 import {
   CONSENT_CHECK_TEXT,
@@ -229,7 +230,7 @@ export default function NewWorkflow({ templates, catalog, projects, harnesses, i
         setStartError(GENERIC_FAILURE_DETAIL);
         return;
       }
-      window.location.assign(`/workflows/${data.run.id}`);
+      window.location.assign(runAddress(data.run.id));
     } catch {
       setStartError(GENERIC_FAILURE_DETAIL);
     } finally {
@@ -258,7 +259,7 @@ export default function NewWorkflow({ templates, catalog, projects, harnesses, i
         setStartError(GENERIC_FAILURE_DETAIL);
         return;
       }
-      window.location.assign(`/workflows/${data.run.id}`);
+      window.location.assign(runAddress(data.run.id));
     } catch {
       setStartError(GENERIC_FAILURE_DETAIL);
     } finally {

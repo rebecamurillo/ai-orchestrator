@@ -13,6 +13,7 @@ import {
   workflowHeading,
 } from '../../lib/initiative/files';
 import { isInteractive, type InitiativeDetail, type Selection } from '../../lib/initiative/page';
+import { runAddress } from '../../lib/run/left-address';
 
 interface Props {
   detail: InitiativeDetail;
@@ -113,7 +114,7 @@ export default function FilesByStep({ detail, selection }: Props) {
                   {(w.files ?? []).map((f) => (
                     <FileRow key={f.path} file={f} folder={folder} onOpen={setOpened} />
                   ))}
-                  <a className="ini-files-all" href={`/workflows/${w.run_id}`}>
+                  <a className="ini-files-all" href={runAddress(w.run_id)}>
                     {AUTO_FILES_LINK}
                   </a>
                 </>

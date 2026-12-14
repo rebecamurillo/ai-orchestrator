@@ -291,7 +291,7 @@ async function mockRun(page: Page): Promise<RunBackend> {
   return backend;
 }
 
-const RUN_URL = `/workflows/${RUN_ID}?tab=metrics`;
+const RUN_URL = `/runs/${RUN_ID}?tab=metrics`;
 const row = (page: Page, scope: string, metricId: string) =>
   page.getByTestId(`static-row-${scope}-${metricId}`).first();
 
@@ -396,7 +396,7 @@ const FLAG = '≠ tool versions differ: jscpd 4.0.5 (Run 1) vs 4.0.6 (Run 2)';
 
 // ---------------------------------------------------------------- tests
 
-test.describe('/workflows/[id] METRICS — static signals on the change (epic 5 story 5)', () => {
+test.describe('/runs/[id] Metrics tab — static signals on the change (epic 5 story 5) (story 7, 2026-12-14)', () => {
   test('a version with two analyses shows the Run row and one row per repository', async ({
     page,
   }) => {
@@ -533,7 +533,7 @@ test.describe('/metrics/compare — static signals (epic 5 story 5)', () => {
     ).not.toContainText('≠ tool versions differ');
   });
 
-  test('TABLE: a Run with no analysis reads not run with recalculate on its page', async ({
+  test('TABLE: a Run with no analysis reads not run with recalculate on its page (story 7, 2026-12-14)', async ({
     page,
   }) => {
     await mockCompare(page);
@@ -543,7 +543,7 @@ test.describe('/metrics/compare — static signals (epic 5 story 5)', () => {
     await expect(empty).toContainText('not run');
     await expect(empty.getByRole('link', { name: 'recalculate' })).toHaveAttribute(
       'href',
-      `/workflows/${RUN_C}?tab=metrics&recalculate=1`,
+      `/runs/${RUN_C}?tab=metrics&recalculate=1`,
     );
   });
 

@@ -44,7 +44,8 @@ describe('RunCard', () => {
   it('links the whole card to its Run detail', () => {
     const markup = render({ id: 'run-1' });
     expect(markup).toContain('data-testid="board-card-run-1"');
-    expect(markup).toContain('href="/workflows/run-1"');
+    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    expect(markup).toContain('href="/runs/run-1"');
   });
 
   // orchestrator-ui-rebuild 1-5, 2026-12-13: the state component replaces the token first in line.

@@ -20,7 +20,7 @@ type RunGraphOut = components['schemas']['RunGraphOut'];
 
 /** This spec's own Run, distinct from `run-diagram.spec.ts`'s. */
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939ab';
-const BASE_URL = `/workflows/${RUN_ID}`;
+const BASE_URL = `/runs/${RUN_ID}`;
 const NOW = new Date(Date.parse(STARTED_AT) + 60_000);
 /** `$poll` ticks every 5 s while a Run is running (`stores/poll.ts`). */
 const POLL_MS = 5_000;
@@ -61,7 +61,7 @@ async function mockDetail(page: Page): Promise<void> {
   );
 }
 
-test.describe('/workflows/[id] — graph fetch error', () => {
+test.describe('/runs/[id] — graph fetch error (story 7, 2026-12-14)', () => {
   test('graph fetch error shows fetch-failed; retry re-calls /graph and clears the error', async ({
     page,
   }) => {

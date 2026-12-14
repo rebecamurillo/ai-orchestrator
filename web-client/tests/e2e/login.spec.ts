@@ -23,11 +23,14 @@ const RED = 'rgb(224, 82, 82)';
 
 test.describe('with no session', () => {
   for (const path of GUARDED_PAGES) {
-    test(`${path} is redirected to the login screen`, async ({ request }) => {
+    // story 2-7, 2026-12-14 (AC12; ARCHITECTURE.md UI-4): the login redirect carries `next`
+    test(`${path} is redirected to the login screen (story 2-7, 2026-12-14)`, async ({
+      request,
+    }) => {
       const response = await request.get(path, { maxRedirects: 0 });
 
       expect(response.status()).toBe(302);
-      expect(response.headers()['location']).toBe('/login');
+      expect(response.headers()['location']).toBe(`/login?next=${encodeURIComponent(path)}`);
     });
   }
 

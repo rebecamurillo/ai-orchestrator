@@ -20,6 +20,7 @@ import RunHeader from '../components/run-page/RunHeader';
 import RunPanel from '../components/run-page/RunPanel';
 import RunPanes, { PaneControls } from '../components/run-page/RunPanes';
 import RunStateBlock from '../components/run-page/RunStateBlock';
+import { focusAnswer, refusal } from '../components/run-page/run-page-actions';
 import { detailRequestPath, stepAt, type RunDetailOut } from '../lib/run/detail';
 import { leftName, leftViewOf, type LeftView } from '../lib/run/left-address';
 import type { ReadFailure } from '../lib/run/read-failed';
@@ -31,11 +32,11 @@ import {
   type SignalIn,
   type SignalKind,
 } from '../lib/run/signals';
-import { requestAnswer, takeAnswerFocus } from '../stores/answer-focus';
 import { $leftHost, $leftView, showLeft } from '../stores/left-view';
 import { $poll, configurePolling, stopPolling } from '../stores/poll';
 import { resetRequestDraft } from '../stores/request-draft';
-import { $runMetrics, loadRunMetrics, resetRunMetrics } from '../stores/run-metrics';
+import { startTracking, stopTracking } from '../stores/activity';
+import { $runMetrics, calcActive, loadRunMetrics, resetRunMetrics } from '../stores/run-metrics';
 import '../styles/run-page.css';
 
 type ProblemDetail = components['schemas']['ProblemDetail'];
@@ -103,7 +104,12 @@ export default function RunPage({ runId, host, initialLeft = DIAGRAM }: Props) {
       const status = data.run.status;
       const wasRunning = lastStatusRef.current === 'running';
       lastStatusRef.current = status;
-      configurePolling(status === 'running' || status === 'queued' || keepsFastPoll(status, read));
+      configurePolling(
+        status === 'running' ||
+          status === 'queued' ||
+          keepsFastPoll(status, read) ||
+          calcActive($runMetrics.get()),
+      );
       // One more read on the tick a run leaves running: its last attempt's cost lands then.
       if (onTick && (status === 'running' || wasRunning)) void loadRunMetrics(runId);
     } catch {
@@ -148,6 +154,13 @@ export default function RunPage({ runId, host, initialLeft = DIAGRAM }: Props) {
       $leftHost.set(null);
       $leftView.set(DIAGRAM);
     };
+  }, [runId, host]);
+
+  // focused seconds while the operator has the run page open (8.2); the workspace records none
+  useEffect(() => {
+    if (host !== 'page') return undefined;
+    startTracking(runId);
+    return () => stopTracking();
   }, [runId, host]);
 
   useEffect(() => {
@@ -232,6 +245,7 @@ export default function RunPage({ runId, host, initialLeft = DIAGRAM }: Props) {
         cancelPosting={posting === 'cancel'}
         onConfirmCancel={() => void sendSignal('cancel')}
         cancelDoneSeq={cancelDoneSeq}
+        onSaved={() => fetchDetail(false)}
       />
       <RunStateBlock
         detail={detail}
@@ -278,27 +292,4 @@ export default function RunPage({ runId, host, initialLeft = DIAGRAM }: Props) {
       <OriginDrawer />
     </div>
   );
-}
-
-function refusal(error: ProblemDetail): string {
-  // a request that never reached the API names itself, as the failed-read readout does
-  if (error.status === 0 && error.detail) return error.detail;
-  return `The signal was not recorded: ${error.detail ?? error.title}.`;
-}
-
-/** The state block's Answer: Now shows (another tab, the phone's diagram pane) and the request's
- * first choice takes focus — here when it is already on the page, else when it mounts. */
-function focusAnswer(): void {
-  requestAnswer();
-  const now = document.getElementById('now');
-  const target =
-    document.querySelector<HTMLElement>('#request input[name="request-choice"]') ??
-    document.querySelector<HTMLElement>('#request textarea') ??
-    now;
-  if (!target) return;
-  takeAnswerFocus();
-  now?.scrollIntoView({ block: 'nearest' });
-  target.focus();
-  // at phone width the panel is hidden until this click's render shows it
-  if (document.activeElement !== target) setTimeout(() => target.focus(), 0);
 }

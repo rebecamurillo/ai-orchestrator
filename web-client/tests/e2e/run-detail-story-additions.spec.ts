@@ -2,6 +2,8 @@ import { fileURLToPath, URL as NodeUrl } from 'node:url';
 
 import { expect, test, type Page, type Route } from '@playwright/test';
 
+import { choice, openRunPage, requestForm } from './run-detail-page';
+
 /**
  * Run detail — story 5.10's own additions (SPEC CAP-10, FR-16, FR-23, FR-28): the `blocked`
  * Question block with agent attribution, the `misconfigured` body with no Answer box, the
@@ -208,7 +210,7 @@ test.describe('/workflows/[id] — 5.10 additions', () => {
     await expect(page.getByTestId('wf-step-1')).toContainText('$3.20 provisional');
   });
 
-  test('a misconfigured park shows the condition, the file list, the log tail, and no Answer box', async ({
+  test('a misconfigured park shows the condition, the file list, the log tail, and no Answer box (story 7, 2026-12-14)', async ({
     page,
   }) => {
     await mockDetail(
@@ -257,31 +259,32 @@ test.describe('/workflows/[id] — 5.10 additions', () => {
         admitted_signals: ['retry', 'skip_story', 'skip_epic', 'cancel'],
       }),
     );
-    await page.goto(URL);
-    await expect(page.getByTestId('wf-header')).toBeVisible();
+    await openRunPage(page, RUN_ID);
 
-    await expect(page.getByTestId('wf-stop-misconfigured')).toContainText(
+    // the stop body moved into the request: the condition under "Why the run stopped", the
+    // file list as its reference line, the log tail under Now's "Last lines of"
+    const why = page.getByRole('region', { name: 'Why the run stopped' });
+    await expect(why).toContainText('ambiguous story file: 1-2-a.md, 1-2-b.md');
+    await expect(why.locator('.rp-request-ref')).toContainText('1-2-a.md');
+    await expect(why.locator('.rp-request-ref')).toContainText('1-2-b.md');
+    await page.getByText('Last lines of stories[1].build').click();
+    await expect(page.locator('#now .rp-now-tail')).toContainText('two matches, refusing to guess');
+    await expect(choice(page, 'retry')).toBeVisible();
+    // no Answer box: no Answer card, no delivery choice, and the one textarea is the note sent
+    // with Retry (the old retry instruction)
+    await expect(choice(page, 'answer')).toHaveCount(0);
+    await expect(page.getByRole('radiogroup', { name: 'Delivery' })).toHaveCount(0);
+    await expect(
+      requestForm(page).getByRole('textbox', {
+        name: 'Note (optional — sent with Answer and Retry)',
+      }),
+    ).toHaveCount(1);
+    await expect(page.locator('textarea')).toHaveCount(1);
+    // orchestrator-ui-rebuild epic 2 story 4 declared the question block for a misconfigured
+    // stop's "Why the run stopped" (was: absent); it carries the condition
+    await expect(why.getByTestId('wf-question')).toContainText(
       'ambiguous story file: 1-2-a.md, 1-2-b.md',
     );
-    await expect(page.getByTestId('wf-stop-files')).toContainText('1-2-a.md');
-    await expect(page.getByTestId('wf-stop-files')).toContainText('1-2-b.md');
-    await expect(page.getByTestId('wf-stop-misconfigured')).toContainText(
-      'two matches, refusing to guess',
-    );
-    await expect(page.getByTestId('wf-signal-retry')).toBeVisible();
-    // Story 4 of step-handling (2026-09-25) gave Retry its own instruction box, so a stop that
-    // admits `retry` — this one does — now renders exactly one textarea: the instruction.
-    // `expect(page.locator('textarea')).toHaveCount(0)` stood here from 5.10, written before
-    // that box existed, and counted every textarea on the page to mean "no Answer box"
-    // (declared behaviour change, Operator 2026-09-26). What it pinned is now pinned directly
-    // — the Answer box is absent by each of its own test ids — and the textarea that *is*
-    // present is pinned to the retry instruction rather than merely tolerated.
-    await expect(page.getByTestId('wf-answer')).toHaveCount(0);
-    await expect(page.getByTestId('wf-answer-modes')).toHaveCount(0);
-    await expect(page.getByTestId('wf-signal-answer')).toHaveCount(0);
-    await expect(page.getByTestId('wf-retry-instruction')).toHaveCount(1);
-    await expect(page.locator('textarea')).toHaveCount(1);
-    await expect(page.getByTestId('wf-question')).toHaveCount(0);
 
     await page.screenshot({
       path: `${SCREENS}/02-run-detail-misconfigured.png`,

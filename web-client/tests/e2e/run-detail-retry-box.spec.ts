@@ -14,7 +14,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939d1';
-const URL = `/workflows/${RUN_ID}`;
+const URL = `/runs/${RUN_ID}`;
 
 const BUILD = 'epics[0].stories[0].build';
 const SESSION_ID = 'ses_abc123';
@@ -67,7 +67,9 @@ function detail(
     alert: {
       token: 'ERR',
       reason: 'exit 1',
-      park_kind: 'agent_error',
+      // story 7, 2026-12-14: was `agent_error`, which is no `park_kind` the API sends; the
+      // request's copy is a table over the generated park kinds
+      park_kind: 'internal',
       row_kind: 'agent',
     },
     steps: [
@@ -116,54 +118,72 @@ async function mockDetail(page: Page, body: Record<string, unknown>): Promise<vo
 async function open(page: Page, body: Record<string, unknown>): Promise<void> {
   await mockDetail(page, body);
   await page.goto(URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
+  await expect(page.getByTestId('run-page')).toBeVisible();
 }
 
-test.describe('RetryBox', () => {
+// story 7, 2026-12-14: `RetryBox` is the request's Retry card in Now (`#request`): the delivery
+// mode and the resume-unavailable reason show under the chosen card, the note is the request's
+// note, and "Send answer" posts.
+const request = (page: Page) => page.locator('#request');
+const retryCard = (page: Page) => request(page).getByRole('radio', { name: /^Retry the step/ });
+const mode = (page: Page, value: string) =>
+  request(page).locator(`input[type="radio"][name="request-mode"][value="${value}"]`);
+const send = (page: Page) => request(page).getByRole('button', { name: 'Send answer' });
+
+async function chooseRetry(page: Page): Promise<void> {
+  await retryCard(page).check();
+}
+
+test.describe('RetryBox (story 7, 2026-12-14)', () => {
   test('renders when retry is admitted, regardless of replyAvailable=false', async ({ page }) => {
     await open(page, detail(false, 'no_session'));
 
-    await expect(page.getByTestId('wf-retry-box')).toBeVisible();
-    await expect(page.getByTestId('wf-signal-retry')).toBeVisible();
+    await expect(retryCard(page)).toBeVisible();
+    await chooseRetry(page);
+    await expect(request(page).getByRole('radiogroup', { name: 'Delivery' })).toBeVisible();
+    await expect(send(page)).toBeEnabled();
   });
 
   test('renders when retry is admitted with replyAvailable=true', async ({ page }) => {
     await open(page, detail(true, null));
 
-    await expect(page.getByTestId('wf-retry-box')).toBeVisible();
-    await expect(page.getByTestId('wf-signal-retry')).toBeVisible();
+    await expect(retryCard(page)).toBeVisible();
+    await chooseRetry(page);
+    await expect(request(page).getByRole('radiogroup', { name: 'Delivery' })).toBeVisible();
+    await expect(send(page)).toBeEnabled();
   });
 
   test('session radio is checked by default when replyAvailable=true', async ({ page }) => {
     await open(page, detail(true, null));
+    await chooseRetry(page);
 
-    const sessionRadio = page.locator('input[type="radio"][value="session"]');
-    await expect(sessionRadio).toBeChecked();
-    const restartRadio = page.locator('input[type="radio"][value="restart"]');
-    await expect(restartRadio).not.toBeChecked();
+    await expect(mode(page, 'session')).toBeChecked();
+    await expect(mode(page, 'restart')).not.toBeChecked();
   });
 
   test('restart radio is checked by default when replyAvailable=false', async ({ page }) => {
     await open(page, detail(false, 'no_session'));
+    await chooseRetry(page);
 
-    const restartRadio = page.locator('input[type="radio"][value="restart"]');
-    await expect(restartRadio).toBeChecked();
+    await expect(mode(page, 'restart')).toBeChecked();
     // No session radio rendered
-    await expect(page.locator('input[type="radio"][value="session"]')).toHaveCount(0);
+    await expect(mode(page, 'session')).toHaveCount(0);
   });
 
   test('no_session reason states no session was recorded', async ({ page }) => {
     await open(page, detail(false, 'no_session'));
+    await chooseRetry(page);
 
-    await expect(page.locator('.wf-retry-unavailable')).toContainText(
+    await expect(request(page)).toContainText(
       'No session was recorded for this stop; restart is the only path.',
     );
   });
 
   test('no_capability reason states the harness does not support resume', async ({ page }) => {
     await open(page, detail(false, 'no_capability'));
+    await chooseRetry(page);
 
-    await expect(page.locator('.wf-retry-unavailable')).toContainText(
+    await expect(request(page)).toContainText(
       'This harness does not support resume; restart is the only path.',
     );
   });
@@ -181,8 +201,9 @@ test.describe('RetryBox', () => {
       });
     });
 
-    await page.getByTestId('wf-retry-instruction').fill(INSTRUCTION);
-    await page.getByTestId('wf-signal-retry').click();
+    await chooseRetry(page);
+    await request(page).getByRole('textbox').fill(INSTRUCTION);
+    await send(page).click();
 
     await expect.poll(() => posted.length).toBe(1);
     expect(posted[0].kind).toBe('retry');
@@ -204,8 +225,9 @@ test.describe('RetryBox', () => {
       });
     });
 
-    await page.locator('input[type="radio"][value="restart"]').click();
-    await page.getByTestId('wf-signal-retry').click();
+    await chooseRetry(page);
+    await mode(page, 'restart').click();
+    await send(page).click();
 
     await expect.poll(() => posted.length).toBe(1);
     const payload = posted[0].payload as Record<string, unknown>;
@@ -226,7 +248,8 @@ test.describe('RetryBox', () => {
     });
 
     // leave text field empty
-    await page.getByTestId('wf-signal-retry').click();
+    await chooseRetry(page);
+    await send(page).click();
 
     await expect.poll(() => posted.length).toBe(1);
     const payload = posted[0].payload as Record<string, unknown>;

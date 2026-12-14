@@ -1,5 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
+import { cancelRun, openRunPage, requestForm } from './run-detail-page';
+
 /**
  * Cancel button on a *running* or *queued* Run (CAP-5, story 2, 2026-09-25).
  *
@@ -13,7 +15,6 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939d0';
-const URL = `/workflows/${RUN_ID}`;
 
 function run(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -86,20 +87,20 @@ async function mockDetail(page: Page, body: Record<string, unknown>): Promise<vo
 
 async function open(page: Page, body = detail()): Promise<void> {
   await mockDetail(page, body);
-  await page.goto(URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
+  await openRunPage(page, RUN_ID);
 }
 
-test.describe('Cancel while running', () => {
+test.describe('Cancel while running (story 7, 2026-12-14)', () => {
   test('a running Run with cancel admitted shows the Cancel button and no stop body', async ({
     page,
   }) => {
     await open(page);
 
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
-    await expect(page.getByTestId('wf-cancel')).toContainText('Cancel run');
-    // No stop body — the Run is not parked
-    await expect(page.locator('[data-testid^="wf-stop-"]')).toHaveCount(0);
+    // the header's "Cancel run…" replaced the old page's Cancel; the request replaced the stop body
+    await expect(cancelRun(page)).toBeVisible();
+    await expect(cancelRun(page)).toContainText('Cancel run');
+    // No request — the Run is not parked
+    await expect(requestForm(page)).toHaveCount(0);
   });
 
   test('a queued Run with cancel admitted shows the Cancel button and no stop body', async ({
@@ -107,8 +108,8 @@ test.describe('Cancel while running', () => {
   }) => {
     await open(page, detail({ run: { status: 'queued' } }));
 
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
-    await expect(page.locator('[data-testid^="wf-stop-"]')).toHaveCount(0);
+    await expect(cancelRun(page)).toBeVisible();
+    await expect(requestForm(page)).toHaveCount(0);
   });
 
   test('a running Run without cancel in admitted_signals shows nothing', async ({ page }) => {
@@ -120,8 +121,8 @@ test.describe('Cancel while running', () => {
       }),
     );
 
-    await expect(page.getByTestId('wf-cancel')).toHaveCount(0);
-    await expect(page.locator('[data-testid^="wf-stop-"]')).toHaveCount(0);
+    await expect(cancelRun(page)).toHaveCount(0);
+    await expect(requestForm(page)).toHaveCount(0);
   });
 
   test('confirming cancel posts the signal and re-fetches', async ({ page }) => {
@@ -145,9 +146,11 @@ test.describe('Cancel while running', () => {
       }),
     );
 
-    await page.getByTestId('wf-cancel').click();
-    // CancelModal asks for confirmation — click the confirm button inside the modal
-    await page.getByTestId('wf-cancel-confirm-yes').click();
+    await cancelRun(page).click();
+    // the confirmation is now typed: the run id, then the dialog's own "Cancel run"
+    const dialog = page.getByRole('dialog', { name: 'Cancel run' });
+    await dialog.getByRole('textbox').fill(RUN_ID);
+    await dialog.getByRole('button', { name: 'Cancel run', exact: true }).click();
 
     await expect.poll(() => posted.length).toBe(1);
     expect(posted[0].kind).toBe('cancel');
@@ -171,7 +174,8 @@ test.describe('Cancel while running', () => {
       }),
     );
 
-    await expect(page.getByTestId('wf-stop-blocked')).toBeVisible();
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
+    await expect(requestForm(page)).toBeVisible();
+    await expect(requestForm(page)).toContainText('waiting for operator');
+    await expect(cancelRun(page)).toBeVisible();
   });
 });

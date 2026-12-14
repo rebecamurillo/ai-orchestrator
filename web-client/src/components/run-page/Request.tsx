@@ -32,6 +32,7 @@ import type { SignalIn } from '../../lib/run/signals';
 import { $answerRequest, takeAnswerFocus } from '../../stores/answer-focus';
 import { openFile } from '../../stores/left-view';
 import { $requestDraft, markSent, setNote } from '../../stores/request-draft';
+import ChatThreadLine from '../run/ChatThreadLine';
 import QuestionBlock from '../run/QuestionBlock';
 import RequestChoices from './RequestChoices';
 import '../state/state.css';
@@ -182,6 +183,7 @@ export default function Request({
       >
         <span className="state state-rule rp-state-rule" data-state="waiting" aria-hidden="true" />
         <p className="rp-request-attrib">{attributionLine(detail)}</p>
+        {detail.alert?.chat_thread ? <ChatThreadLine thread={detail.alert.chat_thread} /> : null}
         <section className="rp-request-sec">
           <span className="rp-request-label">Asked</span>
           <p id="request-asked" className="rp-request-asked">

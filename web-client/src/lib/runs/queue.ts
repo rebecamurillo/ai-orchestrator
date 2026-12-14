@@ -19,6 +19,7 @@
  * inventing a join against a second endpoint.
  */
 import type { components } from '../../api/schema';
+import { runAddress } from '../run/left-address';
 
 export type QueueItemOut = components['schemas']['QueueItemOut'];
 export type QueueOut = components['schemas']['QueueOut'];
@@ -79,10 +80,10 @@ export function workflowText(run: QueueRun): string {
   return `${run.template} v${run.version} · ${run.branch}`;
 }
 
-/** `/workflows/{id}` — the `workflow` cell's own link target, the same route `RunCard.tsx`
+/** `/runs/{id}` — the `workflow` cell's own link target, the same route `RunCard.tsx`
  * links a Board card to. */
 export function workflowHref(run: QueueRun): string {
-  return `/workflows/${run.id}`;
+  return runAddress(run.id);
 }
 
 /** `project` cell: the Run's own `project` id, verbatim (this module's own doc — the

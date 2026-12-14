@@ -8,6 +8,7 @@
  */
 import type { components } from '../api/schema';
 import { ageText, isAgedNeedsYou, progressText } from '../lib/board/format';
+import { runAddress } from '../lib/run/left-address';
 import { runState } from '../lib/state-map';
 import StateBadge from './state/StateBadge';
 
@@ -25,7 +26,7 @@ export default function RunListRow({ card }: Props) {
     <a
       className="board-list-row"
       data-testid={`board-list-row-${card.id}`}
-      href={`/workflows/${card.id}`}
+      href={runAddress(card.id)}
     >
       <span className="board-list-state">
         <StateBadge shown={runState(card.status)} />

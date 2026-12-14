@@ -21,6 +21,7 @@ import {
   isCurrent,
   promoted,
   rowHref,
+  stepDetailHref,
   startedText,
   workflowText,
   type HistoryRowOut,
@@ -124,7 +125,14 @@ describe('the cells', () => {
 
 describe('the row link', () => {
   it('is the Run detail, at the fragment naming this row’s seq', () => {
-    expect(rowHref(row())).toBe(`/workflows/${RUN_ID}#step-7`);
+    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    expect(rowHref(row())).toBe(`/runs/${RUN_ID}#step-7`);
+  });
+
+  it('story 2-7: the path cell links the step view at its own address', () => {
+    expect(stepDetailHref(row())).toBe(
+      `/runs/${RUN_ID}/steps/${encodeURIComponent('epics[0].stories[3].build')}`,
+    );
   });
 });
 

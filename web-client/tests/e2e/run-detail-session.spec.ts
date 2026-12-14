@@ -13,7 +13,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939d9';
-const URL = `/workflows/${RUN_ID}`;
+const URL = `/runs/${RUN_ID}`;
 const BUILD = 'epics[0].stories[0].build';
 
 const STOP_ADMITTED = ['answer', 'skip_story', 'skip_epic', 'cancel'];
@@ -46,6 +46,8 @@ interface Server {
   /** The number of the stop the Run is at; a stale signal moves it, as another tab would. */
   parkSeq: number;
   scopes: string[];
+  /** The stop is a `conversation` park rather than a `blocked` one. */
+  conversation: boolean;
 }
 
 function newServer(over: Partial<Server> = {}): Server {
@@ -59,6 +61,7 @@ function newServer(over: Partial<Server> = {}): Server {
     messages: [],
     parkSeq: 4,
     scopes: ['story', 'epic', 'run'],
+    conversation: false,
     startRefusal: null,
     messageRefusal: null,
     probe: {
@@ -115,7 +118,7 @@ function detail(server: Server): Record<string, unknown> {
     alert: {
       token: 'BLK',
       reason: '## Auto Run Result\n\nWhich channel should the notification post to?',
-      park_kind: 'blocked',
+      park_kind: server.conversation ? 'conversation' : 'blocked',
       attribution: { harness: 'claude', model: 'claude-opus-4', ended_at: '2026-11-02T09:12:00Z' },
     },
     steps: [
@@ -269,8 +272,16 @@ async function serve(page: Page, server: Server): Promise<void> {
 async function open(page: Page, server: Server): Promise<void> {
   await serve(page, server);
   await page.goto(URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
+  await expect(page.getByTestId('run-page')).toBeVisible();
 }
+
+// story 7 (2026-12-14): on `/runs/{id}` the old stop body's Answer box and signal buttons are
+// the request's cards in Now, Cancel run is the header's typed cancel, and a refused signal or
+// message prints verbatim in Now
+const request = (page: Page) => page.locator('#request');
+const answerChoice = (page: Page) => request(page).getByRole('radio', { name: /^Answer/ });
+const cancelRun = (page: Page) => page.getByRole('button', { name: 'Cancel run…' });
+const signalError = (page: Page) => page.locator('#now .rp-signal-error');
 
 function finishedTurn(over: Partial<Turn> = {}): Turn {
   return {
@@ -287,14 +298,14 @@ function finishedTurn(over: Partial<Turn> = {}): Turn {
   };
 }
 
-test.describe('the senior session offer and start', () => {
+test.describe('the senior session offer and start (story 7, 2026-12-14)', () => {
   test('offers the session at a stop and starts it with the chosen scope, harness and model', async ({
     page,
   }) => {
     const server = newServer();
     await open(page, server);
 
-    await expect(page.getByTestId('wf-answer')).toBeVisible();
+    await expect(answerChoice(page)).toBeVisible();
     await page.getByTestId('wf-session-offer').click();
 
     await expect(page.getByTestId('wf-session-scope')).toHaveValue('story');
@@ -328,7 +339,7 @@ test.describe('the senior session offer and start', () => {
   test('offers nothing where the server says no session can start', async ({ page }) => {
     await open(page, newServer({ available: false }));
 
-    await expect(page.getByTestId('wf-answer')).toBeVisible();
+    await expect(answerChoice(page)).toBeVisible();
     await expect(page.getByTestId('wf-session-offer')).toHaveCount(0);
   });
 
@@ -356,22 +367,21 @@ test.describe('the senior session offer and start', () => {
     await page.getByTestId('wf-session-harness').selectOption('claude');
     await page.getByTestId('wf-session-start').click();
 
-    await expect(page.getByTestId('wf-signal-error').first()).toHaveText(
-      'skill senior-session is not installed',
-    );
+    await expect(signalError(page)).toHaveText('skill senior-session is not installed');
     await expect(page.getByTestId('wf-session-form')).toBeVisible();
   });
 });
 
-test.describe('an open session', () => {
+test.describe('an open session (story 7, 2026-12-14)', () => {
   test('hides the stop’s controls, keeps Cancel, and shows the conversation', async ({ page }) => {
     await open(page, newServer({ active: true, turns: [finishedTurn()] }));
 
     await expect(page.getByTestId('wf-session-lock')).toContainText('senior session open');
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
-    await expect(page.getByTestId('wf-answer')).toHaveCount(0);
-    await expect(page.getByTestId('wf-signal-answer')).toHaveCount(0);
-    await expect(page.getByTestId('wf-signal-skip_story')).toHaveCount(0);
+    await expect(cancelRun(page)).toBeVisible();
+    await expect(request(page).getByRole('radio', { name: /^Stop the run/ })).toBeVisible();
+    await expect(answerChoice(page)).toHaveCount(0);
+    await expect(request(page).getByRole('textbox', { name: 'Your answer' })).toHaveCount(0);
+    await expect(request(page).getByRole('radio', { name: /^Skip story/ })).toHaveCount(0);
     await expect(page.getByTestId('wf-session-turn-1')).toContainText('why does the test fail?');
     await expect(page.getByTestId('wf-session-turn-1')).toContainText('it asserts the old mapping');
     await expect(page.getByTestId('wf-session-offer')).toHaveCount(0);
@@ -423,7 +433,7 @@ test.describe('an open session', () => {
     await page.getByTestId('wf-session-message').fill('go on');
     await page.getByTestId('wf-session-send').click();
 
-    await expect(page.getByTestId('wf-signal-error')).toHaveText('no remaining budget');
+    await expect(signalError(page)).toHaveText('no remaining budget');
     await expect(page.getByTestId('wf-session-message')).toHaveValue('go on');
   });
 
@@ -439,14 +449,14 @@ test.describe('an open session', () => {
   });
 });
 
-test.describe('closing the session', () => {
+test.describe('closing the session (story 7, 2026-12-14)', () => {
   test('closes with no anchor edit and the stop’s controls return', async ({ page }) => {
     const server = newServer({ active: true, turns: [finishedTurn()] });
     await open(page, server);
 
     await page.getByTestId('wf-session-close').click();
 
-    await expect(page.getByTestId('wf-answer')).toBeVisible();
+    await expect(answerChoice(page)).toBeVisible();
     await expect(page.getByTestId('wf-session-offer')).toBeVisible();
     await expect(page.getByTestId('wf-session')).toHaveCount(0);
     expect(server.signals).toEqual([{ kind: 'session_end' }]);
@@ -467,7 +477,7 @@ test.describe('closing the session', () => {
 
     await page.getByTestId('wf-session-close').click();
 
-    await expect(page.getByTestId('wf-signal-error')).toHaveText(
+    await expect(signalError(page)).toHaveText(
       'anchor edits neither confirmed nor reverted: stories.yaml, repos/m/AGENTS.md',
     );
     await expect(page.getByTestId('wf-session-anchors')).toContainText('stories.yaml');
@@ -479,7 +489,7 @@ test.describe('closing the session', () => {
     await page.getByTestId('wf-session-confirm-repos/m/AGENTS.md').click();
     await page.getByTestId('wf-session-close-confirmed').click();
 
-    await expect(page.getByTestId('wf-answer')).toBeVisible();
+    await expect(answerChoice(page)).toBeVisible();
     expect(server.signals.at(-1)).toEqual({
       kind: 'session_end',
       payload: { confirmed_paths: ['stories.yaml', 'repos/m/AGENTS.md'] },
@@ -522,7 +532,7 @@ test.describe('closing the session', () => {
       timeout: 15_000,
     });
     await page.getByTestId('wf-session-close-confirmed').click();
-    await expect(page.getByTestId('wf-answer')).toBeVisible();
+    await expect(answerChoice(page)).toBeVisible();
     expect(server.signals.at(-1)).toEqual({ kind: 'session_end' });
   });
 
@@ -536,17 +546,19 @@ test.describe('closing the session', () => {
       }),
     );
 
-    await expect(page.getByTestId('wf-cancel')).toBeEnabled();
+    await expect(cancelRun(page)).toBeEnabled();
     await expect(page.getByTestId('wf-session-close')).toBeDisabled();
   });
 });
 
-test.describe('a new stop', () => {
+test.describe('a new stop (story 7, 2026-12-14)', () => {
   async function moveToNewStop(page: Page): Promise<void> {
-    await page.getByTestId('wf-cancel').click();
-    await page.getByTestId('wf-cancel-confirm-yes').click();
-    await expect(page.getByTestId('wf-signal-error').first()).toContainText('stale stop');
-    await page.getByTestId('wf-cancel-confirm-no').click();
+    await cancelRun(page).click();
+    const dialog = page.getByRole('dialog', { name: 'Cancel run' });
+    await dialog.getByRole('textbox').fill(RUN_ID);
+    await dialog.getByRole('button', { name: 'Cancel run' }).click();
+    await expect(signalError(page)).toContainText('stale stop');
+    await dialog.getByRole('button', { name: 'Keep it' }).click();
   }
 
   test('starts the form clean: no kept scope, harness or probe from the last stop', async ({
@@ -582,7 +594,7 @@ test.describe('a new stop', () => {
   });
 });
 
-test.describe('accessible names and focus', () => {
+test.describe('accessible names and focus (story 7, 2026-12-14)', () => {
   test('names each row’s buttons by file and keeps Confirm’s word fixed', async ({ page }) => {
     const server = newServer({
       active: true,
@@ -628,5 +640,49 @@ test.describe('accessible names and focus', () => {
     await page.getByRole('button', { name: 'Confirm stories.yaml' }).click();
     await page.getByTestId('wf-session-close-confirmed').click();
     await expect(page.getByTestId('wf-session-offer')).toBeFocused();
+  });
+});
+
+test.describe('a conversation stop (story 7, 2026-12-14)', () => {
+  test('the request’s composer sends; the session shows its close without a composer', async ({
+    page,
+  }) => {
+    const server = newServer({ conversation: true, active: true, turns: [finishedTurn()] });
+    await open(page, server);
+
+    await expect(page.getByTestId('wf-session-lock')).toContainText('senior session open');
+    await expect(page.getByTestId('wf-session-close')).toBeVisible();
+    await expect(page.getByTestId('wf-session-message')).toHaveCount(0);
+    await expect(page.getByTestId('wf-session-send')).toHaveCount(0);
+    await expect(page.locator('#now textarea')).toHaveCount(1);
+
+    await request(page).getByRole('textbox', { name: 'Your reply' }).fill('look at the test');
+    await request(page).getByRole('button', { name: 'Send' }).click();
+
+    await expect(page.getByTestId('wf-session-turn-2')).toContainText('look at the test');
+    expect(server.messages).toEqual([{ text: 'look at the test' }]);
+  });
+
+  test('closes from the session panel with the confirmed anchor edits', async ({ page }) => {
+    const server = newServer({
+      conversation: true,
+      active: true,
+      turns: [finishedTurn()],
+      edits: [{ kind: 'modified', path: 'stories.yaml' }],
+    });
+    await open(page, server);
+
+    await page.getByTestId('wf-session-close').click();
+    await expect(signalError(page)).toHaveText(
+      'anchor edits neither confirmed nor reverted: stories.yaml',
+    );
+    await page.getByTestId('wf-session-confirm-stories.yaml').click();
+    await page.getByTestId('wf-session-close-confirmed').click();
+
+    await expect(page.getByTestId('wf-session')).toHaveCount(0);
+    expect(server.signals).toEqual([
+      { kind: 'session_end' },
+      { kind: 'session_end', payload: { confirmed_paths: ['stories.yaml'] } },
+    ]);
   });
 });

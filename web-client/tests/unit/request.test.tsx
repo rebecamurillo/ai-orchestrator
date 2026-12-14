@@ -478,6 +478,41 @@ function panelProps(detail: RunDetailOut, over: Partial<PanelNowProps> = {}): Pa
   };
 }
 
+// story 2-7, 2026-12-14 (BR-5, Operator ruling (3)): the old banner's chat-thread line
+describe('the chat thread of the stop', () => {
+  it('shows the thread line under the attribution when the stop has one', () => {
+    const base = blocked();
+    const detail = {
+      ...base,
+      alert: {
+        ...base.alert!,
+        chat_thread: {
+          provider: 'slack' as const,
+          state: 'failed' as const,
+          error: 'not_in_channel',
+        },
+      },
+    };
+    render(createElement(Request, props({ detail })));
+    const line = screen.getByTestId('wf-chat-thread');
+    expect(line.textContent).toContain('thread post failed; not retried');
+    expect(screen.getByTestId('wf-chat-thread-error').textContent).toBe('not_in_channel');
+    const attribution = document.querySelector('.rp-request-attrib')!;
+    expect(
+      attribution.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      line.compareDocumentPosition(document.getElementById('request-asked')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('shows no line when the stop has no thread', () => {
+    render(createElement(Request, props()));
+    expect(screen.queryByTestId('wf-chat-thread')).toBeNull();
+  });
+});
+
 describe('the request in Now', () => {
   it('success shows the Answer sent notice and focuses it', async () => {
     const p = panelProps(blocked(3));

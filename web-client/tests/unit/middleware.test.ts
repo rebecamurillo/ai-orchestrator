@@ -62,14 +62,30 @@ afterEach(() => {
 });
 
 describe('a page load with no session', () => {
-  it.each(GUARDED_PAGES)('sends %s to the login screen with a 302', async (pathname) => {
-    const next = vi.fn(() => Promise.resolve(served()));
+  // story 2-7, 2026-12-14 (AC12; ARCHITECTURE.md UI-4): the login redirect carries `next`
+  it.each(GUARDED_PAGES)(
+    'sends %s to the login screen with a 302 and the page as next (story 2-7, 2026-12-14)',
+    async (pathname) => {
+      const next = vi.fn(() => Promise.resolve(served()));
 
-    const response = await run(context(pathname), next);
+      const response = await run(context(pathname), next);
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(`/login?next=${encodeURIComponent(pathname)}`);
+      expect(next).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps the query of the page in next (story 2-7, 2026-12-14)', async () => {
+    const response = await run(
+      context('/workflows/0193a000-0000-7000-8000-0000000000c4?tab=gate&x=1'),
+      () => Promise.resolve(served()),
+    );
 
     expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('/login');
-    expect(next).not.toHaveBeenCalled();
+    expect(response.headers.get('location')).toBe(
+      `/login?next=${encodeURIComponent('/workflows/0193a000-0000-7000-8000-0000000000c4?tab=gate&x=1')}`,
+    );
   });
 
   it('records that the request is unauthenticated', async () => {
@@ -98,6 +114,15 @@ describe('the login screen', () => {
 
     await run(context('/login?_action=login'), next);
 
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it('is served with a next in its query (story 2-7, 2026-12-14)', async () => {
+    const next = vi.fn(() => Promise.resolve(served()));
+
+    const response = await run(context('/login?next=x'), next);
+
+    expect(response.status).toBe(200);
     expect(next).toHaveBeenCalledTimes(1);
   });
 });
@@ -178,11 +203,11 @@ describe('a cookie that is not a session', () => {
     ['an expired issued-at', sign(OLD, ORCHESTRATOR_SESSION_SECRET)],
     ['a malformed value', 'not-a-session'],
     ['an empty value', ''],
-  ])('is treated as absent on a page: %s', async (_case, cookie) => {
+  ])('is treated as absent on a page: %s (story 2-7, 2026-12-14)', async (_case, cookie) => {
     const response = await run(context('/', cookie), () => Promise.resolve(served()));
 
     expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('/login');
+    expect(response.headers.get('location')).toBe(`/login?next=${encodeURIComponent('/')}`);
   });
 
   it.each([

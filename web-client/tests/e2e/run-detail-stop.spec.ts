@@ -6,7 +6,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939cc';
-const URL = `/workflows/${RUN_ID}`;
+const URL = `/runs/${RUN_ID}`;
 
 const STORY_ID = '4-1';
 const BUILD = 'epics[0].stories[0].build';
@@ -114,10 +114,10 @@ async function mockDetail(page: Page, body: Record<string, unknown>): Promise<vo
   );
 }
 
-async function open(page: Page): Promise<void> {
-  await mockDetail(page, detail());
+async function open(page: Page, body = detail()): Promise<void> {
+  await mockDetail(page, body);
   await page.goto(URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
+  await expect(page.getByTestId('run-page')).toBeVisible();
 }
 
 const STOP = 7;
@@ -143,36 +143,72 @@ async function capture(page: Page): Promise<() => Record<string, unknown> | null
   return () => posted;
 }
 
-test.describe('the stop a signal answers', () => {
+// story 7, 2026-12-14: the stop zone's Answer box is the request in Now (`#request`); its
+// Answer card and "Send answer" post the same body.
+const request = (page: Page) => page.locator('#request');
+
+async function answer(page: Page, text: string): Promise<void> {
+  await request(page)
+    .getByRole('radio', { name: /^Answer/ })
+    .check();
+  await request(page).getByRole('textbox', { name: 'Your answer' }).fill(text);
+}
+
+test.describe('the stop a signal answers (story 7, 2026-12-14)', () => {
   test('an Answer names the stop it was written for', async ({ page }) => {
     await mockDetail(page, atStop(STOP, 'first question'));
     await page.goto(URL);
-    await page.getByTestId('wf-answer').fill(ANSWER);
+    await answer(page, ANSWER);
     const posted = await capture(page);
 
-    await page.getByTestId('wf-signal-answer').click();
+    await request(page).getByRole('button', { name: 'Send answer' }).click();
 
     await expect.poll(posted).not.toBeNull();
+    expect(posted()!.kind).toBe('answer');
     expect(posted()!.stop).toBe(STOP);
   });
 
   test('a Run that has not stopped sends no number', async ({ page }) => {
-    await open(page);
-    await page.getByTestId('wf-answer').fill(ANSWER);
+    // story 7, 2026-12-14: a parked run always shows the request, whose bodies carry the
+    // rendered `park_seq` (story 4); a run that has not stopped is one with no stop to answer —
+    // a failed run, whose state block offers Retry step.
+    await open(
+      page,
+      detail({
+        run: { status: 'failed', admitted_signals: ['retry', 'cancel'] },
+        alert: null,
+        steps: [
+          {
+            ...(detail() as { steps: Record<string, unknown>[] }).steps[0],
+            status: 'error',
+            token: 'ERR',
+            reason: 'exit 1',
+          },
+        ],
+        admitted_signals: ['retry', 'cancel'],
+      }),
+    );
+    await expect(request(page)).toHaveCount(0);
     const posted = await capture(page);
 
-    await page.getByTestId('wf-signal-answer').click();
+    await page
+      .getByRole('region', { name: 'State' })
+      .getByRole('button', { name: 'Retry step' })
+      .click();
 
     await expect.poll(posted).not.toBeNull();
+    expect(posted()!.kind).toBe('retry');
     expect(posted()).not.toHaveProperty('stop');
   });
 
   test('a refusal shows the stop the Run has moved to, and the old draft is gone', async ({
     page,
   }) => {
+    // the request does not re-read on a refusal (story 4); the next poll brings the new stop
+    await page.clock.install();
     await mockDetail(page, atStop(STOP, 'first question'));
     await page.goto(URL);
-    await page.getByTestId('wf-answer').fill(ANSWER);
+    await answer(page, ANSWER);
 
     await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) =>
       route.fulfill({
@@ -189,10 +225,21 @@ test.describe('the stop a signal answers', () => {
     await page.unroute(`**/api/runs/${RUN_ID}/detail**`);
     await mockDetail(page, atStop(STOP + 1, 'second question'));
 
-    await page.getByTestId('wf-signal-answer').click();
+    await request(page).getByRole('button', { name: 'Send answer' }).click();
+
+    await expect(request(page).getByRole('alert')).toContainText(`stop ${STOP + 1}`);
+    await page.clock.fastForward(31_000);
 
     await expect(page.getByTestId('wf-question').getByText('second question')).toBeVisible();
-    await expect(page.getByTestId('wf-answer')).toHaveValue('');
-    await expect(page.getByTestId('wf-signal-error')).toContainText(`stop ${STOP + 1}`);
+    // story 7, 2026-12-14: the draft that dies with its stop is the chosen card; the note is
+    // kept and the run's move is said (story 4 AC6)
+    for (const radio of await request(page).getByRole('radio').all()) {
+      await expect(radio).not.toBeChecked();
+    }
+    await expect(request(page).getByRole('status')).toHaveText(
+      'The run moved to another stop while you were choosing. Choose again; your note is kept.',
+    );
+    await expect(request(page).getByRole('textbox')).toHaveValue(ANSWER);
+    await expect(request(page).getByRole('button', { name: 'Send answer' })).toBeDisabled();
   });
 });

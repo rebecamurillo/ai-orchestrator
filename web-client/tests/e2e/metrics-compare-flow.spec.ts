@@ -548,7 +548,7 @@ test.describe('/metrics — rail, Runs table, selection and spend (epic 4 story 
 });
 
 test.describe('/metrics/compare TABLE — headers, remove, blind, export (epic 4 story 3)', () => {
-  test('three Runs: three columns in selection order with their method headers', async ({
+  test('three Runs: three columns in selection order with their method headers (story 7, 2026-12-14)', async ({
     page,
   }) => {
     const backend = await mockBackend(page);
@@ -592,7 +592,7 @@ test.describe('/metrics/compare TABLE — headers, remove, blind, export (epic 4
     await expect(page.getByTestId(`compare-diff-size-${RUN_C}`)).toContainText('not run');
     await expect(page.getByTestId(`compare-diff-size-${RUN_C}`).getByRole('link')).toHaveAttribute(
       'href',
-      `/workflows/${RUN_C}?tab=metrics&recalculate=1`,
+      `/runs/${RUN_C}?tab=metrics&recalculate=1`,
     );
   });
 

@@ -13,7 +13,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939ee';
-const PAGE_URL = `/workflows/${RUN_ID}`;
+const PAGE_URL = `/runs/${RUN_ID}`;
 const SPEC_FOLDER = 'specs/gates';
 const SPEC_FILE = `${SPEC_FOLDER}/SPEC.md`;
 const OLD_FILE = `${SPEC_FOLDER}/old.md`;
@@ -164,7 +164,7 @@ async function mockActivity(page: Page): Promise<void> {
   );
 }
 
-test.describe('changed-since-last-opened marks (8-3)', () => {
+test.describe('changed-since-last-opened marks (8-3) (story 7, 2026-12-14)', () => {
   test('AC1: first navigation fetch sends ?opened=true on the detail request', async ({ page }) => {
     const openedRequests: string[] = [];
     await page.route(`**/api/runs/${RUN_ID}/detail**`, (route: Route) => {
@@ -182,7 +182,7 @@ test.describe('changed-since-last-opened marks (8-3)', () => {
     await mockActivity(page);
 
     await page.goto(PAGE_URL);
-    await expect(page.getByTestId('wf-header')).toBeVisible();
+    await expect(page.getByTestId('run-page')).toBeVisible();
 
     expect(openedRequests.length).toBeGreaterThan(0);
   });
@@ -195,6 +195,8 @@ test.describe('changed-since-last-opened marks (8-3)', () => {
     await mockActivity(page);
 
     await page.goto(PAGE_URL);
+    // the files list is the run panel's Files tab on the run page
+    await page.getByRole('tab', { name: 'Files' }).click();
     await page.getByText('changed: 1 files').click();
     await expect(page.getByRole('button', { name: SPEC_FILE, exact: true })).toBeVisible();
   });
@@ -223,9 +225,9 @@ test.describe('changed-since-last-opened marks (8-3)', () => {
     await page.clock.install();
 
     await page.goto(PAGE_URL);
-    await expect(page.getByTestId('wf-header')).toBeVisible();
+    await expect(page.getByTestId('run-page')).toBeVisible();
 
-    // Advance clock to trigger a poll (RunDetail polls every ~5s while status is `running`)
+    // Advance clock to trigger a poll (the run page polls every ~5s while status is `running`)
     await page.clock.fastForward(10_000);
     await expect.poll(() => requestCount).toBeGreaterThan(1);
 

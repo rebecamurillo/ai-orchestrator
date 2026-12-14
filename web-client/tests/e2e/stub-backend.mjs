@@ -64,6 +64,37 @@ import { createServer } from 'node:http';
 import { CLEAN_ID, MIXED_ID, PROJECTS_BY_ID, RECHECK_REPOSITORY_ID } from './projects-fixtures.mjs';
 
 const STOPPED_BUILD_RUN = '0193a000-0000-7000-8000-0000000000c4';
+/**
+ * The run ids the e2e specs open at `/runs/{id}`, whose SSR existence read reaches this stub
+ * (story 2-7, 2026-12-14: the run page answers a real 404 for a run the backend does not
+ * know, so every spec that lands on a run page names a run this stub knows). The island's own
+ * reads stay mocked with `page.route()` in each spec. `run-page.spec.ts`'s UNKNOWN is absent.
+ */
+const E2E_RUN_IDS = new Set([
+  '01930000-0000-7000-8000-000000000001',
+  '01a06887-79ab-759b-97a0-71c32ad939aa',
+  '01a06887-79ab-759b-97a0-71c32ad939ab',
+  '01a06887-79ab-759b-97a0-71c32ad939bb',
+  '01a06887-79ab-759b-97a0-71c32ad939cc',
+  '01a06887-79ab-759b-97a0-71c32ad939cd',
+  '01a06887-79ab-759b-97a0-71c32ad939ce',
+  '01a06887-79ab-759b-97a0-71c32ad939cf',
+  '01a06887-79ab-759b-97a0-71c32ad939d0',
+  '01a06887-79ab-759b-97a0-71c32ad939d1',
+  '01a06887-79ab-759b-97a0-71c32ad939d2',
+  '01a06887-79ab-759b-97a0-71c32ad939d3',
+  '01a06887-79ab-759b-97a0-71c32ad939d9',
+  '01a06887-79ab-759b-97a0-71c32ad939dd',
+  '01a06887-79ab-759b-97a0-71c32ad939ee',
+  '11111111-1111-1111-1111-111111111111',
+  '22222222-2222-2222-2222-222222222222',
+  '33333333-3333-3333-3333-333333333333',
+  '44444444-4444-4444-4444-444444444444',
+  'a1a1a1a1-0000-7000-8000-00000000000a',
+  'b2b2b2b2-0000-7000-8000-00000000000b',
+  'c3c3c3c3-0000-7000-8000-00000000000c',
+  'd4d4d4d4-0000-7000-8000-00000000000d',
+]);
 import { TEMPLATES } from './templates-fixtures.mjs';
 
 const PORT = Number(process.env.STUB_BACKEND_PORT ?? 8788);
@@ -1312,6 +1343,25 @@ createServer(async (request, response) => {
         branch: 'feat/familio-dessin-v2',
         repository: 'familio-web',
         template: 'initiative-hub-epic',
+        version: 1,
+      }),
+    );
+    return;
+  }
+  const knownRun = pathname.match(/^\/api\/v1\/runs\/([0-9a-f-]{36})$/);
+  if (knownRun && E2E_RUN_IDS.has(knownRun[1]) && request.method === 'GET') {
+    send(
+      response,
+      200,
+      JSON_TYPE,
+      JSON.stringify({
+        id: knownRun[1],
+        status: 'running',
+        spend_usd: '0.00',
+        budget_usd: null,
+        branch: 'e2e/run',
+        repository: 'e2e-repo',
+        template: 'epic',
         version: 1,
       }),
     );

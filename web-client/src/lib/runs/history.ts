@@ -19,7 +19,7 @@
  * the endpoint sent; this module chooses no token and reclassifies no attempt.
  */
 import type { components } from '../../api/schema';
-import { encode } from '../step-path';
+import { runAddress, stepAddress } from '../run/left-address';
 
 export type HistoryRowOut = components['schemas']['HistoryRowOut'];
 export type HistoryPageOut = components['schemas']['HistoryPageOut'];
@@ -99,14 +99,12 @@ export function workflowText(row: HistoryRowOut): string {
 /** Where a row links: the Run detail, scrolled to this row (binding rule). The fragment is
  * the row's `seq`, which is why `HistoryRowOut` carries one. */
 export function rowHref(row: HistoryRowOut): string {
-  return `/workflows/${row.run_id}#step-${row.seq}`;
+  return `${runAddress(row.run_id)}#step-${row.seq}`;
 }
 
-/** Where a history row links when the step-run detail page is available (story 1-2).
- * The path segment uses dot-index encoding so URL brackets are avoided.
- * `rowHref` is left unchanged (frozen assertion at `runs-history-lib.test.ts:127`). */
+/** Where a history row's path links: that step's view at its own address (story 1-2). */
 export function stepDetailHref(row: HistoryRowOut): string {
-  return `/workflows/${row.run_id}/steps/${encode(row.path)}`;
+  return stepAddress(row.run_id, row.path);
 }
 
 /** The query `GET /steps` is asked with. `ALL` and a missing project are omitted rather than

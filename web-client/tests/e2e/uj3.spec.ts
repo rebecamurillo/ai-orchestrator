@@ -61,7 +61,8 @@ test.describe('UJ-3: come back cold and unblock', () => {
 
       // ── the stop: the agent's own question, and the answer ────────────────────────────
       await card.click();
-      await expect(page).toHaveURL(new RegExp(`/workflows/${runId}$`));
+      // story 7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+      await expect(page).toHaveURL(new RegExp(`/runs/${runId}$`));
       await expect(page.getByTestId('wf-header')).toBeVisible();
       await expect(page.getByTestId('wf-token')).toHaveText('BLK');
       await expect(page.getByTestId('wf-question')).toContainText(QUESTION);

@@ -2,12 +2,12 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 /**
  * The stop's chat thread on the Run page (story 3-3, AD-25): a failed thread's error shows
- * verbatim on the line right after the `wf-alert` aside. `GET /api/runs/{id}/detail` is mocked
+ * verbatim on the line right after the request's attribution. `GET /api/runs/{id}/detail` is mocked
  * with `page.route()`; the copy and markup are `tests/unit/run-chat-thread.test.ts`'s.
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939d3';
-const URL = `/workflows/${RUN_ID}`;
+const URL = `/runs/${RUN_ID}`;
 const BUILD = 'epics[0].stories[0].build';
 
 function detail(chatThread: Record<string, unknown> | null): Record<string, unknown> {
@@ -93,16 +93,18 @@ async function open(page: Page, body: Record<string, unknown>): Promise<void> {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
   );
   await page.goto(URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
+  await expect(page.getByTestId('run-page')).toBeVisible();
 }
 
+// story 7 (2026-12-14): the old page's `wf-alert` aside is the request's attribution line on
+// `/runs/{id}`; the thread line sits right after it
 function nextAfterAlert(page: Page): Promise<string | null> {
   return page
-    .getByTestId('wf-alert')
+    .locator('#request .rp-request-attrib')
     .evaluate((alert) => alert.nextElementSibling?.getAttribute('data-testid') ?? null);
 }
 
-test.describe('the stop chat thread', () => {
+test.describe('the stop chat thread (story 7, 2026-12-14)', () => {
   test('a failed thread shows its error right after the alert', async ({ page }) => {
     await open(
       page,
@@ -127,7 +129,7 @@ test.describe('the stop chat thread', () => {
   test('a stop with no thread shows no line', async ({ page }) => {
     await open(page, detail(null));
 
-    await expect(page.getByTestId('wf-alert')).toBeVisible();
+    await expect(page.locator('#request .rp-request-attrib')).toBeVisible();
     await expect(page.getByTestId('wf-chat-thread')).toHaveCount(0);
   });
 });

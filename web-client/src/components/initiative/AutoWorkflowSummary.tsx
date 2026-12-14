@@ -9,6 +9,7 @@ import type { components } from '../../api/schema';
 import { api } from '../../api/client';
 import { tokenSignal } from '../../lib/board/format';
 import { notStartedLines, type DetailWorkflow } from '../../lib/initiative/page';
+import { runAddress } from '../../lib/run/left-address';
 import FailedFetch from '../FailedFetch';
 
 type RunSummary = components['schemas']['RunSummaryOut'];
@@ -110,7 +111,7 @@ export default function AutoWorkflowSummary({ workflow, previous, projectId, reo
         {run.branch} · {run.repository}
       </p>
       <p>
-        <a data-testid="ini-open-workflow" href={`/workflows/${run.id}`}>
+        <a data-testid="ini-open-workflow" href={runAddress(run.id)}>
           Open workflow
         </a>
       </p>

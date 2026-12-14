@@ -72,6 +72,34 @@ describe('openingTab', () => {
     expect(openingTab({ stored: 'steps', status: 'needs_you', queryTab: 'metrics' })).toBe('now');
     expect(openingTab({ stored: 'steps', status: 'done', queryTab: 'gate' })).toBe('steps');
   });
+
+  it('story 2-7: ?tab=steps, history and now open that view for the visit, needs_you and a step fragment still win', () => {
+    expect(openingTab({ stored: 'now', status: 'running', queryTab: 'steps' })).toBe('steps');
+    expect(openingTab({ stored: 'now', status: 'done', queryTab: 'history' })).toBe('history');
+    expect(openingTab({ stored: 'steps', status: 'failed', queryTab: 'now' })).toBe('now');
+    expect(openingTab({ stored: 'steps', status: 'needs_you', queryTab: 'history' })).toBe('now');
+    expect(
+      openingTab({ stored: 'now', status: 'running', queryTab: 'history', stepFragment: true }),
+    ).toBe('steps');
+    expect(openingTab({ stored: 'history', status: 'running', queryTab: 'bogus' })).toBe('history');
+  });
+
+  it('story 2-7: a panel opened by ?tab=history writes nothing to storage', () => {
+    localStorage.setItem(PANEL_TAB_KEY, 'steps');
+    window.history.replaceState(null, '', '/runs/r1?tab=history');
+    render(
+      createElement(RunPanel, {
+        runId: 'r1',
+        detail: runDetail([], { run: { status: 'running' } }),
+        now: createElement('p', null, 'now body'),
+        paneControls: null,
+      }),
+    );
+
+    expect(screen.getByRole('tab', { name: 'History' }).getAttribute('aria-selected')).toBe('true');
+    expect(localStorage.getItem(PANEL_TAB_KEY)).toBe('steps');
+    window.history.replaceState(null, '', '/');
+  });
 });
 
 describe('storesTab and PANEL_VIEWS', () => {

@@ -125,7 +125,7 @@ test.describe('/runs (QUEUE section)', () => {
     await expect(parked.locator('td').first()).toHaveText('—');
   });
 
-  test('the workflow cell reads `{template} v{n} · {branch}` and links to the run detail', async ({
+  test('the workflow cell reads `{template} v{n} · {branch}` and links to the run detail (story 7, 2026-12-14)', async ({
     page,
   }) => {
     await mockQueue(
@@ -144,10 +144,10 @@ test.describe('/runs (QUEUE section)', () => {
 
     const cell = page.getByTestId(`runs-queue-row-${RUN_2}`).getByRole('link');
     await expect(cell).toHaveText('epic v3 · epics/9');
-    await expect(cell).toHaveAttribute('href', `/workflows/${RUN_2}`);
+    await expect(cell).toHaveAttribute('href', `/runs/${RUN_2}`);
 
     await cell.click();
-    await expect(page).toHaveURL(new RegExp(`/workflows/${RUN_2}$`));
+    await expect(page).toHaveURL(new RegExp(`/runs/${RUN_2}$`));
   });
 
   test('an empty queue reads nothing queued', async ({ page }) => {

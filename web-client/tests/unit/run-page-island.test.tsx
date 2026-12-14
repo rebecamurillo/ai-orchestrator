@@ -10,6 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { GET, POST } = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }));
 vi.mock('../../src/api/client', () => ({ api: { GET, POST } }));
+const { startTracking, stopTracking } = vi.hoisted(() => ({
+  startTracking: vi.fn(),
+  stopTracking: vi.fn(),
+}));
+vi.mock('../../src/stores/activity', () => ({ startTracking, stopTracking }));
 
 import RunPage from '../../src/islands/RunPage';
 import type { RunDetailOut } from '../../src/lib/run/detail';
@@ -62,6 +67,8 @@ function route(path: string): Promise<Reply> {
 }
 
 beforeEach(() => {
+  startTracking.mockReset();
+  stopTracking.mockReset();
   GET.mockReset();
   POST.mockReset();
   GET.mockImplementation(route);
@@ -201,5 +208,22 @@ describe('the run page island', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Steps' }));
     expect(document.getElementById('now')).toBeNull();
     expect(() => fireEvent.click(screen.getByRole('button', { name: 'Answer' }))).not.toThrow();
+  });
+
+  // story 2-7, 2026-12-14 (BR-5, Operator ruling (5)): the old page's activity tracking moves here
+  it('host page starts activity tracking for the run and stops it on unmount', async () => {
+    render(createElement(RunPage, { runId: RUN_ID, host: 'page' }));
+    await screen.findByTestId('run-page');
+    expect(startTracking).toHaveBeenCalledWith(RUN_ID);
+    expect(stopTracking).not.toHaveBeenCalled();
+    cleanup();
+    expect(stopTracking).toHaveBeenCalledTimes(1);
+  });
+
+  it('host workspace does not track activity', async () => {
+    await mount('workspace');
+    cleanup();
+    expect(startTracking).not.toHaveBeenCalled();
+    expect(stopTracking).not.toHaveBeenCalled();
   });
 });

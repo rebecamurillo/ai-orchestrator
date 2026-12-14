@@ -55,8 +55,9 @@ describe('RunCard initiative tag', () => {
     );
     expect(html).toContain('website-recruiter-inbound');
     expect(html.match(/run-card-link/g)).toHaveLength(1);
+    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
     expect(html).toMatch(
-      /<a[^>]*class="run-card-link"[^>]*href="\/workflows\/run-1"|<a[^>]*href="\/workflows\/run-1"[^>]*class="run-card-link"/,
+      /<a[^>]*class="run-card-link"[^>]*href="\/runs\/run-1"|<a[^>]*href="\/runs\/run-1"[^>]*class="run-card-link"/,
     );
   });
 
@@ -97,8 +98,9 @@ describe('card helpers', () => {
     expect(cardHref(card({ template_type: 'interactive', initiative: linked }))).toBe(
       `/initiatives/${INI}?workflow=1`,
     );
-    expect(cardHref(card({ template_type: 'interactive' }))).toBe('/workflows/run-1');
-    expect(cardHref(card({ template_type: 'auto', initiative: linked }))).toBe('/workflows/run-1');
+    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    expect(cardHref(card({ template_type: 'interactive' }))).toBe('/runs/run-1');
+    expect(cardHref(card({ template_type: 'auto', initiative: linked }))).toBe('/runs/run-1');
   });
 
   it('cardStepText', () => {

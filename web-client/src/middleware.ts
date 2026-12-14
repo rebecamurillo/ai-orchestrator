@@ -15,6 +15,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { ORCHESTRATOR_SESSION_SECRET } from 'astro:env/server';
 
+import { loginAddress } from './lib/login-next';
 import { SESSION_COOKIE, verify } from './lib/session';
 
 /** The one page reachable without a session; guarding it would close the only way in. */
@@ -40,8 +41,12 @@ function unauthorized(): Response {
   });
 }
 
-function toLogin(): Response {
-  return new Response(null, { status: 302, headers: { Location: LOGIN_PATH } });
+/** The page turned away rides along as `next`, so a shared address still opens after login. */
+function toLogin(url: URL): Response {
+  return new Response(null, {
+    status: 302,
+    headers: { Location: loginAddress(url.pathname + url.search) },
+  });
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
@@ -55,7 +60,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       ? await next()
       : pathname.startsWith(PROXY_PREFIX)
         ? unauthorized()
-        : toLogin();
+        : toLogin(context.url);
 
   // every answer above was chosen by reading the Cookie header, so anything that caches
   // one has to key on it. Without this a shared cache could hand a stored Board to a

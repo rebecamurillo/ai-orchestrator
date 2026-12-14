@@ -1,6 +1,14 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { quietRail } from './rail';
+import {
+  cancelRun,
+  choice,
+  choiceCard,
+  openRunPage,
+  requestForm,
+  sendAnswer,
+} from './run-detail-page';
 
 /**
  * Run detail (4.15, SPEC CAP-15, FR-23).
@@ -109,7 +117,7 @@ async function mockDetail(page: Page, body: Record<string, unknown>): Promise<vo
 }
 
 test.describe('/workflows/[id] (Run detail)', () => {
-  test('lists all 12 planned rows by path, row 5 promoted, no colour but the tokens', async ({
+  test('lists all 12 planned rows by path, row 5 promoted, no colour but the tokens (story 7, 2026-12-14)', async ({
     page,
   }) => {
     const steps = Array.from({ length: 12 }, (_, i) =>
@@ -121,20 +129,22 @@ test.describe('/workflows/[id] (Run detail)', () => {
       }),
     );
     await mockDetail(page, detail({ steps }));
-    await page.goto(URL);
+    await openRunPage(page, RUN_ID);
 
-    await expect(page.getByTestId('wf-header')).toBeVisible();
-    // operator revision 2026-09-18: story 1-4 put the Steps table in a tabbed region whose
-    // default panel is GATE, so the table is reached rather than arrived on. The rows and the
-    // promotion below are unchanged. `run-detail-tabs.spec.ts` asserts the region itself.
-    await page.getByRole('button', { name: 'STEPS' }).click();
+    // the Steps table is the panel's Steps tab; a step outside any story is its own row, keyed
+    // and numbered by its seq (EXPERIENCE § 4.6 shows no path column)
+    await page.getByRole('tab', { name: 'Steps' }).click();
+    const table = page.getByTestId('wf-steps');
+    await expect(table.locator('tbody tr[data-row]')).toHaveCount(12);
     for (let i = 1; i <= 12; i += 1) {
-      await expect(page.getByTestId(`wf-step-${i}`)).toContainText(`row-${i}`);
+      const row = table.locator(`tr[data-row="step-${i}"]`);
+      await expect(row.locator('.rp-steps-id')).toHaveText(String(i));
+      await expect(row).toHaveAttribute('data-current', i === 5 ? 'true' : 'false');
     }
-    await expect(page.getByTestId('wf-step-5')).toHaveAttribute('data-current', 'true');
+    await expect(table.locator('tr[data-row="step-5"]')).toHaveAttribute('aria-current', 'step');
   });
 
-  test('a plan_stale park shows the reason and exactly Continue/Cancel run; Continue posts and the banner clears', async ({
+  test('a plan_stale park shows the reason and exactly Continue/Cancel run; Continue posts and the banner clears (story 7, 2026-12-14)', async ({
     page,
   }) => {
     await mockDetail(
@@ -157,12 +167,15 @@ test.describe('/workflows/[id] (Run detail)', () => {
         admitted_signals: ['continue', 'cancel'],
       }),
     );
-    await page.goto(URL);
+    await openRunPage(page, RUN_ID);
 
-    await expect(page.getByTestId('wf-alert')).toContainText('plan stale: stories.yaml');
-    await expect(page.getByTestId('wf-signal-continue')).toBeVisible();
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
-    await expect(page.getByTestId('wf-signal-retry')).toHaveCount(0);
+    // the banner is the state block; the signal buttons are the request's cards
+    await expect(page.getByTestId('state-reason')).toContainText('plan stale: stories.yaml');
+    await expect(requestForm(page).getByRole('radio')).toHaveCount(2);
+    await expect(choice(page, 'continue')).toBeVisible();
+    await expect(choice(page, 'cancel')).toBeVisible();
+    await expect(cancelRun(page)).toBeVisible();
+    await expect(choice(page, 'retry')).toHaveCount(0);
 
     let posted: Record<string, unknown> | null = null;
     await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) => {
@@ -181,14 +194,19 @@ test.describe('/workflows/[id] (Run detail)', () => {
       }),
     );
 
-    await page.getByTestId('wf-signal-continue').click();
+    await choice(page, 'continue').check();
+    await sendAnswer(page).click();
 
     await expect.poll(() => posted).not.toBeNull();
     expect(posted!.kind).toBe('continue');
-    await expect(page.getByTestId('wf-alert')).toHaveCount(0);
+    await expect(requestForm(page)).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'State' })).toHaveAttribute(
+      'data-state',
+      'running',
+    );
   });
 
-  test('a push_rejected park shows the log tail and the resolve line; Retry posts {kind: retry}', async ({
+  test('a push_rejected park shows the log tail and the resolve line; Retry posts {kind: retry} (story 7, 2026-12-14)', async ({
     page,
   }) => {
     await mockDetail(
@@ -233,12 +251,14 @@ test.describe('/workflows/[id] (Run detail)', () => {
         admitted_signals: ['retry', 'cancel'],
       }),
     );
-    await page.goto(URL);
+    await openRunPage(page, RUN_ID);
 
-    await expect(page.getByTestId('wf-stop-push_rejected')).toContainText(
-      'resolve on the remote, then Retry',
+    // the resolve line is the Retry card's; the log tail is Now's "Last lines of" the step
+    await expect(choiceCard(page, 'retry')).toContainText(
+      'Resolve on the remote, then retry: retry fetches first.',
     );
-    await expect(page.getByTestId('wf-stop-push_rejected')).toContainText('[rejected]');
+    await page.getByText('Last lines of push').click();
+    await expect(page.locator('#now .rp-now-tail')).toContainText('[rejected]');
 
     let posted: Record<string, unknown> | null = null;
     await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) => {
@@ -250,13 +270,16 @@ test.describe('/workflows/[id] (Run detail)', () => {
       });
     });
 
-    await page.getByTestId('wf-signal-retry').click();
+    await choice(page, 'retry').check();
+    await sendAnswer(page).click();
 
     await expect.poll(() => posted).not.toBeNull();
     expect(posted!.kind).toBe('retry');
   });
 
-  test('Cancel run: confirming posts confirm: true; dismissing posts nothing', async ({ page }) => {
+  test('Cancel run: confirming posts confirm: true; dismissing posts nothing (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
     await mockDetail(
       page,
       detail({
@@ -265,8 +288,8 @@ test.describe('/workflows/[id] (Run detail)', () => {
         admitted_signals: ['retry', 'cancel'],
       }),
     );
-    await page.goto(URL);
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
+    await openRunPage(page, RUN_ID);
+    await expect(cancelRun(page)).toBeVisible();
 
     let calls = 0;
     await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) => {
@@ -278,17 +301,17 @@ test.describe('/workflows/[id] (Run detail)', () => {
       });
     });
 
-    await page.getByTestId('wf-cancel').click();
-    await expect(page.getByTestId('wf-cancel-confirm')).toContainText('cancel run epics/1?');
-    await expect(page.getByTestId('wf-cancel-confirm')).toContainText(
-      'running processes are killed',
-    );
+    // the header's "Cancel run…" opens a typed confirmation (story 1's dialog copy)
+    const dialog = page.getByRole('dialog', { name: 'Cancel run' });
+    await cancelRun(page).click();
+    await expect(dialog).toContainText(`stops run ${RUN_ID} after the step that is running`);
+    await expect(dialog).toContainText('branches and files stay; it cannot be resumed');
 
-    await page.getByTestId('wf-cancel-confirm-no').click();
-    await expect(page.getByTestId('wf-cancel-confirm')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Keep it' }).click();
+    await expect(dialog).toHaveCount(0);
     expect(calls).toBe(0);
 
-    await page.getByTestId('wf-cancel').click();
+    await cancelRun(page).click();
     let posted: Record<string, unknown> | null = null;
     await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) => {
       posted = route.request().postDataJSON() as Record<string, unknown>;
@@ -315,7 +338,8 @@ test.describe('/workflows/[id] (Run detail)', () => {
         ],
       }),
     );
-    await page.getByTestId('wf-cancel-confirm-yes').click();
+    await dialog.getByRole('textbox').fill(RUN_ID);
+    await dialog.getByRole('button', { name: 'Cancel run', exact: true }).click();
 
     await expect.poll(() => posted).not.toBeNull();
     expect((posted!.payload as Record<string, unknown>).confirm).toBe(true);
@@ -432,7 +456,7 @@ test.describe('/workflows/[id] (Run detail)', () => {
     );
   });
 
-  test('a failed fetch renders the full-surface readout; Retry restores the screen', async ({
+  test('a failed fetch renders the full-surface readout; Retry restores the screen (story 7, 2026-12-14)', async ({
     page,
   }) => {
     let fail = true;
@@ -453,7 +477,7 @@ test.describe('/workflows/[id] (Run detail)', () => {
         body: JSON.stringify(detail()),
       });
     });
-    await page.goto(URL);
+    await page.goto(`/runs/${RUN_ID}`);
 
     await expect(page.getByTestId('fetch-failed')).toBeVisible();
     await expect(page.getByTestId('fetch-failed')).toContainText(`GET /api/runs/${RUN_ID}/detail`);
@@ -461,7 +485,7 @@ test.describe('/workflows/[id] (Run detail)', () => {
     fail = false;
     await page.getByTestId('fetch-retry').click();
 
-    await expect(page.getByTestId('wf-header')).toBeVisible();
+    await expect(page.getByTestId('run-page')).toBeVisible();
   });
 
   test('shows retry-prompt sub-row when step has retry_prompt', async ({ page }) => {

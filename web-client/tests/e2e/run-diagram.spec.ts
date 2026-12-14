@@ -34,8 +34,9 @@ import type { components } from '../../src/api/schema';
 
 type RunGraphOut = components['schemas']['RunGraphOut'];
 type StepRowOut = components['schemas']['StepRowOut'];
+type StepDetailOut = components['schemas']['StepDetailOut'];
 
-const BASE_URL = `/workflows/${RUN_ID}`;
+const BASE_URL = `/runs/${RUN_ID}`;
 /** 42 minutes into the Run, fixed — so the footer's age is a constant, not a countdown. */
 const NOW = new Date(Date.parse(STARTED_AT) + 42 * 60_000);
 /** `$poll` ticks every 5 s while a Run is running (`stores/poll.ts`). */
@@ -59,6 +60,63 @@ async function mockGraph(page: Page, body: () => RunGraphOut): Promise<void> {
 }
 
 /** The artboard's Run, and the steps the detail poll returns for it. */
+/** The step read the step view makes for `path`, one attempt numbered `n`. */
+async function mockStepRead(
+  page: Page,
+  row: { path: string; seq: number; n: number; label: string },
+): Promise<void> {
+  const out: StepDetailOut = {
+    seq: row.seq,
+    path: row.path,
+    label: row.label,
+    kind: 'agent',
+    gate: 'liveness',
+    status: 'queued',
+    token: 'QUE',
+    reason: null,
+    with_resolved: {},
+    attempts: [
+      {
+        id: '01a06887-79ab-759b-97a0-71c32ad939f1',
+        n: row.n,
+        status: 'queued',
+        token: 'QUE',
+        command: null,
+        cost_provisional: false,
+        cost_usd: null,
+        dispatch_prompt: null,
+        retry_prompt: null,
+        ended_at: null,
+        exit_code: null,
+        harness: 'claude',
+        model: 'sonnet',
+        result: null,
+        seconds: null,
+        session_id: null,
+        started_at: null,
+        tokens_in: null,
+        tokens_out: null,
+      },
+    ],
+  };
+  // the client encodes the path once more on the wire, so the match decodes until it settles
+  const isStepRead = (url: URL): boolean => {
+    const [, rest] = url.pathname.split(`/api/runs/${RUN_ID}/steps/`);
+    return rest !== undefined && decodeURIComponent(decodeURIComponent(rest)) === row.path;
+  };
+  await page.route(isStepRead, (route: Route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) }),
+  );
+}
+
+/** The step view's address for `path` (story 6: a step opens at its own address). */
+function stepAddressRe(path: string): RegExp {
+  // the browser may show the pushed address with its brackets decoded
+  const encoded = encodeURIComponent(path).replace(/[.%]/g, '\\$&');
+  const plain = path.replace(/[.[\]]/g, '\\$&');
+  return new RegExp(`/runs/${RUN_ID}/steps/(${encoded}|${plain})$`);
+}
+
 function twoEpic(overrides: Record<string, Partial<StepRowOut>> = {}) {
   return { graph: twoEpicGraph(), steps: withSteps(twoEpicSteps(), overrides) };
 }
@@ -150,7 +208,7 @@ async function overlappingCards(page: Page): Promise<string[]> {
 // Tests
 // ---------------------------------------------------------------------------
 
-test.describe('/workflows/[id] — the run diagram (v3)', () => {
+test.describe('/runs/[id] — the run diagram (v3) (story 7, 2026-12-14)', () => {
   test('draws four rank columns under the four heads, joining no two sibling stories', async ({
     page,
   }) => {
@@ -221,10 +279,20 @@ test.describe('/workflows/[id] — the run diagram (v3)', () => {
     await expect(strip).toContainText('▸ build ▸');
     await expect(strip).toContainText('AFTER');
 
+    // story 7 (2026-12-14): the entry opens the step view in the left pane, not the drawer;
+    // the diagram (and the entry's selected mark) gives way to it, so the view names the step
+    // and reads the same attempt's drawer the drawer did
+    const pushPath = 'epics[0].stories[0].push';
+    await mockStepRead(page, { path: pushPath, seq: 5, n: 3, label: 'epic 1 · story 1 · push' });
+    const drawerRead = page.waitForRequest(`**/api/runs/${RUN_ID}/steps/5/attempts/3/drawer`);
     const push = page.getByTestId('wf-diagram-guardrail-epics.0.stories.0-push');
     await push.click();
-    await expect(page.getByTestId('wf-step-drawer')).toBeVisible();
-    await expect(push).toHaveClass(/wf-guardrail-entry-selected/);
+    const view = page.getByTestId('rp-step-view');
+    await expect(view).toBeVisible();
+    await expect(view.locator('.rp-left-name')).toHaveText('epic 1 · story 1 · push');
+    await expect(page).toHaveURL(stepAddressRe(pushPath));
+    await drawerRead;
+    await expect(page.getByTestId('wf-step-drawer')).toHaveCount(0);
   });
 
   test('shows a row that belongs to no frame on the root card', async ({ page }) => {
@@ -283,16 +351,25 @@ test.describe('/workflows/[id] — the run diagram (v3)', () => {
     );
     await openDiagram(page);
 
+    const buildPath = 'epics[1].stories[0].build';
+    await mockStepRead(page, { path: buildPath, seq: 13, n: 1, label: 'build' });
     const card = page.getByTestId('wf-diagram-node-epics.1.stories.0.build');
     await card.locator('.wf-node-title').click();
     await expect(page).toHaveURL(new RegExp(`${RUN_ID}$`));
     await expect(page.getByTestId('wf-step-drawer')).toHaveCount(0);
+    await expect(page.getByTestId('rp-step-view')).toHaveCount(0);
 
+    // story 7 (2026-12-14): the CTA opens the step view in the left pane at the step's own
+    // address (story 6), where the old page opened the drawer and kept the run address
     const cta = page.getByTestId('wf-diagram-open-epics.1.stories.0.build');
     await expect(cta).not.toHaveAttribute('href', /.*/);
+    const drawerRead = page.waitForRequest(`**/api/runs/${RUN_ID}/steps/13/attempts/1/drawer`);
     await cta.click();
-    await expect(page.getByTestId('wf-step-drawer')).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`${RUN_ID}$`));
+    await expect(page.getByTestId('rp-step-view')).toBeVisible();
+    await expect(page.getByTestId('rp-step-view').locator('.rp-left-name')).toHaveText('build');
+    await expect(page).toHaveURL(stepAddressRe(buildPath));
+    await drawerRead;
+    await expect(page.getByTestId('wf-step-drawer')).toHaveCount(0);
   });
 
   test('gives the blue border to the current step alone, and the RUN word to its ancestors', async ({
@@ -443,7 +520,8 @@ test.describe('/workflows/[id] — the run diagram (v3)', () => {
     expect(response?.status()).toBe(200);
     expect(response?.request().redirectedFrom()).toBeNull();
     await expect(page).toHaveURL(`${BASE_URL}?view=diagram`);
-    await expect(page.getByTestId('wf-header')).toBeVisible();
+    // story 7 (2026-12-14): the run page's header stands where the old page's `wf-header` did
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
     await expect(page.getByTestId('wf-toggle-diagram')).toHaveCount(0);
     await expect(page.getByTestId('wf-diagram')).toBeVisible();
   });
@@ -656,7 +734,7 @@ test.describe('/workflows/[id] — the run diagram (v3)', () => {
   });
 
   test('sends no React Flow from the server', async ({ request }) => {
-    // `DiagramSection` is a child of the `RunDetail` island, so `client:only` cannot reach
+    // `DiagramSection` is a child of the `RunPage` island, so `client:only` cannot reach
     // it and Astro renders it server-side. React Flow would measure a DOM that is not there.
     const html = await (await request.get(BASE_URL)).text();
 
@@ -701,7 +779,7 @@ test.describe('/workflows/[id] — the run diagram (v3)', () => {
   });
 });
 
-test.describe('/workflows/[id] — a Run with no epics[i] or stories[j] frame', () => {
+test.describe('/runs/[id] — a Run with no epics[i] or stories[j] frame (story 7, 2026-12-14)', () => {
   // `story@1`, `task@1` and `repo-init@1` plan bare top-level rows, and DiagramSection
   // mounts for every Run: a fixed four-rank model drew `build` under the `EPICS` head and
   // hid `sync`, `verify` and `commit-guard` entirely (operator amendment, 2026-09-24).

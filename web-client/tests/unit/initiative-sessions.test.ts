@@ -55,7 +55,8 @@ describe('SessionsAndRuns', () => {
 
   it('links a Run row to its workflow page and no session row', () => {
     const out = html(SESSIONS);
-    expect(out).toContain('href="/workflows/0193e5f6-0000-7000-8000-000000008c02"');
+    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    expect(out).toContain('href="/runs/0193e5f6-0000-7000-8000-000000008c02"');
     expect(out.match(/<a /g)).toHaveLength(1);
   });
 

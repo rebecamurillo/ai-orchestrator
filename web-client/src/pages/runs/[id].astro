@@ -3,7 +3,7 @@
  * The run page (orchestrator-ui-rebuild epic 2; ARCHITECTURE.md UI-3). An id that is not a
  * UUID, or a UUID with no run behind it, answers a real 404 before the island mounts; any
  * other failure of the existence read still mounts the island, which names its own failed
- * read. Nothing links here until story 7 switches the links from `/workflows/{id}`.
+ * read. Every beta.7 run address answers 308 to here (`lib/run/old-address.ts`, UI-4).
  */
 import Shell from '../../layouts/Shell.astro';
 import RunPage from '../../islands/RunPage';

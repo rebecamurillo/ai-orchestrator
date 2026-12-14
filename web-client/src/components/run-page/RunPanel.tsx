@@ -5,11 +5,10 @@
  * it (UI-4). Files and Metrics mount today's tab contents until epics 4-5 replace them (UI-9).
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { useStore } from '@nanostores/react';
 
 import ArtifactsPanel from '../run/ArtifactsPanel';
-import MetricsTab from '../run/MetricsTab';
 import HistoryTab from './HistoryTab';
+import PanelMetrics from './PanelMetrics';
 import StepsTab from './StepsTab';
 import { stepFragment } from '../../lib/run/anchor';
 import type { RunDetailOut } from '../../lib/run/detail';
@@ -20,7 +19,6 @@ import { $answerRequest } from '../../stores/answer-focus';
 import { loadCatalogue } from '../../stores/catalogue';
 import { $filesRequest } from '../../stores/files-focus';
 import { $panelTab, setPanelTab, startPrefs } from '../../stores/prefs';
-import { $runMetrics, loadRunMetrics, selectVersion } from '../../stores/run-metrics';
 import '../../styles/run-page.css';
 
 interface Props {
@@ -57,7 +55,6 @@ export default function RunPanel({
 }: Props) {
   const [fragment, setFragment] = useState<StepFragment>(() => stepFragment(window.location.hash));
   const [view, setView] = useState<PanelView>(() => firstView(detail, fragment));
-  const glance = useStore($runMetrics);
   const tabsRef = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
@@ -137,14 +134,7 @@ export default function RunPanel({
         {view === 'files' ? (
           <ArtifactsPanel runId={runId} run={detail.run} folder={detail.header.meta.folder} />
         ) : null}
-        {view === 'metrics' ? (
-          <MetricsTab
-            detail={detail}
-            glance={glance}
-            onSelectVersion={(n) => void selectVersion(runId, n)}
-            onRetryMetrics={() => void loadRunMetrics(runId)}
-          />
-        ) : null}
+        {view === 'metrics' ? <PanelMetrics runId={runId} detail={detail} /> : null}
       </div>
     </div>
   );

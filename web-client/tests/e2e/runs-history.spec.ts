@@ -1,5 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
+import { PROMOTED_MS } from '../../src/lib/run/anchor';
+
 /**
  * The Runs screen's HISTORY section (7.5, SPEC CAP-5, FR-25 history, UX-DR14), and the
  * `#step-{seq}` arrival on the Run detail it links to.
@@ -178,7 +180,7 @@ test.describe('/runs (HISTORY section)', () => {
     }
   });
 
-  test('clicking a row navigates to the Run detail scrolled to that step, promoted on arrival', async ({
+  test('clicking a row navigates to the Run detail scrolled to that step, promoted on arrival (story 7, 2026-12-14)', async ({
     page,
   }) => {
     await mockHistory(page, [{ items: [historyRow({ seq: 7 })], next_cursor: null }]);
@@ -204,17 +206,25 @@ test.describe('/runs (HISTORY section)', () => {
       .getByRole('link', { name: 'story v3 · feat/epic-7' })
       .click();
 
-    await expect(page).toHaveURL(new RegExp(`/workflows/${RUN_ID}#step-7$`));
-    await expect(page.getByTestId('wf-header')).toBeVisible();
-    await expect(page.getByTestId('wf-step-7')).toHaveAttribute('data-anchored', 'true');
-    await expect(page.getByTestId('wf-step-7')).toBeInViewport();
-    // "promoted briefly": the promotion clears itself, it is not a permanent state
-    await expect(page.getByTestId('wf-step-7')).toHaveAttribute('data-anchored', 'false', {
-      timeout: 15_000,
-    });
+    // story 7, 2026-12-14: the run page is `/runs/{id}`; the old Steps table's `wf-step-{seq}`
+    // row is the Steps tab's row holding that seq. Story 5 (EXPERIENCE § 4.6) keeps the row
+    // marked while the tab stays up, where the old page cleared its promotion after a while.
+    await expect(page).toHaveURL(new RegExp(`/runs/${RUN_ID}#step-7$`));
+    await expect(page.getByTestId('run-page')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Steps', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    const marked = page.locator('[data-testid="wf-steps"] tr[data-marked="true"]');
+    await expect(marked).toHaveCount(1);
+    // seq 7 is `epics[0].stories[6].build`: its story frame is the row that holds it
+    await expect(marked).toHaveAttribute('data-row', 'epics[0].stories[6]');
+    await expect(marked).toBeInViewport();
+    await page.waitForTimeout(PROMOTED_MS + 500);
+    await expect(marked).toHaveCount(1);
   });
 
-  test('opening the detail directly at #step-7 scrolls to row 7 and promotes it', async ({
+  test('opening the detail directly at #step-7 scrolls to row 7 and promotes it (story 7, 2026-12-14)', async ({
     page,
   }) => {
     // operator revision 2026-09-18: story 8-3 put `?opened=true` on the first detail fetch; the
@@ -228,12 +238,21 @@ test.describe('/runs (HISTORY section)', () => {
       }),
     );
 
-    await page.goto(`/workflows/${RUN_ID}#step-7`);
+    // story 7, 2026-12-14: `/runs/{id}#step-7` marks the Steps tab's row holding seq 7, and
+    // only that row (the old `wf-step-{seq}` rows are gone with the old page).
+    await page.goto(`/runs/${RUN_ID}#step-7`);
 
-    await expect(page.getByTestId('wf-header')).toBeVisible();
-    await expect(page.getByTestId('wf-step-7')).toHaveAttribute('data-anchored', 'true');
-    await expect(page.getByTestId('wf-step-7')).toBeInViewport();
-    await expect(page.getByTestId('wf-step-1')).toHaveAttribute('data-anchored', 'false');
+    await expect(page.getByTestId('run-page')).toBeVisible();
+    const rows = page.locator('[data-testid="wf-steps"] tbody tr[data-row]');
+    await expect(rows).toHaveCount(20);
+    const marked = rows.and(page.locator('[data-marked="true"]'));
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveAttribute('data-row', 'epics[0].stories[6]');
+    await expect(marked).toBeInViewport();
+    await expect(rows.and(page.locator('[data-row="epics[0].stories[0]"]'))).toHaveAttribute(
+      'data-marked',
+      'false',
+    );
   });
 
   test('more appends the next page and then reads the end', async ({ page }) => {

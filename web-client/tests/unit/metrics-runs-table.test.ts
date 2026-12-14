@@ -56,7 +56,8 @@ describe('MetricsRunsTable', () => {
       within(screen.getByTestId(`metrics-run-row-${B}`)).getByText('no result version'),
     ).toBeTruthy();
     expect(within(screen.getByTestId(`metrics-run-row-${A}`)).getByText('your label')).toBeTruthy();
-    expect(within(row).getByText('cccccccc').getAttribute('href')).toBe(`/workflows/${R}`);
+    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    expect(within(row).getByText('cccccccc').getAttribute('href')).toBe(`/runs/${R}`);
   });
 
   it('toggles through the checkbox and reports checked state', () => {

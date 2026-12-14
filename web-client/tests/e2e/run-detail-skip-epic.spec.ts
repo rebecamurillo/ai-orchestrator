@@ -1,5 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
+import { choice, choiceCard, openRunPage, requestForm, sendAnswer } from './run-detail-page';
+
 /**
  * *Skip epic* and its inline confirm in a real browser (6.5, FR-20, NFR-8, UX-DR10),
  * including the `push_rejected` variant `run-detail-skip-story.spec.ts` (6.4) has no
@@ -127,22 +129,34 @@ async function open(page: Page, body = detail()): Promise<void> {
   await expect(page.getByTestId('wf-header')).toBeVisible();
 }
 
+async function openRun(page: Page, body = detail()): Promise<void> {
+  await mockDetail(page, body);
+  await openRunPage(page, RUN_ID);
+}
+
 test.describe('Skip epic', () => {
-  test('a push_rejected stop offers it, with the push_rejected confirm sentence', async ({
+  test('a push_rejected stop offers it, with the push_rejected confirm sentence (story 7, 2026-12-14)', async ({
     page,
   }) => {
-    await open(page);
+    await openRun(page);
 
-    await expect(page.getByTestId('wf-confirm-skip_epic')).toHaveCount(0);
-    await page.getByTestId('wf-signal-skip_epic').click();
+    // the inline confirm became the request's card: choosing it states what it will do, and
+    // Send answer is the confirming button
+    await expect(choice(page, 'skip_epic')).not.toBeChecked();
+    await expect(sendAnswer(page)).toBeDisabled();
+    await choice(page, 'skip_epic').check();
 
-    await expect(page.getByTestId('wf-confirm-skip_epic-line')).toHaveText(REJECTED_CONFIRM_LINE);
-    await expect(page.getByTestId('wf-confirm-skip_epic-yes')).toBeVisible();
-    await expect(page.getByTestId('wf-confirm-skip_epic-keep')).toBeVisible();
+    await expect(choiceCard(page, 'skip_epic').locator('.rp-choice-causes')).toHaveText(
+      REJECTED_CONFIRM_LINE,
+    );
+    await expect(requestForm(page)).toContainText('After your answer:');
+    await expect(sendAnswer(page)).toBeEnabled();
   });
 
-  test('an ordinary stop states the tail where done work still ships', async ({ page }) => {
-    await open(
+  test('an ordinary stop states the tail where done work still ships (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    await openRun(
       page,
       detail({
         alert: { token: 'BLK', reason: 'verify failed 2/2', park_kind: 'verify_failed' },
@@ -160,13 +174,18 @@ test.describe('Skip epic', () => {
       }),
     );
 
-    await page.getByTestId('wf-signal-skip_epic').click();
+    // the inline confirm's line is the chosen card's line
+    await choice(page, 'skip_epic').check();
 
-    await expect(page.getByTestId('wf-confirm-skip_epic-line')).toHaveText(ORDINARY_CONFIRM_LINE);
+    await expect(choiceCard(page, 'skip_epic').locator('.rp-choice-causes')).toHaveText(
+      ORDINARY_CONFIRM_LINE,
+    );
   });
 
-  test('confirming posts the signal once and re-fetches', async ({ page }) => {
-    await open(page);
+  test('confirming posts the signal once and re-fetches (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    await openRun(page);
 
     const posted: Record<string, unknown>[] = [];
     await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) => {
@@ -179,16 +198,17 @@ test.describe('Skip epic', () => {
     });
     await mockDetail(page, detail({ run: { status: 'running' }, alert: null }));
 
-    await page.getByTestId('wf-signal-skip_epic').click();
-    await page.getByTestId('wf-confirm-skip_epic-yes').click();
+    await choice(page, 'skip_epic').check();
+    await sendAnswer(page).click();
 
     await expect.poll(() => posted.length).toBe(1);
     expect(posted[0].kind).toBe('skip_epic');
-    await expect(page.getByTestId('wf-stop-push_rejected')).toHaveCount(0);
+    // the request replaced the stop body; it goes once the run moved on
+    await expect(requestForm(page)).toHaveCount(0);
   });
 
-  test('Keep posts nothing and puts the button back', async ({ page }) => {
-    await open(page);
+  test('Keep posts nothing and puts the button back (story 7, 2026-12-14)', async ({ page }) => {
+    await openRun(page);
 
     let calls = 0;
     await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) => {
@@ -196,11 +216,12 @@ test.describe('Skip epic', () => {
       return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     });
 
-    await page.getByTestId('wf-signal-skip_epic').click();
-    await page.getByTestId('wf-confirm-skip_epic-keep').click();
+    // backing out of a chosen card is choosing another one; nothing posts before Send answer
+    await choice(page, 'skip_epic').check();
+    await choice(page, 'retry').check();
 
-    await expect(page.getByTestId('wf-signal-skip_epic')).toBeVisible();
-    await expect(page.getByTestId('wf-confirm-skip_epic')).toHaveCount(0);
+    await expect(choice(page, 'skip_epic')).toBeVisible();
+    await expect(choice(page, 'skip_epic')).not.toBeChecked();
     expect(calls).toBe(0);
   });
 

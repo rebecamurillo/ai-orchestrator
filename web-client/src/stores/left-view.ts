@@ -1,7 +1,7 @@
 /**
  * What the run page's left pane shows (ARCHITECTURE.md UI-3; EXPERIENCE § 4.7). `$leftHost`
- * is the run id of the run page that shows steps and files in its left pane; on the old page
- * at `/workflows/{id}` it stays `null` and every opener keeps opening the step drawer.
+ * is the run id of the run page that shows steps and files in its left pane; where no run page
+ * hosts them (the initiative workspace) it stays `null` and every opener opens the step drawer.
  */
 import { atom } from 'nanostores';
 

@@ -946,3 +946,10 @@ body main:has(.rp-frame) {
   position: relative;
   padding-left: var(--space-5);
 }
+
+/* Recalculate above the Metrics tab (story 2-7): its interim home until epic 5's metrics page */
+.rp-metrics-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-4);
+}

@@ -41,7 +41,8 @@ describe('RunListRow', () => {
   it('links to the run detail page with the correct testid and href', () => {
     const markup = render({ id: 'run-abc' });
     expect(markup).toContain('data-testid="board-list-row-run-abc"');
-    expect(markup).toContain('href="/workflows/run-abc"');
+    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    expect(markup).toContain('href="/runs/run-abc"');
   });
 
   // orchestrator-ui-rebuild 1-5, 2026-12-13: the state component (from `status`) replaces the

@@ -52,7 +52,8 @@ describe('AutoWorkflowSummary with a Run', () => {
       "The diagram, the steps, the logs and the files per epic and story are on the workflow's own page. A stop of this workflow shows here as needs you, with its reason, and is answered there.",
     );
     const link = screen.getByTestId('ini-open-workflow');
-    expect(link.getAttribute('href')).toBe('/workflows/run-9');
+    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    expect(link.getAttribute('href')).toBe('/runs/run-9');
     expect(link.textContent).toBe('Open workflow');
   });
 

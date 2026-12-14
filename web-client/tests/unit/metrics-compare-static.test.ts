@@ -110,7 +110,8 @@ describe('comparison static rows', () => {
     const cellB = screen.getByTestId(`compare-cell-${DUP}-${B}`);
     expect(cellB.textContent).toContain('not run');
     expect(within(cellB).getByRole('link', { name: 'recalculate' }).getAttribute('href')).toBe(
-      `/workflows/${B}?tab=metrics&recalculate=1`,
+      // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+      `/runs/${B}?tab=metrics&recalculate=1`,
     );
   });
   it('prints a dash for a missing cell of an analysed Run', () => {

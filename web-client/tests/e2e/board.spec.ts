@@ -165,7 +165,8 @@ test.describe('/ (Board)', () => {
     await expect(page.getByTestId('nav-runs-waiting')).toHaveText(/^\s*1 waiting on you\s*$/);
 
     await runningCard.click();
-    await expect(page).toHaveURL(/\/workflows\/r1$/);
+    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    await expect(page).toHaveURL(/\/runs\/r1$/);
   });
 
   test('polls at 5s while a Run is running, then at 30s once nothing is', async ({ page }) => {

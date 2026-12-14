@@ -17,7 +17,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939dd';
-const PAGE_URL = `/workflows/${RUN_ID}`;
+const PAGE_URL = `/runs/${RUN_ID}`;
 
 const SPEC_FOLDER = 'specs/gates';
 const SPEC_FILE = `${SPEC_FOLDER}/SPEC.md`;
@@ -186,11 +186,14 @@ async function open(page: Page): Promise<void> {
   await mockDetail(page, detail());
   await mockFiles(page, 0);
   await page.goto(PAGE_URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
+  // story 7 (2026-12-14): the run header stands for the old `wf-header`, and the column is the
+  // run page's Files tab
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Files', exact: true }).click();
   await expect(page.getByText('FILES · BY EPIC AND STORY')).toBeVisible();
 }
 
-test.describe('the ARTIFACTS column', () => {
+test.describe('the ARTIFACTS column (story 7, 2026-12-14)', () => {
   test('lists the spec folder’s own tree', async ({ page }) => {
     await open(page);
 

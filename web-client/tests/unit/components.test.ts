@@ -198,7 +198,8 @@ describe('RecordRow', () => {
         title: 'story 4-1 · build',
         hint: 'waiting for your answer',
         age: '2d 04h',
-        href: '/workflows/abc',
+        // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+        href: '/runs/abc',
       },
     });
 

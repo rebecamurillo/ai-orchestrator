@@ -21,7 +21,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939ee';
 // Named `PAGE_URL`, not `URL` — `mockFiles` below needs the global `URL` constructor to
 // parse a request's query string, the same reason `run-detail-artifacts.spec.ts` does.
-const PAGE_URL = `/workflows/${RUN_ID}`;
+const PAGE_URL = `/runs/${RUN_ID}`;
 // Resolved off this file's own URL, not `process.cwd()` — `page.screenshot({ path })` resolves
 // a relative path against the runner's cwd, which is `web-client/` under `make e2e-ui` but not
 // guaranteed to stay that way, and the repo-root screens directory is the actual deliverable.
@@ -174,10 +174,23 @@ async function mockFiles(
 async function open(page: Page, body: Record<string, unknown>): Promise<void> {
   await mockDetail(page, body);
   await page.goto(PAGE_URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
+  await expect(page.getByTestId('run-page')).toBeVisible();
 }
 
-test.describe('Epic 6 screens', () => {
+// story 7, 2026-12-14: each stop's controls are the request in Now (`#request`): one card per
+// admitted signal, what a box asked beside its button asked under the chosen card, one "Send
+// answer". The card is the confirmation a skip's inline Keep / Yes used to be.
+const request = (page: Page) => page.locator('#request');
+const card = (page: Page, name: RegExp) => request(page).getByRole('radio', { name });
+const causes = (page: Page, name: RegExp) =>
+  request(page)
+    .locator('.rp-choice-card')
+    .filter({ has: page.getByRole('radio', { name }) })
+    .locator('.rp-choice-causes')
+    .first();
+const send = (page: Page) => request(page).getByRole('button', { name: /^Send answer/ });
+
+test.describe('Epic 6 screens (story 7, 2026-12-14)', () => {
   test('01 — blocked, with the Answer box filled in', async ({ page }) => {
     // The exact shape `run-detail-answer.spec.ts`'s own `detail()` fixture uses.
     await mockFiles(page);
@@ -224,9 +237,14 @@ test.describe('Epic 6 screens', () => {
       }),
     );
 
-    await expect(page.getByTestId('wf-answer-hint')).toBeVisible();
-    await page.getByTestId('wf-answer').fill("Post to the project's channel only");
-    await expect(page.getByTestId('wf-signal-answer')).toBeEnabled();
+    await card(page, /^Answer/).check();
+    await expect(causes(page, /^Answer/)).toHaveText(
+      'Your note is the answer; the step runs again with it as attempt 2.',
+    );
+    await request(page)
+      .getByRole('textbox', { name: 'Your answer' })
+      .fill("Post to the project's channel only");
+    await expect(send(page)).toBeEnabled();
 
     await page.screenshot({
       path: `${SCREENS}/01-run-detail-blocked-answer.png`,
@@ -276,12 +294,18 @@ test.describe('Epic 6 screens', () => {
       }),
     );
 
-    await expect(page.getByTestId('wf-planned-file')).toBeVisible();
-    await expect(page.getByTestId('wf-planned-file-eyebrow')).toBeVisible();
-    await expect(page.getByTestId('wf-signal-continue')).toBeVisible();
-    await page.getByTestId('wf-reject-open').click();
-    await expect(page.getByTestId('wf-reject')).toBeVisible();
-    await expect(page.getByTestId('wf-reject-hint')).toBeVisible();
+    // the planned file is the request's reading, its attribution the request's own line
+    const reading = request(page).getByRole('region', { name: 'To answer, read' });
+    await expect(reading.getByRole('link', { name: plannedPath })).toBeVisible();
+    await reading.getByText('Planned story').click();
+    await expect(reading).toContainText('# Story 2 — Record the plan');
+    await expect(request(page).locator('.rp-request-attrib')).toBeVisible();
+    await expect(card(page, /^Accept/)).toBeVisible();
+    await card(page, /^Reject and re-plan/).check();
+    await expect(request(page).getByRole('textbox', { name: 'Your answer' })).toBeVisible();
+    await expect(causes(page, /^Reject and re-plan/)).toHaveText(
+      'planned story archived to stories/.answers/2-attempt-1.md with your reason; story 2 re-planned.',
+    );
 
     await page.screenshot({
       path: `${SCREENS}/02-run-detail-spec-checkpoint.png`,
@@ -314,8 +338,10 @@ test.describe('Epic 6 screens', () => {
       }),
     );
 
-    await expect(page.getByTestId('wf-checkpoint-summary')).toBeVisible();
-    await expect(page.getByTestId('wf-signal-continue')).toBeVisible();
+    await expect(request(page).locator('.rp-request-ref')).toHaveText(
+      'story 2 · Record the plan · 1 attempts · $0.01 · verify done',
+    );
+    await expect(card(page, /^Accept/)).toBeVisible();
 
     await page.screenshot({
       path: `${SCREENS}/03-run-detail-done-checkpoint.png`,
@@ -351,6 +377,7 @@ test.describe('Epic 6 screens', () => {
         run: { branch: 'epics/gates' },
       }),
     );
+    await page.getByRole('tab', { name: 'Files' }).click();
     await expect(page.getByText('FILES · BY EPIC AND STORY')).toBeVisible(); // epic 2 story 1, EXPERIENCE § 12 delta 5, 2026-11-23
 
     await page.getByTestId(`artifacts-file-${SPEC_FILE}`).click();
@@ -412,10 +439,16 @@ test.describe('Epic 6 screens', () => {
       }),
     );
 
-    await page.getByTestId('wf-signal-skip_story').click();
-    await expect(page.getByTestId('wf-confirm-skip_story-line')).toBeVisible();
-    await expect(page.getByTestId('wf-confirm-skip_story-yes')).toBeVisible();
-    await expect(page.getByTestId('wf-confirm-skip_story-keep')).toBeVisible();
+    await card(page, /^Skip story/).check();
+    await expect(causes(page, /^Skip story/)).toHaveText(
+      'skip story 4-3: its remaining steps are marked skipped, the quality gate re-runs, ' +
+        'leftovers are committed as "story 4-3: skipped by operator"',
+    );
+    await expect(request(page).locator('.rp-request-after')).toHaveText(
+      'After your answer: story 4-3 is marked skipped and the next story starts.',
+    );
+    await expect(send(page)).toBeEnabled();
+    await expect(card(page, /^Retry/)).toBeEnabled();
 
     await page.screenshot({
       path: `${SCREENS}/05-run-detail-skip-story-confirm.png`,
@@ -478,10 +511,16 @@ test.describe('Epic 6 screens', () => {
       }),
     );
 
-    await page.getByTestId('wf-signal-skip_epic').click();
-    await expect(page.getByTestId('wf-confirm-skip_epic-line')).toBeVisible();
-    await expect(page.getByTestId('wf-confirm-skip_epic-yes')).toBeVisible();
-    await expect(page.getByTestId('wf-confirm-skip_epic-keep')).toBeVisible();
+    await card(page, /^Skip epic/).check();
+    await expect(causes(page, /^Skip epic/)).toHaveText(
+      'skip epic 1: remaining stories are marked skipped, the quality gate re-runs, ' +
+        'the push is skipped',
+    );
+    await expect(request(page).locator('.rp-request-after')).toHaveText(
+      'After your answer: epic 1 is marked skipped and the next epic starts.',
+    );
+    await expect(send(page)).toBeEnabled();
+    await expect(card(page, /^Retry/)).toBeEnabled();
 
     await page.screenshot({
       path: `${SCREENS}/06-run-detail-skip-epic-confirm.png`,
@@ -532,9 +571,12 @@ test.describe('Epic 6 screens', () => {
       }),
     );
 
-    await expect(page.getByTestId('wf-stop-budget')).toBeVisible();
-    await expect(page.getByTestId('wf-budget-raise-input')).toBeVisible();
-    await expect(page.getByTestId('wf-budget-raise')).toBeVisible();
+    await expect(request(page).getByRole('region', { name: 'Why the run stopped' })).toContainText(
+      'budget $41.20 / $40.00',
+    );
+    await card(page, /^Raise budget/).check();
+    await expect(request(page).getByRole('spinbutton', { name: 'new budget' })).toBeVisible();
+    await expect(send(page)).toBeVisible();
 
     await page.screenshot({
       path: `${SCREENS}/07-run-detail-budget-park.png`,
@@ -582,11 +624,15 @@ test.describe('Epic 6 screens', () => {
       }),
     );
 
-    await expect(page.getByTestId(`wf-accept-file-${TEST_FILE}`)).toBeVisible();
-    await expect(page.getByTestId(`wf-accept-file-${AGENTS}`)).toBeVisible();
-    await expect(page.getByTestId(`wf-accept-diff-${AGENTS}`)).toBeVisible();
-    await expect(page.getByTestId('wf-accept-line')).toBeVisible();
-    await expect(page.getByTestId('wf-accept')).toBeVisible();
+    const reading = request(page).getByRole('region', { name: 'To answer, read' });
+    await expect(reading.getByRole('link', { name: TEST_FILE })).toBeVisible();
+    await expect(reading.getByRole('link', { name: AGENTS })).toBeVisible();
+    await card(page, /^Accept changes/).check();
+    const accepted = request(page).getByRole('list', { name: 'Files accepted' });
+    await expect(accepted.getByText(TEST_FILE)).toBeVisible();
+    await expect(accepted.getByText(AGENTS)).toBeVisible();
+    await expect(causes(page, /^Accept changes/)).toBeVisible();
+    await expect(send(page)).toBeVisible();
 
     await page.screenshot({
       path: `${SCREENS}/08-run-detail-protected-path-accept.png`,
@@ -722,10 +768,10 @@ test.describe('Epic 6 screens', () => {
 
     await expect(page.getByTestId('wf-terminal-session')).toBeVisible();
     await expect(page.getByTestId('wf-terminal-release')).toBeVisible();
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
-    await expect(page.getByTestId('wf-answer')).toHaveCount(0);
-    await expect(page.getByTestId('wf-signal-skip_story')).toHaveCount(0);
-    await expect(page.getByTestId('wf-signal-skip_epic')).toHaveCount(0);
+    await expect(card(page, /^Stop the run/)).toBeVisible();
+    await expect(card(page, /^Answer/)).toHaveCount(0);
+    await expect(card(page, /^Skip story/)).toHaveCount(0);
+    await expect(card(page, /^Skip epic/)).toHaveCount(0);
 
     await page.screenshot({
       path: `${SCREENS}/10-run-detail-terminal-session.png`,

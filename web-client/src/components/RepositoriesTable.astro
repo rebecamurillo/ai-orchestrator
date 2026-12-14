@@ -16,6 +16,7 @@ import { actions } from 'astro:actions';
 import Button from './Button.astro';
 import CommandBlock from './CommandBlock.astro';
 import type { RepositoryRow } from './repository-row';
+import { runAddress } from '../lib/run/left-address';
 
 interface Props {
   projectId: string;
@@ -73,7 +74,7 @@ const UNRESOLVED_METHODS = new Set(['missing', 'outdated', '—']);
 function initControl(row: RepositoryRow): InitControl | null {
   const run = row.run;
   if (run && NON_TERMINAL_TOKENS.has(run.token)) {
-    return { kind: 'linking', text: `initialising · ${run.token}`, href: `/workflows/${run.id}` };
+    return { kind: 'linking', text: `initialising · ${run.token}`, href: runAddress(run.id) };
   }
   if (run && run.token === 'DON' && run.compareUrl) {
     const version = UNRESOLVED_METHODS.has(row.method) ? null : row.method;

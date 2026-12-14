@@ -1,8 +1,14 @@
 import { Fragment, useRef, useState } from 'react';
 
+import { api } from '../../api/client';
+import type { components } from '../../api/schema';
 import type { RunDetailOut } from '../../lib/run/detail';
+import { labelPayload, runTitle } from '../../lib/run/label';
 import { crumb, detailsRows, titleText } from '../../lib/run/run-header';
+import RunTitle from '../run/RunTitle';
 import CancelRunDialog from './CancelRunDialog';
+
+type ProblemDetail = components['schemas']['ProblemDetail'];
 import '../../styles/run-page.css';
 
 interface Props {
@@ -11,6 +17,8 @@ interface Props {
   onConfirmCancel: () => void;
   /** Closes the cancel dialog from outside, once the cancel signal applied. */
   cancelDoneSeq: number;
+  /** Re-reads the run once a label save applied. */
+  onSaved?: () => Promise<void>;
 }
 
 function copy(text: string): void {
@@ -22,6 +30,7 @@ export default function RunHeader({
   cancelPosting,
   onConfirmCancel,
   cancelDoneSeq,
+  onSaved = () => Promise.resolve(),
 }: Props) {
   const [cancelOpenAt, setCancelOpenAt] = useState<number | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -29,6 +38,26 @@ export default function RunHeader({
   const parts = crumb(detail);
   const runId = detail.run.id;
   const cancelOpen = cancelOpenAt !== null && cancelOpenAt === cancelDoneSeq;
+
+  /** Saves the label (`null` restores the default); returns the problem a refusal carried. */
+  async function saveLabel(label: string | null): Promise<ProblemDetail | null> {
+    try {
+      const { error } = await api.PATCH('/runs/{run_id}', {
+        params: { path: { run_id: runId } },
+        body: labelPayload(label ?? ''),
+      });
+      if (error) return error;
+      await onSaved();
+      return null;
+    } catch {
+      return {
+        status: 0,
+        title: 'the request failed',
+        type: 'about:blank',
+        detail: `PATCH /api/runs/${runId} → network error`,
+      };
+    }
+  }
 
   return (
     <header className="rp-head">
@@ -89,7 +118,17 @@ export default function RunHeader({
                     {detailsRows(detail).map(([key, value]) => (
                       <tr key={key}>
                         <th scope="row">{key}</th>
-                        <td>{value}</td>
+                        <td>
+                          {key === 'label' ? (
+                            <RunTitle
+                              label={runTitle(detail.run)}
+                              byOperator={detail.run.label_set_by_operator ?? false}
+                              onSave={saveLabel}
+                            />
+                          ) : (
+                            value
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

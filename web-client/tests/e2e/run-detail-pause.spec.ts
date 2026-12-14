@@ -1,5 +1,14 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
+import {
+  cancelRun,
+  choice,
+  choiceCard,
+  openRunPage,
+  pauseButton,
+  sendAnswer,
+} from './run-detail-page';
+
 /**
  * *Pause* beside *Cancel run* on a running Run, and the `paused` stop it lands as (CAP-8,
  * story 2-1). `GET /api/runs/{id}/detail` and `POST /api/runs/{id}/signals` are mocked with
@@ -121,6 +130,13 @@ async function open(page: Page, body: Record<string, unknown>): Promise<void> {
   await expect(page.getByTestId('wf-header')).toBeVisible();
 }
 
+async function openRun(page: Page, body: Record<string, unknown>): Promise<void> {
+  await page.route(`**/api/runs/${RUN_ID}/detail**`, (route: Route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+  );
+  await openRunPage(page, RUN_ID);
+}
+
 test.describe('Pause', () => {
   test('a running Run offers Pause beside Cancel run, and clicking states what it will do', async ({
     page,
@@ -185,14 +201,17 @@ test.describe('Pause', () => {
     expect(calls).toBe(0);
   });
 
-  test('a paused stop offers Continue and Cancel run, and Continue names the stop', async ({
+  test('a paused stop offers Continue and Cancel run, and Continue names the stop (story 7, 2026-12-14)', async ({
     page,
   }) => {
-    await open(page, paused());
+    await openRun(page, paused());
 
-    await expect(page.getByTestId('wf-stop-paused')).toContainText(VERIFY);
-    await expect(page.getByTestId('wf-signal-pause')).toHaveCount(0);
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
+    // the stop body moved: the state block names the stop, the request offers its cards
+    await expect(page.getByTestId('state-reason')).toContainText(VERIFY);
+    await expect(choiceCard(page, 'continue')).toContainText('The run resumes at verify');
+    await expect(pauseButton(page)).toHaveCount(0);
+    await expect(cancelRun(page)).toBeVisible();
+    await expect(choice(page, 'cancel')).toBeVisible();
 
     const posted: Record<string, unknown>[] = [];
     await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) => {
@@ -203,7 +222,8 @@ test.describe('Pause', () => {
         body: JSON.stringify(run()),
       });
     });
-    await page.getByTestId('wf-signal-continue').click();
+    await choice(page, 'continue').check();
+    await sendAnswer(page).click();
 
     await expect.poll(() => posted.length).toBe(1);
     expect(posted[0]).toEqual({ kind: 'continue', stop: PARK_SEQ });

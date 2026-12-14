@@ -285,7 +285,7 @@ async function mockRun(page: Page): Promise<RunBackend> {
   return backend;
 }
 
-const RUN_URL = `/workflows/${RUN_ID}?tab=metrics`;
+const RUN_URL = `/runs/${RUN_ID}?tab=metrics`;
 /** Tier 2 and step-produced rows are not headline metrics: they show under ALL METRICS. */
 async function openAll(page: Page): Promise<void> {
   await page.goto(RUN_URL);
@@ -297,7 +297,7 @@ const row = (page: Page, scope: string, metricId: string) =>
 
 // ---------------------------------------------------------------- tests
 
-test.describe('/workflows/[id] METRICS — Tier 2 and Tier 3 (epic 6 story 4)', () => {
+test.describe('/runs/[id] Metrics tab — Tier 2 and Tier 3 (epic 6 story 4) (story 7, 2026-12-14)', () => {
   test('a Tier 2 total one of two repositories ran reads partial · 1 of 2 repositories', async ({
     page,
   }) => {

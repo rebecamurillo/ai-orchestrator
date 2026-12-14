@@ -215,19 +215,19 @@ export default function PanelNow({
         <p className="rp-signal-error">{shownError.detail ?? shownError.title}</p>
       ) : null}
       {view.kind === 'waiting' ? stateBody(view) : null}
-      {conversation ? null : (
-        <SessionPanel
-          key={`session-${stop}`}
-          runId={runId}
-          session={session}
-          admitted={detail.admitted_signals}
-          posting={posting}
-          sending={sending}
-          onStart={(body) => onSignal('session_start', body)}
-          onEnd={(body) => onSignal('session_end', body)}
-          onMessage={sendMessage}
-        />
-      )}
+      {/* on a conversation stop the request's composer is the one that sends */}
+      <SessionPanel
+        key={`session-${stop}`}
+        runId={runId}
+        session={session}
+        admitted={detail.admitted_signals}
+        posting={posting}
+        sending={sending}
+        onStart={(body) => onSignal('session_start', body)}
+        onEnd={(body) => onSignal('session_end', body)}
+        onMessage={sendMessage}
+        composer={!conversation}
+      />
       {terminal !== null ? (
         <CommandBlock
           terminal={terminal}

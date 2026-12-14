@@ -13,7 +13,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939ab';
-const URL = `/workflows/${RUN_ID}`;
+const URL = `/runs/${RUN_ID}`;
 const LABEL = 'familio familio-snake-v2 bench-v1-staged 2026-11-10 10:23';
 const BRANCH = 'feat/snake-v2';
 const LIVE_LINE = 'Run running · values so far, stored as each attempt ends';
@@ -302,20 +302,26 @@ async function mockBackend(page: Page, over: Partial<Backend> = {}): Promise<Bac
   return state;
 }
 
-test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics epic 3)', () => {
+test.describe('/runs/[id] — Run page metrics (orchestrator-run-metrics epic 3) (story 7, 2026-12-14)', () => {
   test('an ended Run opens on METRICS with its label as title and the branch first', async ({
     page,
   }) => {
     await mockBackend(page);
     await page.goto(URL);
 
-    await expect(page.getByTestId('wf-title')).toHaveText(LABEL);
-    await expect(page.getByTestId('wf-meta')).toContainText(new RegExp(`^${BRANCH} · `));
-    await expect(page.getByRole('button', { name: 'METRICS', exact: true })).toHaveAttribute(
-      'aria-pressed',
+    // the panel opens on the stored tab (UI-5), so Metrics is chosen, not defaulted to
+    await page.getByRole('tab', { name: 'Metrics', exact: true }).click();
+    await expect(page.getByRole('tab', { name: 'Metrics', exact: true })).toHaveAttribute(
+      'aria-selected',
       'true',
     );
     await expect(page.getByTestId('wf-metrics')).toBeVisible();
+    // the label moved into the header's Details popover; the branch sits beside the title
+    await expect(page.locator('.rp-title-row .rp-branch')).toHaveText(BRANCH);
+    await page.getByRole('button', { name: 'Details', exact: true }).click();
+    await expect(
+      page.getByRole('dialog', { name: 'Run details' }).getByTestId('wf-title'),
+    ).toHaveText(LABEL);
     // the arrival URL is left alone until the Operator changes something
     expect(page.url()).not.toContain('tab=');
   });
@@ -353,11 +359,13 @@ test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics ep
     page,
   }) => {
     await mockBackend(page);
-    await page.goto(URL);
+    await page.goto(`${URL}?tab=metrics`);
 
+    // the cost glance went with the old summary column; the Metrics tab carries the same hint
     const control = page
-      .getByTestId('wf-glance')
-      .getByRole('button', { name: 'how gateway cost is calculated' });
+      .getByTestId('wf-metrics')
+      .getByRole('button', { name: 'how gateway cost is calculated' })
+      .first();
     const dialog = page.getByRole('dialog', { name: 'how gateway cost is calculated' });
 
     await control.hover();
@@ -380,11 +388,13 @@ test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics ep
 
   test('a value opens its origin drawer, which names the n/a reason', async ({ page }) => {
     await mockBackend(page);
-    await page.goto(URL);
+    await page.goto(`${URL}?tab=metrics`);
 
+    // the run-scope value, now in the Metrics tab rather than the old cost glance
     await page
-      .getByTestId('wf-glance')
+      .getByTestId('wf-metrics')
       .getByRole('button', { name: `${LABEL} gateway cost $15.35` })
+      .first()
       .click();
 
     const drawer = page.getByTestId('origin-drawer');
@@ -402,6 +412,7 @@ test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics ep
   }) => {
     await mockBackend(page);
     await page.goto(URL);
+    await page.getByRole('tab', { name: 'Metrics', exact: true }).click();
 
     const metrics = page.getByTestId('wf-metrics');
     await expect(metrics.getByText('BY ROLE')).toBeVisible();
@@ -441,28 +452,39 @@ test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics ep
   test('edit label: Enter saves through PATCH, Escape sends nothing', async ({ page }) => {
     const backend = await mockBackend(page);
     await page.goto(URL);
-    await expect(page.getByTestId('wf-title')).toHaveText(LABEL);
+    // the label editor moved into the header's Details popover (BR-5)
+    const details = page.getByRole('dialog', { name: 'Run details' });
+    const openDetails = async () => {
+      if ((await details.count()) === 0) {
+        await page.getByRole('button', { name: 'Details', exact: true }).click();
+      }
+      await expect(details).toBeVisible();
+    };
+    await openDetails();
+    await expect(details.getByTestId('wf-title')).toHaveText(LABEL);
 
-    await page.getByTestId('wf-label-edit').click();
-    const field = page.getByRole('textbox', { name: 'Run label' });
+    await details.getByTestId('wf-label-edit').click();
+    const field = details.getByRole('textbox', { name: 'Run label' });
     await field.fill('never sent');
     await field.press('Escape');
-    await expect(page.getByTestId('wf-title')).toHaveText(LABEL);
+    // Escape also closes the popover; reopening shows the unchanged label
+    await openDetails();
+    await expect(details.getByTestId('wf-title')).toHaveText(LABEL);
     expect(backend.patches).toEqual([]);
 
-    await page.getByTestId('wf-label-edit').click();
+    await details.getByTestId('wf-label-edit').click();
     await field.fill('snake round 1');
     await field.press('Enter');
-    await expect(page.getByTestId('wf-title')).toHaveText('snake round 1');
+    await expect(details.getByTestId('wf-title')).toHaveText('snake round 1');
     expect(backend.patches).toEqual([{ label: 'snake round 1' }]);
-    await expect(page.getByTestId('wf-header')).toContainText('your label');
+    await expect(details).toContainText('your label');
 
-    await page.getByTestId('wf-label-edit').click();
+    await details.getByTestId('wf-label-edit').click();
     await field.fill('');
     await field.press('Enter');
-    await expect(page.getByTestId('wf-title')).toHaveText(LABEL);
+    await expect(details.getByTestId('wf-title')).toHaveText(LABEL);
     expect(backend.patches).toEqual([{ label: 'snake round 1' }, { label: null }]);
-    await expect(page.getByTestId('wf-header')).toContainText('default label');
+    await expect(details).toContainText('default label');
   });
 
   test('RECALCULATE METRICS confirms, shows the calculation, then selects v3 latest', async ({
@@ -470,6 +492,8 @@ test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics ep
   }) => {
     const backend = await mockBackend(page);
     await page.goto(URL);
+    // Recalculate moved from the old header to the top of the Metrics tab (BR-5)
+    await page.getByRole('tab', { name: 'Metrics', exact: true }).click();
 
     await page.getByTestId('wf-signal-recalculate').click();
     await expect(page.getByTestId('wf-confirm-recalculate-line')).toHaveText(
@@ -493,6 +517,8 @@ test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics ep
   }) => {
     await mockBackend(page, { calcState: 'failed', calcOutput: 'MethodError: tokens.input@1' });
     await page.goto(URL);
+    // Recalculate moved from the old header to the top of the Metrics tab (BR-5)
+    await page.getByRole('tab', { name: 'Metrics', exact: true }).click();
 
     await page.getByTestId('wf-signal-recalculate').click();
     await page.getByTestId('wf-confirm-recalculate-yes').click();
@@ -511,15 +537,18 @@ test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics ep
     await mockBackend(page, { run: { status: 'running' }, versions: [], latest: null });
     await page.goto(URL);
 
-    await expect(page.getByTestId('wf-header')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'GATE', exact: true })).toHaveAttribute(
-      'aria-pressed',
+    // a running run opens on the stored tab (UI-5), Now when nothing is stored
+    await expect(page.getByTestId('run-page')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Now', exact: true })).toHaveAttribute(
+      'aria-selected',
       'true',
     );
     await expect(page.getByTestId('wf-signal-recalculate')).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'METRICS', exact: true }).click();
+    await page.getByRole('tab', { name: 'Metrics', exact: true }).click();
     await expect(page.getByTestId('wf-metrics')).toContainText(LIVE_LINE);
+    // Recalculate lives at the top of this tab, and a running run has none there either
+    await expect(page.getByTestId('wf-signal-recalculate')).toHaveCount(0);
   });
 
   test('the CHART view draws figures whose marks are focusable and show a tooltip', async ({
