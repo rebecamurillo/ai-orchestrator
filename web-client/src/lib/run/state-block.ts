@@ -72,7 +72,7 @@ function nextStop(detail: RunDetailOut, from: StepRowOut | null): string {
 
 /** The operator's answer behind the running attempt: the latest gate record, when it is an
  * answer by the operator made no later than the attempt started. */
-function answerBehind(detail: RunDetailOut, step: StepRowOut): GateRecordOut | null {
+export function answerBehind(detail: RunDetailOut, step: StepRowOut): GateRecordOut | null {
   const last = detail.gate_record[detail.gate_record.length - 1];
   if (!last || last.actor !== 'operator' || !ANSWER_EVENTS.includes(last.event)) return null;
   const started = step.latest?.started_at;
@@ -138,11 +138,18 @@ function failedBlock(detail: RunDetailOut): StateBlock {
   };
 }
 
+/** The run's pull request: the first `summary.links` entry that is a `/pull/{n}` URL. */
+export function pullRequest(detail: RunDetailOut): { number: number; url: string } | null {
+  const url = (detail.summary?.links ?? []).find((l) => PULL.test(l));
+  if (!url) return null;
+  return { number: Number.parseInt(PULL.exec(url)![1]!, 10), url };
+}
+
 function doneBlock(detail: RunDetailOut): StateBlock {
   const progress = detail.summary?.progress;
-  const links = detail.summary?.links ?? [];
-  const prUrl = links.find((l) => PULL.test(l));
-  const prNumber = prUrl ? Number.parseInt(PULL.exec(prUrl)![1]!, 10) : undefined;
+  const pr = pullRequest(detail);
+  const prUrl = pr?.url;
+  const prNumber = pr?.number;
   const parts: string[] = [];
   if (progress) parts.push(`${progress.stories_done} of ${progress.stories_total} stories`);
   if (prUrl) parts.push(`pull request #${prNumber} opened on ${detail.header.meta.repository}`);

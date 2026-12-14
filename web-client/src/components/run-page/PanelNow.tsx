@@ -1,7 +1,9 @@
 /**
- * The panel's Now tab: today's stop zone, session and command block, mounted as they are
- * until stories 3 and 4 rebuild Now (UI-9). Each signal goes through the island's
- * `onSignal`, which carries the rendered `park_seq` as `stop` (AD-24).
+ * The panel's Now tab: what each run state shows (EXPERIENCE § 4.4) — the live step and its
+ * log, the stopped step's last lines, the failure and its command, the done line — beside
+ * today's stop zone, session and command block, mounted as they are until story 4 rebuilds
+ * the request (UI-9). Each signal goes through the island's `onSignal`, which carries the
+ * rendered `park_seq` as `stop` (AD-24).
  */
 import { useEffect, useState } from 'react';
 
@@ -10,12 +12,16 @@ import type { components } from '../../api/schema';
 import CommandBlock from '../run/CommandBlock';
 import SessionPanel from '../run/SessionPanel';
 import StopBody from '../run/StopBody';
+import NowLog from './NowLog';
+import NowStepHead from './NowStepHead';
 import { acceptBody } from '../../lib/run/accept';
 import { answerBody } from '../../lib/run/answer';
 import { isFile } from '../../lib/run/artifacts';
 import { budgetRaiseBody } from '../../lib/run/budget';
 import { isSpecCheckpoint, plannedFilePath } from '../../lib/run/checkpoint';
 import { runToken, stopKind, type RunDetailOut } from '../../lib/run/detail';
+import { metricsHref } from '../../lib/run/headline-figures';
+import { nowView, type NowView } from '../../lib/run/now';
 import { messageBody, messagesRequestPath, type SessionOut } from '../../lib/run/session';
 import { retryBody, type SignalIn, type SignalKind } from '../../lib/run/signals';
 import { terminalBlock, TERMINAL_RELEASE, TERMINAL_START } from '../../lib/run/terminal';
@@ -51,6 +57,7 @@ export default function PanelNow({
   const [plannedFile, setPlannedFile] = useState<RunFileOut | null>(null);
   const [sending, setSending] = useState(false);
   const [messageError, setMessageError] = useState<ProblemDetail | null>(null);
+  const [jump, setJump] = useState(0);
   const token = runToken(detail.run, detail.alert);
   const terminal = terminalBlock(detail);
   const kind = stopKind(detail, token);
@@ -104,13 +111,87 @@ export default function PanelNow({
   }
 
   const stop = detail.run.park_seq ?? 0;
+  const view = nowView(detail);
+  const now = new Date();
+
+  function stateBody(v: NowView) {
+    if (v.kind === 'running') {
+      if (v.step === null)
+        return <p className="rp-now-quiet">No step is running at this moment.</p>;
+      return (
+        <>
+          {v.answered !== null ? (
+            <p className="rp-notice" role="status">
+              {v.answered}
+            </p>
+          ) : null}
+          <NowStepHead step={v.step} now={now} />
+          <NowLog runId={runId} detail={detail} step={v.step} live jump={0} />
+        </>
+      );
+    }
+    if (v.kind === 'waiting') {
+      if (!v.step?.latest) return null;
+      return (
+        <details className="rp-now-tail">
+          <summary>Last lines of {v.step.path}</summary>
+          <pre>{v.step.latest.log_tail.join('\n')}</pre>
+        </details>
+      );
+    }
+    if (v.kind === 'failed') {
+      const canRetry = detail.admitted_signals.includes('retry');
+      return (
+        <>
+          {v.step !== null ? <NowStepHead step={v.step} now={now} /> : null}
+          <div className="rp-notice" data-state="failed">
+            <p>{v.notice}</p>
+            <div className="rp-now-actions">
+              {v.step !== null ? (
+                <button type="button" className="rp-btn" onClick={() => setJump((j) => j + 1)}>
+                  Jump to first error
+                </button>
+              ) : null}
+              {/* named after its step: the state block carries the run's own "Retry step" */}
+              {canRetry && v.step !== null ? (
+                <button
+                  type="button"
+                  className="rp-btn rp-btn-primary"
+                  aria-label={`Retry step ${v.step.path}`}
+                  disabled={posting !== null}
+                  onClick={() => void onSignal('retry')}
+                >
+                  Retry step
+                </button>
+              ) : null}
+            </div>
+          </div>
+          {v.step !== null ? (
+            <NowLog runId={runId} detail={detail} step={v.step} live={false} jump={jump} />
+          ) : null}
+        </>
+      );
+    }
+    if (v.kind === 'done') {
+      return (
+        <>
+          <p className="rp-notice">
+            {v.line} <a href={metricsHref(runId)}>To review in the change ›</a>
+          </p>
+          {v.lines.length > 0 ? <pre className="rp-now-last">{v.lines.join('\n')}</pre> : null}
+        </>
+      );
+    }
+    return null;
+  }
 
   return (
     <div id="now" className="rp-now" tabIndex={-1}>
       {/* off a stop, StopBody holds only Pause and Cancel, which the state block and the
-          header already carry (BR-5, BR-18); keyed so a draft written for one stop can never
-          be sent as the answer to the next */}
-      {kind === null ? null : (
+          header already carry (BR-5, BR-18); a failed run is Now's own failed body; keyed so
+          a draft written for one stop can never be sent as the answer to the next */}
+      {view.kind !== 'waiting' ? stateBody(view) : null}
+      {kind === null || kind === 'failed' ? null : (
         <StopBody
           key={`stop-${stop}`}
           detail={detail}
@@ -129,6 +210,7 @@ export default function PanelNow({
           plannedFile={plannedFile}
         />
       )}
+      {view.kind === 'waiting' ? stateBody(view) : null}
       <SessionPanel
         key={`session-${stop}`}
         runId={runId}

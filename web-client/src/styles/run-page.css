@@ -442,6 +442,100 @@ body main:has(.rp-frame) {
   gap: var(--space-6);
 }
 
+.rp-now-head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rp-now-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.rp-now-name {
+  color: var(--color-text);
+}
+
+.rp-now-path,
+.rp-now-meta {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-now-open,
+.rp-now-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rp-notice {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-raised);
+}
+
+.rp-notice p {
+  margin: 0;
+}
+
+.rp-notice[data-state='failed'] {
+  border-left: 2px solid var(--color-danger);
+}
+
+.rp-now-log {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rp-log,
+.rp-now-tail pre,
+.rp-now-last {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  line-height: var(--type-micro-line);
+  white-space: pre-wrap;
+}
+
+.rp-log {
+  max-height: 60vh;
+  overflow: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+}
+
+.rp-log-line[data-first-error] {
+  border-left: 2px solid var(--color-danger);
+  padding-left: var(--space-2);
+}
+
+.rp-log-line[data-first-error]::before {
+  content: 'first error · ';
+  color: var(--color-text-secondary);
+}
+
+.rp-follow {
+  justify-self: start;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-control);
+  color: var(--color-text-secondary);
+  font-size: var(--type-micro);
+}
+
+.rp-now-tail summary {
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta);
+  cursor: pointer;
+}
+
 .rp-keys {
   position: fixed;
   top: var(--space-16);
