@@ -16,7 +16,7 @@ import { backToDiagram } from '../../stores/left-view';
 import { $poll } from '../../stores/poll';
 import StateBadge from '../state/StateBadge';
 import ReadFailed from './ReadFailed';
-import StepViewTabs, { STEP_TABS, type DrawerRead } from './StepViewTabs';
+import StepViewTabs, { STEP_TABS, stepTabs, type DrawerRead } from './StepViewTabs';
 
 type StepDetailOut = components['schemas']['StepDetailOut'];
 
@@ -154,12 +154,16 @@ export default function StepView({ runId, detail, path, tab, paneControls }: Pro
     });
   }, [runId, path, running, seq, n]);
 
+  const tabs = step ? stepTabs(step, attempt) : STEP_TABS;
+  // a tab this step does not offer (an address naming one, or another attempt) opens Log
+  const current: StepTab = tabs.some(([key]) => key === shown) ? shown : 'log';
+
   function onTabKey(event: KeyboardEvent, index: number): void {
-    const next = rovingIndex(index, event.key, STEP_TABS.length);
+    const next = rovingIndex(index, event.key, tabs.length);
     if (next === index) return;
     event.preventDefault();
-    setShown(STEP_TABS[next]![0]);
-    document.getElementById(`rp-step-tab-${STEP_TABS[next]![0]}`)?.focus();
+    setShown(tabs[next]![0]);
+    document.getElementById(`rp-step-tab-${tabs[next]![0]}`)?.focus();
   }
 
   const address = stepAddress(runId, path);
@@ -175,6 +179,13 @@ export default function StepView({ runId, detail, path, tab, paneControls }: Pro
         ) : null}
         {paneControls}
       </LeftHead>
+      {step && detail.cost.trace_url ? (
+        <p className="rp-left-addr">
+          <a href={detail.cost.trace_url} data-testid="wf-trace">
+            open in Langfuse
+          </a>
+        </p>
+      ) : null}
       {read.kind === 'missing' ? (
         <p className="rp-notice" role="status">
           This run has no step {path}.
@@ -191,16 +202,16 @@ export default function StepView({ runId, detail, path, tab, paneControls }: Pro
       {step ? (
         <>
           <div className="rp-step-tabs" role="tablist" aria-label="Step">
-            {STEP_TABS.map(([key, word], index) => (
+            {tabs.map(([key, word], index) => (
               <button
                 key={key}
                 id={`rp-step-tab-${key}`}
                 type="button"
                 role="tab"
                 className="rp-tab"
-                aria-selected={shown === key}
+                aria-selected={current === key}
                 aria-controls="rp-step-panel"
-                tabIndex={shown === key ? 0 : -1}
+                tabIndex={current === key ? 0 : -1}
                 onClick={() => setShown(key)}
                 onKeyDown={(event) => onTabKey(event, index)}
               >
@@ -212,7 +223,7 @@ export default function StepView({ runId, detail, path, tab, paneControls }: Pro
             id="rp-step-panel"
             className="rp-step-panel"
             role="tabpanel"
-            aria-labelledby={`rp-step-tab-${shown}`}
+            aria-labelledby={`rp-step-tab-${current}`}
           >
             <StepViewTabs
               runId={runId}
@@ -220,7 +231,7 @@ export default function StepView({ runId, detail, path, tab, paneControls }: Pro
               step={step}
               attempt={attempt}
               drawer={drawer}
-              tab={shown}
+              tab={current}
               onSelect={setSelectedN}
             />
           </div>

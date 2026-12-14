@@ -31,7 +31,10 @@ export function safeNext(next: string | null, origin: string): string {
   } catch {
     return '/';
   }
-  return url.origin === origin ? url.pathname + url.search + url.hash : '/';
+  if (url.origin !== origin) return '/';
+  // dot segments resolve to a fresh `//host` (`/.//evil` → `//evil`), a scheme-relative Location
+  const target = url.pathname + url.search + url.hash;
+  return refused(target) ? '/' : target;
 }
 
 export function loginAddress(pathAndQuery: string): string {

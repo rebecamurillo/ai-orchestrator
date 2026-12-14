@@ -144,6 +144,15 @@ describe('the run page header', () => {
     expect(screen.queryByRole('dialog', { name: 'Cancel run' })).toBeNull();
   });
 
+  // Operator answer, story 2-7 park 7 (2026-12-14, BR-5): Cancel run… only when cancel is admitted
+  it('offers Cancel run… only when the run admits cancel', () => {
+    const detail = inInitiative();
+    const { rerender } = render(createElement(RunHeader, props(detail)));
+    expect(screen.getByRole('button', { name: 'Cancel run…' })).toBeTruthy();
+    rerender(createElement(RunHeader, props({ ...detail, admitted_signals: ['pause'] })));
+    expect(screen.queryByRole('button', { name: 'Cancel run…' })).toBeNull();
+  });
+
   // story 2-7, 2026-12-14 (BR-5, Operator ruling (2)): the old header's label editor
   it('Details holds the label editor; a save patches the run and calls onSaved', async () => {
     PATCH.mockResolvedValue({ data: {}, response: { status: 200 } });

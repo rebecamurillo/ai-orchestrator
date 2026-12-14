@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { components } from '../../src/api/schema';
 import { runDetail } from '../fixtures/run-detail';
@@ -21,16 +21,12 @@ import { mockStepView, openStepView, stepTab } from './step-view-group';
  * engine here and every assertion is about what the screen does with a given response.
  *
  * Story 7 (2026-12-14): the step page is the step view in the run page's left pane at
- * `/runs/{id}/steps/{path}`; the attempts table is its Attempts tab, and the drawer the
- * "prompt · result" button opened is its Prompt and Result tabs. Tests whose element has no
- * counterpart on the step view (the table's column heads, "reach agent", the shell step's
- * missing buttons) still drive `/workflows/…` and are reported blocked, not rewritten.
+ * `/runs/{id}/steps/{path}`; the attempts table is its Attempts section, in run order, and the
+ * drawer the "prompt · result" and "reach agent" buttons opened is its Prompt, Result and Reach
+ * agent tabs, offered by step kind (Operator answer, park 7).
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939d2';
-// dot-index form for the URL; decode() → 'stories[0].build'
-const DOT_PATH = 'stories.0.build';
-const URL = `/workflows/${RUN_ID}/steps/${DOT_PATH}`;
 const STEP_PATH = 'stories[0].build';
 
 const ATTEMPT_ID_1 = 'aaaaaaaa-0000-7000-a000-000000000001';
@@ -92,18 +88,6 @@ function stepDetail(overrides: Record<string, unknown> = {}): Record<string, unk
   };
 }
 
-async function mockStep(page: Page, body: Record<string, unknown>): Promise<void> {
-  await page.route(`**/api/runs/${RUN_ID}/steps/**`, (route: Route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
-  );
-}
-
-async function open(page: Page, body = stepDetail()): Promise<void> {
-  await mockStep(page, body);
-  await page.goto(URL);
-  await expect(page.getByTestId('step-detail')).toBeVisible();
-}
-
 /** The step view of the same step on `/runs/{id}` (story 7, 2026-12-14). */
 async function openView(page: Page, body = stepDetail()): Promise<Locator> {
   await mockStepView(
@@ -121,41 +105,53 @@ async function openView(page: Page, body = stepDetail()): Promise<Locator> {
   return openStepView(page, RUN_ID, STEP_PATH);
 }
 
-/** The Attempts tab's entries, one button per attempt, in the order the API sent them. */
+/** The Attempts tab's table rows, one per attempt, in run order (Operator answer, park 7). */
 async function attemptsOf(view: Locator): Promise<Locator> {
   const panel = await stepTab(view, 'Attempts');
-  return panel.locator('.rp-step-attempts li button');
+  return panel.locator('tbody tr[data-testid^="rp-attempt-"]');
 }
 
 test.describe('Step detail — attempts table', () => {
-  test('renders a table with the expected column headers', async ({ page }) => {
-    await open(page);
-
-    const table = page.locator('table.wf-step-attempts');
-    await expect(table).toBeVisible();
-
-    const headers = table.locator('th');
-    const headerTexts = await headers.allTextContents();
-    expect(headerTexts).toContain('#');
-    expect(headerTexts).toContain('status');
-    expect(headerTexts).toContain('harness');
-    expect(headerTexts).toContain('model');
-    expect(headerTexts).toContain('duration');
-    expect(headerTexts).toContain('cost');
-    expect(headerTexts).toContain('exit');
-    expect(headerTexts).toContain('actions');
-  });
-
-  test('renders one row per attempt, newest (n=2) first (story 7, 2026-12-14)', async ({
+  // Revised: story 7, 2026-12-14 (Operator answer, park 7): the attempts table is the step
+  // view's Attempts section, with the columns seq, n, started, duration, exit and cost
+  test('renders a table with the expected column headers (story 7, 2026-12-14)', async ({
     page,
   }) => {
     const view = await openView(page);
 
-    // the table's rows are the Attempts tab's entries; each opens with its attempt number
+    const panel = await stepTab(view, 'Attempts');
+    const table = panel.getByTestId('rp-step-attempts');
+    await expect(table).toBeVisible();
+    await expect(table.locator('th')).toHaveText([
+      'seq',
+      'n',
+      'started',
+      'duration',
+      'exit',
+      'cost',
+    ]);
+    const row = table.getByTestId('rp-attempt-2');
+    await expect(row.locator('td')).toHaveText([
+      '1',
+      /attempt 2/,
+      '2026-09-25 10:00Z',
+      '45s',
+      '0',
+      '$0.42',
+    ]);
+  });
+
+  // Revised: story 7, 2026-12-14 (Operator answer, park 7): the Attempts section lists the
+  // attempts in run order, so attempt 1 now comes first
+  test('renders one row per attempt, in run order (n=1 first) (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    const view = await openView(page);
+
     const rows = await attemptsOf(view);
     await expect(rows).toHaveCount(2);
-    await expect(rows.first().locator('span').first()).toHaveText('attempt 2');
-    await expect(rows.last().locator('span').first()).toHaveText('attempt 1');
+    await expect(rows.first().getByRole('button')).toHaveText('attempt 1');
+    await expect(rows.last().getByRole('button')).toHaveText('attempt 2');
   });
 
   test('latest attempt (n=2) is pre-selected (data-selected=true) (story 7, 2026-12-14)', async ({
@@ -165,8 +161,9 @@ test.describe('Step detail — attempts table', () => {
 
     // selection is the entry's `aria-pressed`, and the head names the selected attempt
     const rows = await attemptsOf(view);
-    await expect(rows.first()).toHaveAttribute('aria-pressed', 'true');
-    await expect(rows.last()).toHaveAttribute('aria-pressed', 'false');
+    await expect(rows.last().getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows.last()).toHaveAttribute('data-selected', 'true');
+    await expect(rows.first().getByRole('button')).toHaveAttribute('aria-pressed', 'false');
     await expect(view.getByText('claude-sonnet-4-6 · attempt 2 of 2')).toBeVisible();
   });
 
@@ -174,10 +171,10 @@ test.describe('Step detail — attempts table', () => {
     const view = await openView(page);
 
     const rows = await attemptsOf(view);
-    await rows.last().click();
+    await rows.first().getByRole('button').click();
 
-    await expect(rows.last()).toHaveAttribute('aria-pressed', 'true');
-    await expect(rows.first()).toHaveAttribute('aria-pressed', 'false');
+    await expect(rows.first().getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows.last().getByRole('button')).toHaveAttribute('aria-pressed', 'false');
     await expect(view.getByText('claude-sonnet-4-6 · attempt 1 of 2')).toBeVisible();
   });
 
@@ -191,8 +188,13 @@ test.describe('Step detail — attempts table', () => {
     await expect(view.getByRole('tab', { name: 'Result', exact: true })).toBeVisible();
   });
 
-  test('"reach agent" button present when resume_command is set', async ({ page }) => {
-    await open(
+  // Revised: story 7, 2026-12-14 (Operator answer, park 7): "reach agent" is the step view's
+  // Reach agent tab, offered when the selected attempt admits it and absent otherwise; tabs
+  // follow the step kind, so a shell step has no Prompt, Result or Reach agent
+  test('"reach agent" button present when resume_command is set (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    const view = await openView(
       page,
       stepDetail({
         attempts: [
@@ -203,18 +205,28 @@ test.describe('Step detail — attempts table', () => {
       }),
     );
 
-    await expect(page.getByTestId('step-reach-1')).toBeVisible();
+    const reach = await stepTab(view, 'Reach agent');
+    await expect(reach.getByTestId('rp-step-reach')).toContainText(
+      'cd /work/r/wt/x && opencode run --session ses_abc',
+    );
+    await expect(reach.getByRole('button', { name: 'copy resume command' })).toBeVisible();
   });
 
-  test('"reach agent" button absent when resume_command is null', async ({ page }) => {
-    await open(page);
+  test('"reach agent" button absent when resume_command is null (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    const view = await openView(page);
 
-    await expect(page.getByTestId('step-reach-2')).toHaveCount(0);
-    await expect(page.getByTestId('step-reach-1')).toHaveCount(0);
+    await expect(view.getByRole('tab', { name: 'Prompt', exact: true })).toBeVisible();
+    await expect(view.getByRole('tab', { name: 'Reach agent', exact: true })).toHaveCount(0);
+    await (await attemptsOf(view)).first().getByRole('button').click();
+    await expect(view.getByRole('tab', { name: 'Reach agent', exact: true })).toHaveCount(0);
   });
 
-  test('shell step has no "prompt · result" or "reach agent" button', async ({ page }) => {
-    await open(
+  test('shell step has no "prompt · result" or "reach agent" button (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    const view = await openView(
       page,
       stepDetail({
         kind: 'shell',
@@ -222,8 +234,10 @@ test.describe('Step detail — attempts table', () => {
       }),
     );
 
-    await expect(page.getByTestId('step-prompt-1')).toHaveCount(0);
-    await expect(page.getByTestId('step-reach-1')).toHaveCount(0);
+    await expect(view.getByRole('tab')).toHaveText(['Log', 'Files read / written', 'Attempts']);
+    await expect(view.getByRole('tab', { name: 'Prompt', exact: true })).toHaveCount(0);
+    await expect(view.getByRole('tab', { name: 'Result', exact: true })).toHaveCount(0);
+    await expect(view.getByRole('tab', { name: 'Reach agent', exact: true })).toHaveCount(0);
   });
 
   test('status token cell carries signal colour via data-signal attribute (story 7, 2026-12-14)', async ({

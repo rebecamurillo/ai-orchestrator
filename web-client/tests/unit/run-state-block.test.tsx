@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { components } from '../../src/api/schema';
 import RunStateBlock from '../../src/components/run-page/RunStateBlock';
 import type { RunDetailOut } from '../../src/lib/run/detail';
-import { stateBlock } from '../../src/lib/run/state-block';
+import { newRunHref, stateBlock } from '../../src/lib/run/state-block';
 import { runDetail } from '../fixtures/run-detail';
 
 type StepRowOut = components['schemas']['StepRowOut'];
@@ -320,5 +320,85 @@ describe('state block details', () => {
     const afterStart = { ...answer, at: '2026-09-07T10:20:00Z' };
     expect(stateBlock(running({ gate_record: [START, afterStart] }), NOW).reason).toBe(plain);
     expect(stateBlock(running({ gate_record: [] }), NOW).reason).toBe(plain);
+  });
+});
+
+// Operator answer, story 2-7 park 7 (2026-12-14): the old page's pause-requested line, done
+// summary and failed run's new-run link have their place in the state block
+describe('state block places of the old page (story 2-7)', () => {
+  const props = (detail: RunDetailOut) => ({
+    detail,
+    now: NOW,
+    onSignal: vi.fn(),
+    onAnswer: vi.fn(),
+  });
+
+  it('a requested pause replaces the Pause button with the Pause requested line', () => {
+    const detail = running({
+      admitted_signals: ['cancel'],
+      run: { status: 'running', pause_requested: true },
+    });
+    expect(stateBlock(detail, NOW).button).toBe('pause-requested');
+    const { container } = render(createElement(RunStateBlock, props(detail)));
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    expect(screen.getByTestId('wf-pause-requested').textContent).toContain('Pause requested');
+    expect(container.querySelector('.rp-state-act button')).toBeNull();
+  });
+
+  it('a done run carries the summary line and its compare links', () => {
+    const compare = 'https://github.com/acme/app/compare/main...epics/1';
+    const detail = runDetail([step(BUILD, 'done')], {
+      run: { status: 'done', compare_urls: [compare] },
+      summary: {
+        links: [compare],
+        skipped: ['4-9'],
+        skipped_epics: [1],
+        progress: { epics_done: 1, epics_total: 1, links: 1, stories_done: 3, stories_total: 4 },
+      },
+    });
+    const block = stateBlock(detail, NOW);
+    expect(block.summary).toBe(
+      '1/1 epics · 3/4 stories · 1 link · skipped: 4-9 · epics skipped: 1',
+    );
+    render(createElement(RunStateBlock, props(detail)));
+    expect(screen.getByTestId('wf-summary').textContent).toBe(block.summary);
+    const link = screen.getByRole('link', { name: `${compare} · skipped: 4-9` });
+    expect(link.getAttribute('href')).toBe(compare);
+  });
+
+  it('a done run with no summary shows no summary line', () => {
+    const detail = runDetail([step(BUILD, 'done')], { run: { status: 'done' } });
+    expect(stateBlock(detail, NOW).summary ?? null).toBeNull();
+    render(createElement(RunStateBlock, props(detail)));
+    expect(screen.queryByTestId('wf-summary')).toBeNull();
+  });
+
+  it('a failed run links a new run prefilled from this one', () => {
+    const detail = CASES[3]![1]();
+    const href = newRunHref(detail.run);
+    expect(stateBlock(detail, NOW).newRun).toBe(href);
+    expect(href.startsWith('/workflows/new?template=')).toBe(true);
+    expect(new URLSearchParams(href.split('?')[1]).get('branch')).toBe(detail.run.branch);
+    render(createElement(RunStateBlock, props(detail)));
+    expect(screen.getByRole('link', { name: 'start a new run' }).getAttribute('href')).toBe(href);
+  });
+
+  it('a failed run shows the log tail of its failed step beside the link, and none without one', () => {
+    const base = CASES[3]![1]();
+    const step0 = base.steps[0]!;
+    const detail = {
+      ...base,
+      steps: [{ ...step0, latest: { ...step0.latest!, log_tail: ['npm ERR!', 'exit 1'] } }],
+    };
+    expect(stateBlock(detail, NOW).tail).toEqual(['npm ERR!', 'exit 1']);
+    render(createElement(RunStateBlock, props(detail)));
+    expect(screen.getByTestId('state-log-tail').textContent).toBe('npm ERR!\nexit 1');
+    cleanup();
+    render(createElement(RunStateBlock, props(base)));
+    expect(screen.queryByTestId('state-log-tail')).toBeNull();
+  });
+
+  it('only a failed run offers the new-run link', () => {
+    expect(stateBlock(running(), NOW).newRun ?? null).toBeNull();
   });
 });

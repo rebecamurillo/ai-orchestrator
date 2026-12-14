@@ -31,6 +31,14 @@ describe('safeNext', () => {
     expect(safeNext('/a\u007fb', ORIGIN)).toBe('/');
   });
 
+  it('refuses a path whose dot segments resolve to //host', () => {
+    expect(safeNext('/.//evil.example', ORIGIN)).toBe('/');
+    expect(safeNext('/a/..//evil.example', ORIGIN)).toBe('/');
+    expect(safeNext('/a/%2e%2e//evil.example', ORIGIN)).toBe('/');
+    expect(safeNext('%2F.%2F%2Fevil.example', ORIGIN)).toBe('/');
+    expect(safeNext('/a/../runs', ORIGIN)).toBe('/runs');
+  });
+
   it('follows a same-origin path, its query and fragment kept', () => {
     expect(safeNext(`/workflows/${ID}?x=1#step-7`, ORIGIN)).toBe(`/workflows/${ID}?x=1#step-7`);
     expect(safeNext(`/runs/${ID}`, ORIGIN)).toBe(`/runs/${ID}`);

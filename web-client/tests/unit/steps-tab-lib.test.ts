@@ -279,3 +279,65 @@ describe('stepFragment', () => {
     expect(stepFragment(hash)).toEqual(expected);
   });
 });
+
+// Operator answer, story 2-7 park 7 (2026-12-14): a skipped step names its reason in Steps
+describe('a skipped step in Steps (story 2-7)', () => {
+  it('a step row reads skipped — {reason}', () => {
+    const detail = runDetail([
+      step('verify', {
+        seq: 1,
+        label: 'verify',
+        status: 'skipped',
+        reason: 'no quality_gate_command',
+      }),
+    ]);
+    const row = stepsSections(detail, null)[0]!.rows[0]!;
+    expect(row.note).toBe('skipped — no quality_gate_command');
+  });
+
+  it('a story row names each skipped step with its reason', () => {
+    const detail = runDetail([
+      step('epics[0].stories[0].build', { seq: 1, label: 'story 1-1 · build', status: 'done' }),
+      step('epics[0].stories[0].verify', {
+        seq: 2,
+        label: 'story 1-1 · verify',
+        status: 'skipped',
+        reason: 'story skipped',
+      }),
+    ]);
+    const row = stepsSections(detail, null)[0]!.rows[0]!;
+    expect(row.note).toBe('verify skipped — story skipped');
+  });
+
+  it('a skipped step with no reason, or a step not skipped, has no note', () => {
+    const detail = runDetail([
+      step('a', { seq: 1, label: 'a', status: 'skipped', reason: null }),
+      step('b', { seq: 2, label: 'b', status: 'done', reason: 'ignored' }),
+    ]);
+    const rows = stepsSections(detail, null)
+      .flatMap((section) => section.rows)
+      .filter((row) => row.kind === 'step');
+    expect(rows.map((r) => r.note ?? null)).toEqual([null, null]);
+  });
+});
+
+// Operator answer, story 2-7 park 7 (2026-12-14): a Steps row opens its step in the step view
+describe('the step a Steps row opens (story 2-7)', () => {
+  it('a step row opens its own step; a story row its current, else last run, else first step', () => {
+    const rows = stepsSections(detail(), null).flatMap((section) => section.rows);
+    const plan = rows.find((r) => r.key === 'step-1')!;
+    expect(plan.open).toEqual({ path: 'plan', seq: 1, n: 0 });
+    const current = rows.find((r) => r.current)!;
+    expect(current.open).toEqual({ path: 'epics[1].stories[0].build', seq: current.seqs[0], n: 2 });
+    const doneStory = rows.find((r) => r.key === 'epics[0].stories[0]')!;
+    expect(doneStory.open?.path).toBe('epics[0].stories[0].verify');
+    const queued = rows.find((r) => r.key === 'epics[1].stories[2]')!;
+    expect(queued.open).toEqual({ path: 'epics[1].stories[2].build', seq: queued.seqs[0], n: 0 });
+  });
+
+  it('a story cell with no steps opens nothing', () => {
+    const only = runDetail([], { stories: [{ epic_index: 0, story_id: '9-9', state: 'future' }] });
+    const row = stepsSections(only, null).flatMap((section) => section.rows)[0]!;
+    expect(row.open).toBeUndefined();
+  });
+});

@@ -1,7 +1,8 @@
 /**
  * The run panel's Metrics tab: today's METRICS tab (UI-9) arrived at with its beta.7 query —
  * `view`, `metrics`, `v` and `recalculate=1` (UI-4) — and the Recalculate control the old page
- * held in its header. Its interim home under BR-6 until epic 5's metrics page moves it to that
+ * held in its header, with the old cost block's glance and figures-differ card (Operator answer,
+ * 2026-12-14). Its interim home under BR-6 until epic 5's metrics page moves it to that
  * page's More menu (Operator ruling, 2026-12-14, story 2-7).
  *
  * The query is read once per run: a second mount (the operator leaving the tab and coming
@@ -10,18 +11,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@nanostores/react';
 
+import CostGlance, { FiguresGap } from '../run/CostGlance';
 import MetricsTab from '../run/MetricsTab';
 import RecalculateControl from '../run/RecalculateControl';
 import type { RunDetailOut } from '../../lib/run/detail';
 import { recalcRequested } from '../../lib/run/metrics-glance';
 import { parseMetricsQuery, settledVersion } from '../../lib/run/metrics-tab';
 import { $metricsTab, initMetricsTab } from '../../stores/metrics-tab';
-import { $poll, forceTick } from '../../stores/poll';
+import { forceTick } from '../../stores/poll';
 import {
   $runMetrics,
-  calcActive,
   loadRunMetrics,
-  pollCalculation,
   selectVersion,
   startCalculation,
 } from '../../stores/run-metrics';
@@ -44,14 +44,6 @@ export default function PanelMetrics({ runId, detail }: Props) {
   const [opened] = useState(() => arrive(runId));
   const openRef = useRef(opened);
   const glance = useStore($runMetrics);
-  const tick = useStore($poll);
-  const mountedTickRef = useRef(tick);
-
-  useEffect(() => {
-    if (tick === mountedTickRef.current) return;
-    if (calcActive($runMetrics.get())) void pollCalculation(runId);
-  }, [tick]);
-
   // a `?v=` naming the latest version, or one the run does not have, follows the latest
   useEffect(() => {
     if (settledVersion(glance.selected, glance.versions) === glance.selected) return;
@@ -79,6 +71,12 @@ export default function PanelMetrics({ runId, detail }: Props) {
           opened={openRef.current}
         />
       </div>
+      {detail.run.status !== 'queued' ? (
+        <>
+          <CostGlance detail={detail} glance={glance} subscription={false} />
+          <FiguresGap glance={glance} />
+        </>
+      ) : null}
       <MetricsTab
         detail={detail}
         glance={glance}

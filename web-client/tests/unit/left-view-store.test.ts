@@ -12,6 +12,7 @@ import {
   $leftHost,
   $leftRequest,
   $leftView,
+  $returnFocus,
   backToDiagram,
   openFile,
   openStep,
@@ -97,5 +98,28 @@ describe('openFile and backToDiagram', () => {
     openFile('docs/a.md', false);
     backToDiagram();
     expect(location.pathname).toBe('/start');
+  });
+});
+
+// Operator answer, story 2-7 park 7 (2026-12-14): closing the step view returns focus to its opener
+describe('focus back to the opener', () => {
+  it('backToDiagram after openStep asks for the opener to take focus once', () => {
+    $leftHost.set(RUN_ID);
+    $returnFocus.set(null);
+    openStep({ path: BUILD, seq: 4, n: 2, openerId: 'rp-steps-open-x' });
+    expect($returnFocus.get()).toBeNull();
+    backToDiagram();
+    expect($returnFocus.get()).toBe('rp-steps-open-x');
+    $returnFocus.set(null);
+    backToDiagram();
+    expect($returnFocus.get()).toBeNull();
+  });
+
+  it('a view not opened from an opener returns focus nowhere', () => {
+    $leftHost.set(RUN_ID);
+    $returnFocus.set(null);
+    showLeft({ kind: 'step', path: BUILD });
+    backToDiagram();
+    expect($returnFocus.get()).toBeNull();
   });
 });

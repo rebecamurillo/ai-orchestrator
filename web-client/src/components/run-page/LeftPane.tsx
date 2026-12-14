@@ -8,7 +8,7 @@ import { useStore } from '@nanostores/react';
 
 import type { RunDetailOut } from '../../lib/run/detail';
 import { bindRunKeys } from '../../lib/run/keys';
-import { $leftView, backToDiagram } from '../../stores/left-view';
+import { $leftView, $returnFocus, backToDiagram } from '../../stores/left-view';
 import { $originTarget } from '../../stores/metric-ui';
 import DiagramSection from '../run/DiagramSection';
 import FileView from './FileView';
@@ -22,7 +22,34 @@ interface Props {
 
 export default function LeftPane({ runId, detail, paneControls }: Props) {
   const view = useStore($leftView);
+  const returnTo = useStore($returnFocus);
   const showsView = view.kind !== 'diagram';
+
+  // the opener may be a diagram node that is drawn only after the diagram mounts again
+  useEffect(() => {
+    if (showsView || returnTo === null) return undefined;
+    const take = (): boolean => {
+      const target = document.getElementById(returnTo);
+      if (!target) return false;
+      target.focus();
+      $returnFocus.set(null);
+      return true;
+    };
+    if (take()) return undefined;
+    const observer = new MutationObserver(() => {
+      if (take()) observer.disconnect();
+    });
+    // once the operator acts elsewhere, a late opener must not pull focus away from it
+    const drop = (): void => $returnFocus.set(null);
+    observer.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('pointerdown', drop, true);
+    document.addEventListener('keydown', drop, true);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('pointerdown', drop, true);
+      document.removeEventListener('keydown', drop, true);
+    };
+  }, [showsView, returnTo]);
 
   useEffect(() => {
     if (!showsView) return undefined;

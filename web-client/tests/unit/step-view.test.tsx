@@ -172,6 +172,8 @@ describe('StepView', () => {
     );
   });
 
+  // Revised: story 2-7, 2026-12-14 (Operator answer, park 7: tabs by step kind) — a shell step
+  // has no Result tab; its command and exit lead its Log, and an address asking Result opens Log
   it('Result shows the result, or the command and its exit', async () => {
     await mount('result');
     expect(screen.getByRole('tabpanel').textContent).toBe('result 2');
@@ -184,6 +186,7 @@ describe('StepView', () => {
       response: { status: 200 },
     };
     await mount('result');
+    expect(selected()).toBe('Log');
     expect(screen.getByRole('tabpanel').textContent).toContain('make test');
     expect(screen.getByRole('tabpanel').textContent).toContain('exit 2');
   });
@@ -198,16 +201,19 @@ describe('StepView', () => {
     });
   });
 
+  // Revised: story 2-7, 2026-12-14 (Operator answer, park 7: Attempts in run order with seq,
+  // n, started, duration, exit, cost) — attempt 1 is now the first row
   it('Attempts selects an attempt, and the drawer read and the head follow (seq, n)', async () => {
     await mount('attempts');
     const rows = within(screen.getByRole('tabpanel')).getAllByRole('button');
     expect(rows).toHaveLength(2);
-    expect(rows[1]!.textContent).toContain('1');
-    expect(rows[1]!.textContent).toContain('failed');
-    expect(rows[1]!.textContent).toContain('$0.40');
-    expect(rows[1]!.textContent).toContain('61s');
+    const first = screen.getByTestId('rp-attempt-1');
+    expect(first.textContent).toContain('1');
+    expect(first.textContent).toContain('failed');
+    expect(first.textContent).toContain('$0.40');
+    expect(first.textContent).toContain('61s');
     await act(async () => {
-      fireEvent.click(rows[1]!);
+      fireEvent.click(rows[0]!);
     });
     expect(calls(DRAWER).at(-1)![1]).toEqual({
       params: { path: { run_id: RUN_ID, seq: 13, n: 1 } },
@@ -338,5 +344,123 @@ describe('StepView', () => {
     await mount();
     expect(screen.getByRole('tabpanel').textContent).toBe('not run');
     expect(screen.getByTestId('rp-step-view').textContent).toContain('— · attempt 0 of 0');
+  });
+});
+
+// Operator answer, story 2-7 park 7 (2026-12-14): the step view takes over the old drawer and
+// step page — attempts in run order, the retry prompt under its attempt, reach agent, tabs by
+// step kind and the run's trace link
+describe('StepView places of the old drawer and step page (story 2-7)', () => {
+  it('Attempts lists seq, n, started, duration, exit and cost in run order', async () => {
+    reply = {
+      data: stepDetail({
+        attempts: [
+          attempt(2, { started_at: '2026-12-14T09:10:00Z', exit_code: 0, seconds: 125 }),
+          attempt(1, { started_at: '2026-12-14T09:00:00Z', exit_code: 1, cost_usd: null }),
+        ],
+      }),
+      response: { status: 200 },
+    };
+    await mount('attempts');
+    const table = screen.getByTestId('rp-step-attempts');
+    expect([...table.querySelectorAll('th')].map((th) => th.textContent)).toEqual([
+      'seq',
+      'n',
+      'started',
+      'duration',
+      'exit',
+      'cost',
+    ]);
+    const cells = (n: number) =>
+      [...screen.getByTestId(`rp-attempt-${n}`).querySelectorAll('td')].map((td) => td.textContent);
+    expect(cells(1)[0]).toBe('13');
+    expect(cells(1).slice(2)).toEqual(['2026-12-14 09:00Z', '61s', '1', '—']);
+    expect(cells(2).slice(2)).toEqual(['2026-12-14 09:10Z', '125s', '0', '$0.40']);
+    const order = [...table.querySelectorAll('tr[data-testid^="rp-attempt-"]')].map((tr) =>
+      tr.getAttribute('data-testid'),
+    );
+    expect(order).toEqual(['rp-attempt-1', 'rp-attempt-2']);
+  });
+
+  it('shows the retry prompt under the attempt it started, and none without one', async () => {
+    await mount('attempts');
+    expect(screen.getByTestId('rp-attempt-2-retry-prompt').textContent).toContain('again');
+    expect(screen.queryByTestId('rp-attempt-1-retry-prompt')).toBeNull();
+  });
+
+  it('offers Reach agent when the attempt has a resume command, and copies it', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    reply = {
+      data: stepDetail({
+        attempts: [attempt(1, { resume_command: 'opencode run --session s1' })],
+      }),
+      response: { status: 200 },
+    };
+    await mount('reach');
+    expect(selected()).toBe('Reach agent');
+    expect(screen.getByTestId('rp-step-reach').textContent).toContain('opencode run --session s1');
+    fireEvent.click(screen.getByRole('button', { name: 'copy resume command' }));
+    expect(writeText).toHaveBeenCalledWith('opencode run --session s1');
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  });
+
+  it('has no Reach agent without a resume command; asking for it opens Log', async () => {
+    await mount('reach');
+    expect(screen.queryByRole('tab', { name: 'Reach agent' })).toBeNull();
+    expect(selected()).toBe('Log');
+  });
+
+  it('a shell step has no Prompt, Result or Reach agent tab', async () => {
+    reply = {
+      data: stepDetail({
+        kind: 'shell',
+        attempts: [attempt(1, { command: 'make lint', resume_command: 'x' })],
+      }),
+      response: { status: 200 },
+    };
+    await mount();
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'Log',
+      'Files read / written',
+      'Attempts',
+    ]);
+  });
+
+  it('a not-run step says why', async () => {
+    reply = {
+      data: stepDetail({
+        status: 'skipped',
+        token: 'SKP',
+        reason: 'skipped · no command',
+        attempts: [],
+      }),
+      response: { status: 200 },
+    };
+    await mount();
+    expect(screen.getByRole('tabpanel').textContent).toBe('not run · skipped · no command');
+    fireEvent.click(screen.getByRole('tab', { name: 'Files read / written' }));
+    expect(screen.getByRole('tabpanel').textContent).toBe('not run · skipped · no command');
+  });
+
+  it('links the run trace in Langfuse when the run has one', async () => {
+    await act(async () => {
+      render(
+        createElement(StepView, {
+          runId: RUN_ID,
+          detail: runDetail([], {
+            cost: { ...runDetail([]).cost, trace_url: 'https://langfuse.example/trace/1' },
+          }),
+          path: BUILD,
+          paneControls: null,
+        }),
+      );
+    });
+    expect(screen.getByTestId('wf-trace').getAttribute('href')).toBe(
+      'https://langfuse.example/trace/1',
+    );
+    cleanup();
+    await mount();
+    expect(screen.queryByTestId('wf-trace')).toBeNull();
   });
 });

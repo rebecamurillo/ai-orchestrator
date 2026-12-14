@@ -36,7 +36,13 @@ import { $leftHost, $leftView, showLeft } from '../stores/left-view';
 import { $poll, configurePolling, stopPolling } from '../stores/poll';
 import { resetRequestDraft } from '../stores/request-draft';
 import { startTracking, stopTracking } from '../stores/activity';
-import { $runMetrics, calcActive, loadRunMetrics, resetRunMetrics } from '../stores/run-metrics';
+import {
+  $runMetrics,
+  calcActive,
+  loadRunMetrics,
+  pollCalculation,
+  resetRunMetrics,
+} from '../stores/run-metrics';
 import '../styles/run-page.css';
 
 type ProblemDetail = components['schemas']['ProblemDetail'];
@@ -141,30 +147,27 @@ export default function RunPage({ runId, host, initialLeft = DIAGRAM }: Props) {
     return () => stopPolling();
   }, [runId]);
 
-  // only the run page at its own address shows steps and files in its left pane; the host
-  // is cleared on unmount so the old page never inherits it and keeps opening the drawer
+  // only the run page at its own address shows steps and files in its left pane, and records
+  // focused seconds (8.2); the host is cleared on unmount so no other mount inherits it
   useEffect(() => {
     if (host !== 'page') return undefined;
     $leftView.set(initialLeft);
     $leftHost.set(runId);
+    startTracking(runId);
     const onPop = () => showLeft(leftViewOf(location.pathname, location.search, runId), false);
     window.addEventListener('popstate', onPop);
     return () => {
       window.removeEventListener('popstate', onPop);
+      stopTracking();
       $leftHost.set(null);
       $leftView.set(DIAGRAM);
     };
   }, [runId, host]);
 
-  // focused seconds while the operator has the run page open (8.2); the workspace records none
-  useEffect(() => {
-    if (host !== 'page') return undefined;
-    startTracking(runId);
-    return () => stopTracking();
-  }, [runId, host]);
-
   useEffect(() => {
     if (pollTick === mountedTickRef.current) return;
+    // whatever tab is open: a calculation left running would hold the fast poll for good
+    if (calcActive($runMetrics.get())) void pollCalculation(runId);
     void fetchDetail(true);
   }, [pollTick]);
 

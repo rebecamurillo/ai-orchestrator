@@ -13,7 +13,6 @@ import { choice, choiceCard, openRunPage, requestForm, sendAnswer } from './run-
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939ce';
-const URL = `/workflows/${RUN_ID}`;
 
 const PUSH = 'epics[0].push';
 
@@ -123,12 +122,6 @@ async function mockDetail(page: Page, body: Record<string, unknown>): Promise<vo
   );
 }
 
-async function open(page: Page, body = detail()): Promise<void> {
-  await mockDetail(page, body);
-  await page.goto(URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
-}
-
 async function openRun(page: Page, body = detail()): Promise<void> {
   await mockDetail(page, body);
   await openRunPage(page, RUN_ID);
@@ -225,10 +218,11 @@ test.describe('Skip epic', () => {
     expect(calls).toBe(0);
   });
 
-  test('a done Run names the epics it gave up the push on, beside the stories skipped', async ({
+  // Revised: story 7, 2026-12-14 (Operator answer, park 7): the summary line is in the state block
+  test('a done Run names the epics it gave up the push on, beside the stories skipped (story 7, 2026-12-14)', async ({
     page,
   }) => {
-    await open(
+    await openRun(
       page,
       detail({
         alert: null,
@@ -249,6 +243,8 @@ test.describe('Skip epic', () => {
       }),
     );
 
-    await expect(page.getByTestId('wf-summary')).toContainText('epics skipped: 1');
+    const summary = page.getByRole('region', { name: 'State' }).getByTestId('wf-summary');
+    await expect(summary).toContainText('epics skipped: 1');
+    await expect(summary).toContainText('skipped: 4-2');
   });
 });

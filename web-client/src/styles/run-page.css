@@ -191,6 +191,29 @@ body main:has(.rp-frame) {
   gap: var(--space-3);
 }
 
+.rp-state-summary,
+.rp-state-links {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-state-tail {
+  margin: var(--space-2) 0 0;
+  max-height: 10lh;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  white-space: pre-wrap;
+}
+
+.rp-state-note {
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
 .rp-signal-error {
   margin: 0;
   font-size: var(--type-meta);
@@ -764,11 +787,29 @@ body main:has(.rp-frame) {
 }
 
 .rp-step-attempts {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--type-meta);
+}
+
+.rp-step-attempts th,
+.rp-step-attempts td {
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.rp-step-attempts tr[data-selected='true'] td {
+  border-bottom-color: var(--color-line-strong);
+}
+
+.rp-step-retry pre {
+  margin: var(--space-1) 0 0;
+  white-space: pre-wrap;
+}
+
+.rp-steps-open {
+  font-family: var(--font-mono);
 }
 
 .rp-step-attempts button[aria-pressed='true'] {

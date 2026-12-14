@@ -26,6 +26,10 @@ export type StepsRow = {
   id: string;
   title: string;
   live: string | null;
+  /** Skipped steps with their reason: `skipped — {reason}`. */
+  note?: string;
+  /** The step the row opens in the step view: its own, or a story's current or last run step. */
+  open?: { path: string; seq: number; n: number };
   shown: Shown;
   time: string;
   cost: string;
@@ -75,6 +79,18 @@ function costText(steps: StepRowOut[]): string {
     if (next !== null) total = next;
   }
   return total === null ? '—' : formatMoney(total);
+}
+
+function skippedNote(steps: StepRowOut[], named: boolean): string | undefined {
+  const lines = steps
+    .filter((s) => s.status === 'skipped' && s.reason)
+    .map((s) => `${named ? `${segments(s.label).at(-1)} ` : ''}skipped — ${s.reason}`);
+  return lines.length > 0 ? lines.join(' · ') : undefined;
+}
+
+function openOf(step: StepRowOut | undefined): StepsRow['open'] {
+  if (!step) return undefined;
+  return { path: step.path, seq: step.seq, n: step.latest?.n ?? 0 };
 }
 
 function drafts(detail: RunDetailOut): Draft[] {
@@ -137,6 +153,8 @@ function toRow(
         .filter((s) => !EPIC_SEGMENT.test(s))
         .join(' · '),
       live,
+      note: skippedNote([step], false),
+      open: openOf(step),
       shown: stateOfString(step.status),
       time,
       cost: step.cost_usd === undefined ? '—' : formatMoney(step.cost_usd),
@@ -155,6 +173,12 @@ function toRow(
     id: draft.id,
     title: titles?.stories.get(draft.id) ?? '',
     live,
+    note: skippedNote(draft.steps, true),
+    open: openOf(
+      isCurrent
+        ? current
+        : ([...draft.steps].reverse().find((s) => s.latest !== null) ?? draft.steps[0]),
+    ),
     shown,
     time,
     cost: cell?.cost_usd !== undefined ? formatMoney(cell.cost_usd) : costText(draft.steps),

@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 
 import { runDetail, RUN_ID, withSteps } from '../fixtures/run-detail';
 import { twoEpicGraph, twoEpicSteps } from '../fixtures/run-graph';
@@ -17,11 +17,9 @@ type AttemptDetailOut = components['schemas']['AttemptDetailOut'];
  *
  * Story 7 (2026-12-14): the drawer opened from the old page's Steps table is the step view in
  * the run page's left pane (`/runs/{id}/steps/{path}`): its head, Files read / written,
- * Result, Attempts and Log tabs carry what the drawer's sections showed. The run order and
- * the focus return to the opening row have no counterpart there; those two tests still drive
- * the old address and are reported blocked.
+ * Result, Attempts and Log tabs carry what the drawer's sections showed; its run order is the
+ * Attempts section, and closing returns focus to the opening row (Operator answer, park 7).
  */
-const BASE_URL = `/workflows/${RUN_ID}`;
 const ATTEMPT_ID = 'att-2';
 
 function logPage(overrides: Partial<LogPageOut> = {}): LogPageOut {
@@ -142,11 +140,13 @@ async function openStep(
   return { view, requested };
 }
 
-async function openFromRow(page: Page): Promise<void> {
-  await page.goto(BASE_URL);
-  await page.getByRole('button', { name: 'STEPS' }).click();
-  await page.locator('button.wf-step-open').first().click();
-  await expect(page.getByTestId('wf-step-drawer')).toBeVisible();
+/** Opens the first Steps row's step in the step view; returns the row's opener. */
+async function openFromStepsRow(page: Page): Promise<Locator> {
+  await page.getByRole('tab', { name: 'Steps', exact: true }).click();
+  const opener = page.locator('button.rp-steps-open').first();
+  await opener.click();
+  await expect(page.getByTestId('rp-step-view')).toBeVisible();
+  return opener;
 }
 
 test.describe('step drawer sections (CAP-2)', () => {
@@ -159,10 +159,16 @@ test.describe('step drawer sections (CAP-2)', () => {
     // the drawer's header: the step's name, its attempt count, and the selected attempt's cost
     await expect(view.locator('.rp-left-name')).toHaveText('build');
     await expect(view.getByText('sonnet · attempt 2 of 2')).toBeVisible();
-    const attempts = (await stepTab(view, 'Attempts')).locator('li button');
+    // the Attempts section lists them in run order (Operator answer, park 7)
+    const attempts = (await stepTab(view, 'Attempts')).locator(
+      'tbody tr[data-testid^="rp-attempt-"]',
+    );
     await expect(attempts).toHaveCount(2);
-    await expect(attempts.first()).toHaveAttribute('aria-pressed', 'true');
-    await expect(attempts.first()).toContainText('$1.25');
+    await expect(view.getByTestId('rp-attempt-2').getByRole('button')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(view.getByTestId('rp-attempt-2')).toContainText('$1.25');
 
     const files = await stepTab(view, 'Files read / written');
     await expect(files.getByRole('heading', { name: 'Files read' })).toBeVisible();
@@ -177,6 +183,14 @@ test.describe('step drawer sections (CAP-2)', () => {
     );
     await expect(view.locator('.rp-left-addr code')).toHaveText(stepViewUrl(RUN_ID, BUILD));
     await expect(view.getByRole('button', { name: 'copy link' })).toBeVisible();
+
+    // the drawer's focus rule, restored (Operator answer, park 7): the view opened from a row
+    // gives focus back to that row when it closes
+    await view.getByRole('button', { name: '‹ Diagram' }).click();
+    const opener = await openFromStepsRow(page);
+    await page.getByTestId('rp-step-view').getByRole('button', { name: '‹ Diagram' }).click();
+    await expect(page.getByTestId('rp-step-view')).toHaveCount(0);
+    await expect(opener).toBeFocused();
   });
 
   test('says files read are not recorded and refs updated for a deterministic step (story 7, 2026-12-14)', async ({
@@ -202,9 +216,15 @@ test.describe('step drawer sections (CAP-2)', () => {
       ),
     ).toBeVisible();
     await expect(files.getByText('no file · refs updated: main aaa1111 → bbb2222')).toBeVisible();
-    // the header's `2m · exit 0`: the attempt's 125 s in Attempts, its exit in Result
-    await expect((await stepTab(view, 'Attempts')).locator('li button')).toContainText('125s');
-    await expect(await stepTab(view, 'Result')).toHaveText('make verify exit 0');
+    // the header's `2m · exit 0`: the attempt's 125 s and exit in Attempts; a shell step has no
+    // Result tab (Operator answer, park 7), its command and exit lead its Log
+    const row = (await stepTab(view, 'Attempts')).getByTestId('rp-attempt-1');
+    await expect(row).toContainText('125s');
+    await expect(row.locator('td').nth(4)).toHaveText('0');
+    await expect(view.getByRole('tab', { name: 'Result', exact: true })).toHaveCount(0);
+    await expect((await stepTab(view, 'Log')).locator('.rp-step-line').first()).toHaveText(
+      'make verify exit 0',
+    );
   });
 
   test('shows the commit line before the files of a commit step (story 7, 2026-12-14)', async ({
@@ -231,32 +251,48 @@ test.describe('step drawer sections (CAP-2)', () => {
     ]);
   });
 
-  test('a run-order row reloads the drawer on its seq with n = 0', async ({ page }) => {
-    const requested = await mockRun(page, (seq) => (seq === 14 ? shellDrawer() : agentDrawer()));
-    await openFromRow(page);
+  // Revised: story 7, 2026-12-14 (Operator answer, park 7): the drawer's run order is the step
+  // view's Attempts section; selecting an attempt loads it, and the drawer read follows (seq, n)
+  test('a run-order row reloads the drawer on its seq with n = 0 (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    const drawer = agentDrawer();
+    const { view, requested } = await openStep(page, drawer, agentAttempts());
 
-    const order = page.getByTestId('wf-step-drawer-order');
-    await expect(order.getByRole('button', { name: /build/ })).toHaveAttribute(
-      'aria-current',
-      'step',
+    const panel = await stepTab(view, 'Attempts');
+    await expect(panel.locator('tbody tr[data-testid^="rp-attempt-"]')).toHaveText([
+      /attempt 1/,
+      /attempt 2/,
+    ]);
+    await expect(panel.getByTestId('rp-attempt-2').getByRole('button')).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
-    await order.getByRole('button', { name: /verify/ }).click();
+    await panel.getByTestId('rp-attempt-1').getByRole('button').click();
 
-    await expect(
-      page.getByTestId('wf-step-drawer').getByRole('heading', { name: 'verify' }),
-    ).toBeVisible();
-    expect(requested).toContain('14/0');
+    await expect(view.getByText('sonnet · attempt 1 of 2')).toBeVisible();
+    await expect.poll(() => requested).toContain(`${drawer.header.seq}/1`);
   });
 
-  test('close returns focus to the row that opened the drawer', async ({ page }) => {
-    await mockRun(page, () => agentDrawer());
-    await openFromRow(page);
+  // Revised: story 7, 2026-12-14 (Operator answer, park 7): the step view opened from a Steps
+  // row gives focus back to that row when it closes
+  test('close returns focus to the row that opened the drawer (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    const drawer = agentDrawer();
+    await mockStepView(page, RUN_ID, twoEpicGraph(), {
+      detail: runDetail(withSteps(twoEpicSteps())),
+      step: () => stepOut(drawer, agentAttempts()),
+      drawer: () => drawer,
+      log: logPage({ lines: ['fetched'] }),
+    });
+    await page.goto(`/runs/${RUN_ID}`);
+    const opener = await openFromStepsRow(page);
 
-    await page.getByTestId('wf-step-drawer').getByRole('button', { name: 'close' }).click();
+    await page.getByTestId('rp-step-view').getByRole('button', { name: '‹ Diagram' }).click();
 
-    await expect(page.getByTestId('wf-step-drawer')).toHaveCount(0);
-    await expect(page.locator('button.wf-step-open').first()).toBeFocused();
-    await expect(page.locator('tr.wf-step-selected')).toHaveCount(0);
+    await expect(page.getByTestId('rp-step-view')).toHaveCount(0);
+    await expect(opener).toBeFocused();
   });
 });
 

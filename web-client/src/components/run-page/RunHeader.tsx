@@ -136,16 +136,18 @@ export default function RunHeader({
               </div>
             ) : null}
           </span>
-          <span className="rp-apart">
-            <button
-              ref={cancelRef}
-              type="button"
-              className="rp-btn rp-btn-danger"
-              onClick={() => setCancelOpenAt(cancelDoneSeq)}
-            >
-              Cancel run…
-            </button>
-          </span>
+          {detail.admitted_signals.includes('cancel') ? (
+            <span className="rp-apart">
+              <button
+                ref={cancelRef}
+                type="button"
+                className="rp-btn rp-btn-danger"
+                onClick={() => setCancelOpenAt(cancelDoneSeq)}
+              >
+                Cancel run…
+              </button>
+            </span>
+          ) : null}
         </span>
       </div>
       {cancelOpen ? (

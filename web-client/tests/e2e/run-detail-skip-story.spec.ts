@@ -25,7 +25,6 @@ import {
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939cd';
-const URL = `/workflows/${RUN_ID}`;
 
 const STORY_ID = '4-3';
 const VERIFY = 'epics[0].stories[2].verify';
@@ -123,12 +122,6 @@ async function mockDetail(page: Page, body: Record<string, unknown>): Promise<vo
   );
 }
 
-async function open(page: Page, body = detail()): Promise<void> {
-  await mockDetail(page, body);
-  await page.goto(URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
-}
-
 async function openRun(page: Page, body = detail()): Promise<void> {
   await mockDetail(page, body);
   await openRunPage(page, RUN_ID);
@@ -219,8 +212,12 @@ test.describe('Skip story', () => {
     await expect(cancelRun(page)).toBeVisible();
   });
 
-  test('a done Run names the skipped story beside the compare link', async ({ page }) => {
-    await open(
+  // Revised: story 7, 2026-12-14 (Operator answer, park 7): a done run's summary and compare
+  // links are in the state block
+  test('a done Run names the skipped story beside the compare link (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    await openRun(
       page,
       detail({
         alert: null,
@@ -240,6 +237,10 @@ test.describe('Skip story', () => {
       }),
     );
 
-    await expect(page.getByTestId('wf-cost')).toContainText(`${COMPARE} · skipped: ${STORY_ID}`);
+    const state = page.getByRole('region', { name: 'State' });
+    await expect(
+      state.getByRole('link', { name: `${COMPARE} · skipped: ${STORY_ID}` }),
+    ).toHaveAttribute('href', COMPARE);
+    await expect(state.getByTestId('wf-summary')).toContainText(`skipped: ${STORY_ID}`);
   });
 });

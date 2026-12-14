@@ -27,6 +27,7 @@ import {
   whyReference,
 } from '../../lib/run/request';
 import { askedLine, type ChoiceKind } from '../../lib/run/request-copy';
+import { newRunHref } from '../../lib/run/state-block';
 import type { SessionOut } from '../../lib/run/session';
 import type { SignalIn } from '../../lib/run/signals';
 import { $answerRequest, takeAnswerFocus } from '../../stores/answer-focus';
@@ -52,16 +53,6 @@ export interface RequestProps {
 
 const REPLY_AFTER = 'the next turn of the conversation runs with your message';
 const PLAN_STALE_NOTE = 'Re-read the file on the branch to see what changed.';
-
-function newRunHref(run: RunDetailOut['run']): string {
-  const params = new URLSearchParams({
-    template: run.template,
-    project: run.project,
-    repository: run.repository,
-    branch: run.branch,
-  });
-  return `/workflows/new?${params.toString()}`;
-}
 
 function Why({ detail }: { detail: RunDetailOut }) {
   const park = detail.alert?.park_kind ?? null;

@@ -15,6 +15,12 @@ export const $leftHost = atom<string | null>(null);
 /** Counts opens: a second open of the same view must still bring the left pane on screen. */
 export const $leftRequest = atom(0);
 
+/** The id of the control that opened the step view, set when the view closes for it to take
+ * focus back once the diagram is drawn again. */
+export const $returnFocus = atom<string | null>(null);
+
+let opener: string | null = null;
+
 function addressOf(runId: string, view: LeftView): string | null {
   if (view.kind === 'diagram') return runAddress(runId);
   if (view.kind === 'step') return stepAddress(runId, view.path);
@@ -24,6 +30,8 @@ function addressOf(runId: string, view: LeftView): string | null {
 
 export function showLeft(view: LeftView, push = true): void {
   const host = $leftHost.get();
+  opener = null;
+  $returnFocus.set(null);
   const address = host === null ? null : addressOf(host, view);
   if (push && address !== null) history.pushState(null, '', address);
   $leftView.set(view);
@@ -44,6 +52,7 @@ export function openStep({ path, seq, n, openerId, tab }: StepOpen): void {
     return;
   }
   showLeft(tab === undefined ? { kind: 'step', path } : { kind: 'step', path, tab });
+  opener = openerId;
 }
 
 /** A path from a click goes through the address rule too: nothing refused is ever read. */
@@ -53,5 +62,7 @@ export function openFile(path: string, diff: boolean): void {
 }
 
 export function backToDiagram(): void {
+  const from = opener;
   showLeft({ kind: 'diagram' });
+  if (from !== null) $returnFocus.set(from);
 }

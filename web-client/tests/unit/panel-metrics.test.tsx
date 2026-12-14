@@ -19,7 +19,7 @@ import { $poll, forceTick, stopPolling } from '../../src/stores/poll';
 import { $runMetrics, loadRunMetrics, resetRunMetrics } from '../../src/stores/run-metrics';
 import { resetCatalogue } from '../../src/stores/catalogue';
 import { RUN_ID, runDetail } from '../fixtures/run-detail';
-import { version } from './metrics-fixtures';
+import { value, version } from './metrics-fixtures';
 
 type RunStatus = NonNullable<NonNullable<Parameters<typeof runDetail>[1]>['run']>['status'];
 
@@ -34,7 +34,7 @@ const calc = (state: string) => ({
   output: '',
 });
 
-function serve(versions: number[]): void {
+function serve(versions: number[], items: unknown[] = []): void {
   GET.mockImplementation((path: string, init?: { params?: { query?: { v?: number } } }) => {
     if (path === '/runs/{run_id}/metrics/versions') {
       return Promise.resolve({ data: { items: versions.map((n) => version(n)) }, response: {} });
@@ -43,7 +43,7 @@ function serve(versions: number[]): void {
       const latest = versions.length ? Math.max(...versions) : null;
       const v = init?.params?.query?.v ?? latest;
       return Promise.resolve({
-        data: { items: [], latest, run_id: RUN_ID, values_so_far: false, version: v },
+        data: { items, latest, run_id: RUN_ID, values_so_far: false, version: v },
         response: {},
       });
     }
@@ -105,7 +105,11 @@ describe('PanelMetrics arrival', () => {
     arrive('?tab=metrics&v=1&keep=yes');
     await mount('done');
 
-    await screen.findByText('showing v1 of 2 · latest is v2');
+    await waitFor(() =>
+      expect(screen.getByTestId('wf-metrics-head').textContent).toContain(
+        'showing v1 of 2 · latest is v2',
+      ),
+    );
     expect(window.location.search).toBe('?tab=metrics&v=1&keep=yes');
   });
 
@@ -166,7 +170,7 @@ describe('PanelMetrics Recalculate', () => {
     expect(screen.queryByTestId('wf-signal-recalculate')).toBeNull();
   });
 
-  it('confirming posts the calculation, and a running one is polled on a $poll tick', async () => {
+  it('confirming posts the calculation and ticks the poll; the island polls it', async () => {
     serve([1, 2]);
     POST.mockResolvedValue({ data: calc('queued'), response: {} });
     arrive('?tab=metrics&recalculate=1');
@@ -181,25 +185,38 @@ describe('PanelMetrics Recalculate', () => {
       }),
     );
     await waitFor(() => expect($poll.get()).toBeGreaterThan(before));
-    await waitFor(() =>
-      expect(GET).toHaveBeenCalledWith('/runs/{run_id}/metrics/calculations/{n}', {
-        params: { path: { run_id: RUN_ID, n: 3 } },
-      }),
-    );
-
-    calcState = 'done';
+    expect($runMetrics.get().calc?.state).toBe('queued');
+    // polling lives in RunPage so it runs whatever tab is open (run-page-island.test.tsx)
     await act(async () => forceTick());
-    await waitFor(() => expect($runMetrics.get().calc).toBeNull());
-  });
-
-  it('a tick with no calculation in flight reads nothing more', async () => {
-    serve([1]);
-    arrive('?tab=metrics');
-    await mount('done');
-    await act(async () => forceTick());
-
     expect(GET.mock.calls.some(([p]) => p === '/runs/{run_id}/metrics/calculations/{n}')).toBe(
       false,
     );
+  });
+});
+
+// Operator answer, story 2-7 park 7 (2026-12-14): the old cost block's glance and figures-differ
+// card go in the panel's Metrics tab (BR-6 interim, until the metrics page)
+describe('PanelMetrics cost glance (story 2-7)', () => {
+  const run = (metric: string, num: string) =>
+    value({ metric_id: metric, method_id: `${metric}@1`, value_num: num, scope_key: RUN_ID });
+
+  it('shows both figures and the figures-differ card when they differ at cent precision', async () => {
+    serve([1], [run('cost.gateway', '15.35'), run('cost.harness', '16.01')]);
+    arrive('?tab=metrics');
+    await mount('done');
+
+    expect(screen.getByTestId('wf-glance').textContent).toContain('GATEWAY');
+    expect(screen.getByTestId('wf-figures-differ').textContent).toContain(
+      'gateway $15.35 · harness $16.01 · harness is $0.66 higher (4.3 %)',
+    );
+  });
+
+  it('shows no card when the figures agree at cent precision', async () => {
+    serve([1], [run('cost.gateway', '15.351'), run('cost.harness', '15.349')]);
+    arrive('?tab=metrics');
+    await mount('done');
+
+    expect(screen.getByTestId('wf-glance')).toBeTruthy();
+    expect(screen.queryByTestId('wf-figures-differ')).toBeNull();
   });
 });

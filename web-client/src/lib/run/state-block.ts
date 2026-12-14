@@ -9,6 +9,7 @@ import { runState, type StateName } from '../state-map';
 import {
   bannerText,
   currentStepPath,
+  summaryLine,
   stateAgeSeconds,
   stepAt,
   type GateRecordOut,
@@ -17,8 +18,9 @@ import {
   type StepRowOut,
 } from './detail';
 import { offersPause } from './pause';
+import { compareLinkText } from './skip';
 
-export type StateButton = 'pause' | 'answer' | 'retry' | 'open-pr';
+export type StateButton = 'pause' | 'pause-requested' | 'answer' | 'retry' | 'open-pr';
 
 export interface StateBlock {
   shown: StateName;
@@ -27,6 +29,23 @@ export interface StateBlock {
   button: StateButton | null;
   prNumber?: number;
   prUrl?: string;
+  /** A done run's summary line: epics, stories, links, skipped stories and epics. */
+  summary?: string;
+  compare?: { url: string; text: string }[];
+  /** A failed run's "start a new run" address, prefilled from this run, beside its log tail. */
+  newRun?: string;
+  tail?: string[];
+}
+
+/** `/workflows/new` prefilled with this run's template, project, repository and branch. */
+export function newRunHref(run: RunDetailOut['run']): string {
+  const params = new URLSearchParams({
+    template: run.template,
+    project: run.project,
+    repository: run.repository,
+    branch: run.branch,
+  });
+  return `/workflows/new?${params.toString()}`;
 }
 
 const ANSWER_EVENTS: readonly string[] = ['answer', 'continue', 'retry', 'budget_raise'];
@@ -82,7 +101,12 @@ export function answerBehind(detail: RunDetailOut, step: StepRowOut): GateRecord
 
 function runningBlock(detail: RunDetailOut, now: Date): StateBlock {
   const step = detail.steps.find((s) => s.status === 'running') ?? null;
-  const button = offersPause(detail.admitted_signals) ? 'pause' : null;
+  // the request stands until the run pauses; the server stops admitting pause meanwhile
+  const button = detail.run.pause_requested
+    ? 'pause-requested'
+    : offersPause(detail.admitted_signals)
+      ? 'pause'
+      : null;
   const shown = 'running' as const;
   if (step === null) {
     return { shown, reason: 'No step is running at this moment', next: null, button };
@@ -135,6 +159,8 @@ function failedBlock(detail: RunDetailOut): StateBlock {
     reason: exit == null ? head : `${head} (exit ${exit})`,
     next: 'Retry the step, or cancel the run. The branch and the files stay either way.',
     button: detail.admitted_signals.includes('retry') ? 'retry' : null,
+    newRun: newRunHref(detail.run),
+    tail: step?.latest?.log_tail ?? [],
   };
 }
 
@@ -155,8 +181,12 @@ function doneBlock(detail: RunDetailOut): StateBlock {
   if (prUrl) parts.push(`pull request #${prNumber} opened on ${detail.header.meta.repository}`);
   const next = 'Review the pull request. What to review in the change is on the metrics page.';
   const reason = parts.length > 0 ? parts.join(' · ') : 'Run done';
-  if (!prUrl) return { shown: 'done', reason, next, button: null };
-  return { shown: 'done', reason, next, button: 'open-pr', prNumber, prUrl };
+  const facts = {
+    summary: detail.summary ? summaryLine(detail) : undefined,
+    compare: detail.run.compare_urls.map((url) => ({ url, text: compareLinkText(detail, url) })),
+  };
+  if (!prUrl) return { shown: 'done', reason, next, button: null, ...facts };
+  return { shown: 'done', reason, next, button: 'open-pr', prNumber, prUrl, ...facts };
 }
 
 export function stateBlock(detail: RunDetailOut, now: Date): StateBlock {

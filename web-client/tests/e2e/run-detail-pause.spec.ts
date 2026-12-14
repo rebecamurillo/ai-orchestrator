@@ -17,7 +17,6 @@ import {
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939cf';
-const URL = `/workflows/${RUN_ID}`;
 const VERIFY = 'stories[0].verify';
 const PARK_SEQ = 3;
 
@@ -122,12 +121,28 @@ function paused(): Record<string, unknown> {
   });
 }
 
-async function open(page: Page, body: Record<string, unknown>): Promise<void> {
-  await page.route(`**/api/runs/${RUN_ID}/detail**`, (route: Route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
-  );
-  await page.goto(URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
+/** Answers the pause post and, from then on, the detail of a run with a pause requested. */
+async function pauseRoutes(page: Page): Promise<Record<string, unknown>[]> {
+  const posted: Record<string, unknown>[] = [];
+  await page.route(`**/api/runs/${RUN_ID}/signals`, async (route: Route) => {
+    posted.push(route.request().postDataJSON() as Record<string, unknown>);
+    await page.unroute(`**/api/runs/${RUN_ID}/detail**`);
+    await page.route(`**/api/runs/${RUN_ID}/detail**`, (r: Route) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          detail({ admitted_signals: ['cancel'], run: { pause_requested: true } }),
+        ),
+      }),
+    );
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(run({ pause_requested: true, admitted_signals: ['cancel'] })),
+    });
+  });
+  return posted;
 }
 
 async function openRun(page: Page, body: Record<string, unknown>): Promise<void> {
@@ -138,67 +153,52 @@ async function openRun(page: Page, body: Record<string, unknown>): Promise<void>
 }
 
 test.describe('Pause', () => {
-  test('a running Run offers Pause beside Cancel run, and clicking states what it will do', async ({
+  // Revised: story 7, 2026-12-14 (Operator answer, park 7): Pause is one click with no
+  // confirmation, because a pause can be undone; the "Pause requested" line replaces the
+  // button until the run pauses. The three tests below assert that in place of the old
+  // confirm / Keep flow.
+  test('a running Run offers Pause beside Cancel run, and clicking states what it will do (story 7, 2026-12-14)', async ({
     page,
   }) => {
-    await open(page, detail());
+    const posted = await pauseRoutes(page);
+    await openRun(page, detail());
 
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
+    await expect(cancelRun(page)).toBeVisible();
+    await expect(pauseButton(page)).toBeVisible();
     await expect(page.getByTestId('wf-confirm-pause')).toHaveCount(0);
-    await page.getByTestId('wf-signal-pause').click();
+    await pauseButton(page).click();
 
-    await expect(page.getByTestId('wf-confirm-pause-line')).toContainText('nothing is killed');
-    await expect(page.getByTestId('wf-confirm-pause-yes')).toBeVisible();
-    await expect(page.getByTestId('wf-confirm-pause-keep')).toBeVisible();
+    await expect(page.getByTestId('wf-pause-requested')).toHaveText(
+      'Pause requested: the run stops before the next row when the current step ends',
+    );
+    await expect.poll(() => posted.length).toBe(1);
   });
 
-  test('confirming posts pause once, with no stop, and the request line replaces the button', async ({
+  test('confirming posts pause once, with no stop, and the request line replaces the button (story 7, 2026-12-14)', async ({
     page,
   }) => {
-    await open(page, detail());
+    const posted = await pauseRoutes(page);
+    await openRun(page, detail());
 
-    const posted: Record<string, unknown>[] = [];
-    await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) => {
-      posted.push(route.request().postDataJSON() as Record<string, unknown>);
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(run({ pause_requested: true, admitted_signals: ['cancel'] })),
-      });
-    });
-    await page.route(`**/api/runs/${RUN_ID}/detail**`, (route: Route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          detail({ admitted_signals: ['cancel'], run: { pause_requested: true } }),
-        ),
-      }),
-    );
-
-    await page.getByTestId('wf-signal-pause').click();
-    await page.getByTestId('wf-confirm-pause-yes').click();
+    await pauseButton(page).click();
 
     await expect.poll(() => posted.length).toBe(1);
     expect(posted[0]).toEqual({ kind: 'pause' });
     await expect(page.getByTestId('wf-pause-requested')).toBeVisible();
-    await expect(page.getByTestId('wf-signal-pause')).toHaveCount(0);
+    await expect(pauseButton(page)).toHaveCount(0);
   });
 
-  test('Keep posts nothing and puts the button back', async ({ page }) => {
-    await open(page, detail());
+  test('Keep posts nothing and puts the button back (story 7, 2026-12-14)', async ({ page }) => {
+    const posted = await pauseRoutes(page);
+    await openRun(page, detail());
 
-    let calls = 0;
-    await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) => {
-      calls += 1;
-      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
-    });
-
-    await page.getByTestId('wf-signal-pause').click();
-    await page.getByTestId('wf-confirm-pause-keep').click();
-
-    await expect(page.getByTestId('wf-signal-pause')).toBeVisible();
-    expect(calls).toBe(0);
+    // there is no confirmation to keep: nothing is posted until Pause is clicked, then once
+    await expect(page.getByTestId('wf-confirm-pause-keep')).toHaveCount(0);
+    await expect(page.getByTestId('wf-pause-requested')).toHaveCount(0);
+    expect(posted).toHaveLength(0);
+    await pauseButton(page).click();
+    await expect(page.getByTestId('wf-pause-requested')).toBeVisible();
+    expect(posted).toEqual([{ kind: 'pause' }]);
   });
 
   test('a paused stop offers Continue and Cancel run, and Continue names the stop (story 7, 2026-12-14)', async ({

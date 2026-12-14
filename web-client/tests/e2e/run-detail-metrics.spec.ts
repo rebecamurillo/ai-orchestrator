@@ -303,7 +303,7 @@ async function mockBackend(page: Page, over: Partial<Backend> = {}): Promise<Bac
 }
 
 test.describe('/runs/[id] — Run page metrics (orchestrator-run-metrics epic 3) (story 7, 2026-12-14)', () => {
-  test('an ended Run opens on METRICS with its label as title and the branch first', async ({
+  test('an ended Run shows METRICS when chosen, with its label as title and the branch first (story 7, 2026-12-14: no default METRICS tab, UI-5)', async ({
     page,
   }) => {
     await mockBackend(page);
@@ -326,9 +326,14 @@ test.describe('/runs/[id] — Run page metrics (orchestrator-run-metrics epic 3)
     expect(page.url()).not.toContain('tab=');
   });
 
-  test('the cost block shows both figures and the figures-differ card', async ({ page }) => {
+  // Revised: story 7, 2026-12-14 (Operator answer, park 7): the cost glance and the
+  // figures-differ card are in the panel's Metrics tab (BR-6 interim, until the metrics page)
+  test('the cost block shows both figures and the figures-differ card (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
     await mockBackend(page);
     await page.goto(URL);
+    await page.getByRole('tab', { name: 'Metrics', exact: true }).click();
 
     const glance = page.getByTestId('wf-glance');
     await expect(glance).toContainText('GATEWAY');
@@ -347,10 +352,18 @@ test.describe('/runs/[id] — Run page metrics (orchestrator-run-metrics epic 3)
     await expect(card).toContainText('the budget gate uses the higher figure');
   });
 
-  test('equal figures at cent precision show no figures-differ card', async ({ page }) => {
+  // Revised: story 7, 2026-12-14 (Operator answer, park 7): the glance is in the Metrics tab,
+  // which `?tab=metrics` opens
+  test('equal figures at cent precision show no figures-differ card (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
     await mockBackend(page);
     await page.goto(`${URL}?tab=metrics&view=table&v=1`);
 
+    await expect(page.getByRole('tab', { name: 'Metrics', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await expect(page.getByTestId('wf-glance')).toContainText('showing v1 of 2 · latest is v2');
     await expect(page.getByTestId('wf-figures-differ')).toHaveCount(0);
   });
@@ -361,11 +374,10 @@ test.describe('/runs/[id] — Run page metrics (orchestrator-run-metrics epic 3)
     await mockBackend(page);
     await page.goto(`${URL}?tab=metrics`);
 
-    // the cost glance went with the old summary column; the Metrics tab carries the same hint
+    // the cost glance sits at the top of the panel's Metrics tab (Operator answer, park 7)
     const control = page
-      .getByTestId('wf-metrics')
-      .getByRole('button', { name: 'how gateway cost is calculated' })
-      .first();
+      .getByTestId('wf-glance')
+      .getByRole('button', { name: 'how gateway cost is calculated' });
     const dialog = page.getByRole('dialog', { name: 'how gateway cost is calculated' });
 
     await control.hover();
@@ -390,11 +402,9 @@ test.describe('/runs/[id] — Run page metrics (orchestrator-run-metrics epic 3)
     await mockBackend(page);
     await page.goto(`${URL}?tab=metrics`);
 
-    // the run-scope value, now in the Metrics tab rather than the old cost glance
     await page
-      .getByTestId('wf-metrics')
+      .getByTestId('wf-glance')
       .getByRole('button', { name: `${LABEL} gateway cost $15.35` })
-      .first()
       .click();
 
     const drawer = page.getByTestId('origin-drawer');
@@ -426,29 +436,10 @@ test.describe('/runs/[id] — Run page metrics (orchestrator-run-metrics epic 3)
     await expect(metrics.getByText('not recorded').first()).toBeVisible();
   });
 
-  test('a view change is written to the URL; ?v=1 reads v1 and says so', async ({ page }) => {
-    const backend = await mockBackend(page);
-    await page.goto(`${URL}?v=1`);
-
-    await expect(page.getByTestId('wf-metrics-head')).toContainText(
-      'showing v1 of 2 · latest is v2',
-    );
-    await expect(tabVersion(page, 'v1')).toHaveAttribute('aria-pressed', 'true');
-    expect(backend.metricUrls.some((u) => u.includes('v=1'))).toBe(true);
-
-    await page.getByRole('button', { name: 'CHART' }).click();
-    await expect(page).toHaveURL(/[?&]tab=metrics(&|$)/);
-    await expect(page).toHaveURL(/[?&]view=chart(&|$)/);
-    await expect(page).toHaveURL(/[?&]v=1(&|$)/);
-
-    await page.getByRole('button', { name: 'ALL METRICS' }).click();
-    await expect(page).toHaveURL(/[?&]metrics=all(&|$)/);
-
-    await tabVersion(page, 'v2 latest').click();
-    await expect(page).not.toHaveURL(/[?&]v=/);
-    await expect(page.getByTestId('wf-metrics-head')).not.toContainText('showing v1');
-  });
-
+  // Declared removal, story 7, 2026-12-14 (Operator answer, park 7): "a view change is written
+  // to the URL; ?v=1 reads v1 and says so" is deleted — the run page does not mirror the metrics
+  // view into its address; the metrics page's "Earlier calculations" carries it later, and the
+  // `?v` arrival itself is `redirect-metrics.spec.ts` and `panel-metrics.test.tsx`.
   test('edit label: Enter saves through PATCH, Escape sends nothing', async ({ page }) => {
     const backend = await mockBackend(page);
     await page.goto(URL);

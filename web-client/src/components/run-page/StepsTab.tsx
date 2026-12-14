@@ -15,6 +15,7 @@ import {
   stepsTitles,
   type StepsTitles,
 } from '../../lib/run/steps-tab';
+import { openStep } from '../../stores/left-view';
 import StateBadge from '../state/StateBadge';
 import ReadFailed from './ReadFailed';
 
@@ -116,10 +117,31 @@ export default function StepsTab({ runId, detail, fragment, failure, onReadAgain
                     data-marked={row.key === marked}
                     aria-current={row.current ? 'step' : undefined}
                   >
-                    <td className="rp-steps-id">{row.id}</td>
+                    <td className="rp-steps-id">
+                      {row.open ? (
+                        <button
+                          type="button"
+                          id={`rp-steps-open-${row.key}`}
+                          className="rp-btn rp-btn-quiet rp-btn-sm rp-steps-open"
+                          title={`Open step ${row.open.path}`}
+                          onClick={() =>
+                            openStep({ ...row.open!, openerId: `rp-steps-open-${row.key}` })
+                          }
+                        >
+                          {row.id}
+                        </button>
+                      ) : (
+                        row.id
+                      )}
+                    </td>
                     <td>
                       {row.title}
                       {row.live !== null ? <div className="rp-steps-live">{row.live}</div> : null}
+                      {row.note ? (
+                        <div className="rp-steps-live" data-testid="rp-steps-note">
+                          {row.note}
+                        </div>
+                      ) : null}
                     </td>
                     <td>
                       <StateBadge shown={row.shown} />

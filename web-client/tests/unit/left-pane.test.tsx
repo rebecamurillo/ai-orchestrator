@@ -17,7 +17,15 @@ vi.mock('../../src/components/run/DiagramSection', () => ({
 
 import LeftPane from '../../src/components/run-page/LeftPane';
 import RunPanes from '../../src/components/run-page/RunPanes';
-import { $leftHost, $leftView, openFile, openStep, showLeft } from '../../src/stores/left-view';
+import {
+  $leftHost,
+  $leftView,
+  $returnFocus,
+  backToDiagram,
+  openFile,
+  openStep,
+  showLeft,
+} from '../../src/stores/left-view';
 import { $originTarget } from '../../src/stores/metric-ui';
 import { $panes, startPrefs } from '../../src/stores/prefs';
 import { RUN_ID, runDetail } from '../fixtures/run-detail';
@@ -170,5 +178,41 @@ describe('RunPanes and the left pane', () => {
       openFile('docs/a.md', false);
     });
     expect($panes.get()).toBe('left');
+  });
+});
+
+// Operator answer, story 2-7 park 7 (2026-12-14): closing the step view returns focus to its opener
+describe('LeftPane focus back to the opener', () => {
+  it('the opener takes focus once the diagram is back, and a later opener when it appears', async () => {
+    const opener = document.createElement('button');
+    opener.id = 'rp-steps-open-a';
+    document.body.appendChild(opener);
+    await mountPane();
+    await act(async () => {
+      openStep({ path: BUILD, seq: 1, n: 1, openerId: 'rp-steps-open-a' });
+    });
+    await act(async () => {
+      backToDiagram();
+    });
+    expect(document.activeElement).toBe(opener);
+    expect($returnFocus.get()).toBeNull();
+
+    await act(async () => {
+      openStep({ path: BUILD, seq: 1, n: 1, openerId: 'drawn-later' });
+    });
+    await act(async () => {
+      backToDiagram();
+    });
+    expect($returnFocus.get()).toBe('drawn-later');
+    const later = document.createElement('button');
+    later.id = 'drawn-later';
+    await act(async () => {
+      document.body.appendChild(later);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(document.activeElement).toBe(later);
+    expect($returnFocus.get()).toBeNull();
+    opener.remove();
+    later.remove();
   });
 });

@@ -7,7 +7,7 @@
 import { decode } from '../step-path';
 import { filePathOf } from './file-path';
 
-export type StepTab = 'log' | 'prompt' | 'files' | 'result' | 'attempts';
+export type StepTab = 'log' | 'prompt' | 'files' | 'result' | 'reach' | 'attempts';
 
 export type LeftView =
   | { kind: 'diagram' }
