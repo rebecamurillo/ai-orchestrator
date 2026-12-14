@@ -1,36 +1,38 @@
-# Test Automation Summary — orchestrator-ui-rebuild / epic-1-ui-foundation
+# Test Automation Summary — orchestrator-ui-rebuild / epic-2-run-page
 
-Generated: 2026-12-13. Dispatched with an empty story id, so this covers the whole epic.
-Spec: `initiatives/orchestrator-ui-rebuild/epic-1-ui-foundation/SPEC.md` (relative to the hub).
-Stories: 1–5 (through commit `e792bc78`).
-Previous summary (orchestrator-initiative-steps / epic-11-initiative-page): in git history.
+Generated: 2026-12-14. Dispatched with an empty story id, so this covers the whole epic.
+Spec: `initiatives/orchestrator-ui-rebuild/epic-2-run-page/SPEC.md` (relative to the hub).
+Stories: 1–7 (through commit `2535c9fd`).
+Previous summary (orchestrator-ui-rebuild / epic-1-ui-foundation): in git history.
 
 Framework: Playwright (`web-client/tests/e2e`, the `make e2e-ui` gate). The epic changes only
 web-client, with no backend or contract change, so no API test is added. Every e2e spec the
-stories name is present and green: `theme.spec.ts` (3 AC5), `shell.spec.ts` (4 AC3–AC5),
-`board.spec.ts` and `initiatives.spec.ts` (5 AC1, AC3). The new file covers flows that cross
-stories and that those specs leave out. The two counts reads are mocked with `page.route()`.
-No existing test file and no stub route was touched, and no shipped template is read (hard
-rule 6).
+stories name is present, carries every test title the criteria name, and is green:
+`run-page`, `run-page-panes`, `no-tokens › "run page"`, `run-page-needs-you`,
+`run-page-steps`, `run-step-view`, `redirect-run`, `redirect-step`, `redirect-metrics`,
+`redirect-tabs`, `redirect-fragment`, `redirect-logged-out`. No existing test file was touched,
+and no shipped template is read (hard rule 6).
 
 ## Generated Tests
 
-### E2E tests — `web-client/tests/e2e/epic-1-ui-foundation.spec.ts` (6 tests)
+### E2E tests — `web-client/tests/e2e/redirect-http.spec.ts` (8 tests)
 
-- [x] Story 4 AC1 in the browser: board counts {3, 1, 2} and initiative counts {4, 1} show as
-      rail counts 4 / "1 waiting on you" and 3 / "2 waiting on you", and the readout reads
-      "3 running · 1 queued · 2 waiting on you · updated …" (on the Queue page).
-- [x] Story 4 scope: the Initiatives waiting line goes to `/initiatives?filter=needs_you`, where
-      the "Waiting on you" filter is selected.
-- [x] Story 4 scope (error case): a 503 on the Runs read shows "Runs counts could not be read.
-      The orchestrator answered 503 at HH:MM." The Initiatives count stays and the page still
-      renders.
-- [x] Story 4 AC2 in the browser (error case): one successful read, then aborted reads. After
-      61 s on the page clock the age carries `data-stale` and the readout ends
-      "— the instance is not answering".
-- [x] Story 3 scope: Dark chosen in one tab applies to a second tab under System through the
-      `storage` event, without a reload, and the radio there shows Dark checked.
-- [x] Story 3 scope: Light chosen on `/runs` holds on `/metrics`, `/projects` and `/templates`.
+SPEC CAP-7 requires every redirect to answer 308 with `Cache-Control: no-store`. The specs the
+stories wrote check this at the HTTP level only for a run address with no `tab` and a step
+address with no query. The new file checks the other mappings at the HTTP level:
+
+- [x] `tab=metrics&view=chart&metrics=all&v=2`: 308, `no-store`, target under `/runs/{id}`,
+      `view`, `metrics` and `v` kept.
+- [x] `tab=metrics&recalculate=1`: 308, `no-store`, `recalculate` kept.
+- [x] `tab=steps`, `tab=gate`, `tab=session` and an unknown `tab`, each with `x=1`: 308,
+      `no-store`, target under `/runs/{id}` (not a step address), `x` kept.
+- [x] A step address with `tab=gate&x=1` and a bracketed path: 308, `no-store`, the same step
+      path (compared after decoding) under `/runs/{id}/steps/`, `x` kept.
+- [x] An unknown `tab`: the target carries no `tab`.
+
+The test does not pin the target's `tab` value or the metrics path. UI-4 moves the metrics target
+to `/runs/{id}/metrics` in epic 5. What each mapping opens is asserted by `redirect-tabs` and
+`redirect-metrics`.
 
 ### API tests
 
@@ -38,22 +40,25 @@ rule 6).
 
 ## Results
 
-- `pnpm exec playwright test tests/e2e/epic-1-ui-foundation.spec.ts` → 6 passed.
-- `E2E_PREVIEW_PORT=4396 E2E_STUB_BACKEND_PORT=8796 make e2e-ui` → 466 passed, 1 skipped
-  (`uj3.spec.ts`, which was already skipped). Nothing red to fix.
-- `pnpm lint` (eslint, prettier, tsc, astro check, test pairs) → passed.
+- `E2E_PREVIEW_PORT=4396 pnpm e2e tests/e2e/redirect-http.spec.ts`: 8 passed. The first run
+  failed on one assertion: the test expected the step path's brackets percent-encoded in
+  `Location`, and the server sends them decoded. Both name the same path, so the assertion now
+  compares decoded paths.
+- `E2E_PREVIEW_PORT=4396 make -C repos/ai-orchestrator e2e-ui`: before the new file, 501 passed
+  and 1 skipped. With it, 509 passed and 1 skipped. The skipped test is `uj3.spec.ts`, which
+  needs `E2E_BACKEND=real`.
+- `make -C repos/ai-orchestrator lint`: passed.
 
 ## Coverage
 
-- e2e specs named by the epic's criteria: 4/4 present and green (theme, shell, board,
-  initiatives).
-- Story criteria with an e2e assertion: story 3 AC5; story 4 AC1–AC5 (AC1 and AC2 now also
-  checked in the browser); story 5 AC1 and AC3. The rest are unit criteria by the spec's own
-  choice (stories 1 and 2, 3 AC1–AC4 and AC6, 5 AC2 and AC4–AC6).
-- Shell behaviours in story 4's scope: counts, waiting links, failed-read sentence, stale
-  readout, phone top bar and wording are all covered.
+- e2e specs named by the epic's criteria: 12/12 present and green, with every named test title.
+- CAP-7 redirect mappings with an HTTP-level 308 + `no-store` assertion: 8/8. That is run, step,
+  metrics with view/metrics/v, metrics recalculate, steps, gate, session and unknown tab. The
+  fragment mapping cannot be checked on the wire: the browser keeps it, and `redirect-fragment`
+  covers it.
+- The remaining criteria are unit criteria by the spec's own choice (`make test`).
 
 ## Next Steps
 
-- The Runs waiting line links to `/` without a filter. The Runs board has no "waiting"
-  filter yet, so no test pins that address.
+- Epic 5: once the metrics redirect targets `/runs/{id}/metrics`, add that path assertion to
+  `redirect-metrics.spec.ts`.
