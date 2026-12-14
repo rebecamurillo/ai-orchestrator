@@ -29,7 +29,9 @@ import {
   type SignalIn,
   type SignalKind,
 } from '../lib/run/signals';
+import { requestAnswer, takeAnswerFocus } from '../stores/answer-focus';
 import { $poll, configurePolling, stopPolling } from '../stores/poll';
+import { resetRequestDraft } from '../stores/request-draft';
 import { $runMetrics, loadRunMetrics, resetRunMetrics } from '../stores/run-metrics';
 import '../styles/run-page.css';
 
@@ -55,7 +57,6 @@ export default function RunPage({ runId, host }: Props) {
   const mountedTickRef = useRef(pollTick);
   const openedRef = useRef(false);
   const lastStatusRef = useRef<string | null>(null);
-  const frameRef = useRef<HTMLDivElement>(null);
 
   async function fetchDetail(onTick: boolean): Promise<void> {
     const seq = ++requestSeqRef.current;
@@ -105,6 +106,7 @@ export default function RunPage({ runId, host }: Props) {
     openedRef.current = false;
     lastStatusRef.current = null;
     resetRunMetrics();
+    resetRequestDraft(runId);
     void fetchDetail(false);
     void loadRunMetrics(runId);
     return () => stopPolling();
@@ -146,9 +148,29 @@ export default function RunPage({ runId, host }: Props) {
     }
   }
 
-  /** The stop's own Cancel opens the header's dialog: one cancel dialog on the page. */
-  function openCancel(): void {
-    frameRef.current?.querySelector<HTMLButtonElement>('.rp-apart button')?.click();
+  /** Posts the request's body as given — it carries the stop the card was chosen at, so it
+   * never passes through `withStop`. A refusal stays with the request, whose form is kept; the
+   * next poll brings any new stop. */
+  async function sendAnswer(body: SignalIn): Promise<ProblemDetail | null> {
+    setPosting(body.kind);
+    try {
+      const { error } = await api.POST('/runs/{run_id}/signals', {
+        params: { path: { run_id: runId } },
+        body,
+      });
+      if (error) return error;
+      await fetchDetail(false);
+      return null;
+    } catch {
+      return {
+        status: 0,
+        title: 'the request failed',
+        type: 'about:blank',
+        detail: `POST ${signalsRequestPath(runId)} → network error`,
+      };
+    } finally {
+      setPosting(null);
+    }
   }
 
   if (phase.kind === 'error') {
@@ -166,7 +188,7 @@ export default function RunPage({ runId, host }: Props) {
   const items = metrics.runId === runId ? (metrics.metrics?.items ?? null) : null;
 
   return (
-    <div className="rp-frame" data-testid="run-page" ref={frameRef}>
+    <div className="rp-frame" data-testid="run-page">
       <RunHeader
         detail={detail}
         cancelPosting={posting === 'cancel'}
@@ -177,7 +199,7 @@ export default function RunPage({ runId, host }: Props) {
         detail={detail}
         now={new Date()}
         onSignal={(kind) => void sendSignal(kind)}
-        onAnswer={focusNow}
+        onAnswer={focusAnswer}
       />
       {problem !== null ? (
         <p className="rp-signal-error" role="alert">
@@ -207,7 +229,7 @@ export default function RunPage({ runId, host }: Props) {
                 posting={posting}
                 error={problem}
                 onSignal={sendSignal}
-                onCancelClick={openCancel}
+                onAnswer={sendAnswer}
                 onRefresh={() => fetchDetail(false)}
               />
             }
@@ -226,10 +248,19 @@ function refusal(error: ProblemDetail): string {
   return `The signal was not recorded: ${error.detail ?? error.title}.`;
 }
 
-/** Answer focuses Now; story 4 makes it the request itself. */
-function focusNow(): void {
+/** The state block's Answer: Now shows (another tab, the phone's diagram pane) and the request's
+ * first choice takes focus — here when it is already on the page, else when it mounts. */
+function focusAnswer(): void {
+  requestAnswer();
   const now = document.getElementById('now');
-  if (!now) return;
-  now.scrollIntoView({ block: 'nearest' });
-  now.focus();
+  const target =
+    document.querySelector<HTMLElement>('#request input[name="request-choice"]') ??
+    document.querySelector<HTMLElement>('#request textarea') ??
+    now;
+  if (!target) return;
+  takeAnswerFocus();
+  now?.scrollIntoView({ block: 'nearest' });
+  target.focus();
+  // at phone width the panel is hidden until this click's render shows it
+  if (document.activeElement !== target) setTimeout(() => target.focus(), 0);
 }

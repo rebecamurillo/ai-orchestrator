@@ -24,6 +24,7 @@ import PanelNow, { type PanelNowProps } from '../../src/components/run-page/Pane
 import { answerBody } from '../../src/lib/run/answer';
 import type { RunDetailOut } from '../../src/lib/run/detail';
 import { messageBody } from '../../src/lib/run/session';
+import { resetRequestDraft } from '../../src/stores/request-draft';
 import type { TerminalOut } from '../../src/lib/run/terminal';
 import { RUN_ID, runDetail } from '../fixtures/run-detail';
 
@@ -77,7 +78,9 @@ function props(over: Partial<PanelNowProps> = {}): PanelNowProps {
     posting: null,
     error: null,
     onSignal: vi.fn(() => Promise.resolve(null)),
-    onCancelClick: vi.fn(),
+    // Revised: orchestrator-ui-rebuild 2-4, 2026-12-14 — the stop zone replaced by the request
+    // (EXPERIENCE § 4.5; ux-5): PanelNow takes onAnswer, the stop's own Cancel is gone.
+    onAnswer: vi.fn(() => Promise.resolve(null)),
     onRefresh: vi.fn(() => Promise.resolve()),
     ...over,
   };
@@ -89,22 +92,37 @@ beforeEach(() => {
   GET.mockResolvedValue({ response: { status: 404 } });
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  resetRequestDraft(null);
+});
 
 describe('PanelNow', () => {
-  it('renders the answer box inside #now and posts the answer through onSignal', () => {
+  // Revised: orchestrator-ui-rebuild 2-4, 2026-12-14 — the stop zone replaced by the request
+  // (EXPERIENCE § 4.5; ux-5): the answer is a card, a note and "Send answer" through onAnswer,
+  // carrying the stop it was chosen at.
+  it('renders the request inside #now and posts the answer through onAnswer', async () => {
     const p = props();
     render(createElement(PanelNow, p));
 
     const now = document.getElementById('now')!;
     expect(now.tabIndex).toBe(-1);
-    const box = screen.getByLabelText('Answer to the blocking condition');
-    expect(now.contains(box)).toBe(true);
+    const request = document.getElementById('request')!;
+    expect(now.contains(request)).toBe(true);
 
-    fireEvent.change(box, { target: { value: 'the ops channel' } });
-    fireEvent.click(screen.getByTestId('wf-signal-answer'));
+    fireEvent.click(screen.getByRole('radio', { name: /^Answer/ }));
+    fireEvent.change(screen.getByLabelText('Your answer'), {
+      target: { value: 'the ops channel' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
+    });
 
-    expect(p.onSignal).toHaveBeenCalledWith('answer', answerBody('the ops channel', 'restart'));
+    expect(p.onAnswer).toHaveBeenCalledWith({
+      ...answerBody('the ops channel', 'restart'),
+      stop: 3,
+    });
+    expect(p.onSignal).not.toHaveBeenCalled();
   });
 
   it('leaves Pause and Cancel to the state block and header when the run is at no stop', () => {

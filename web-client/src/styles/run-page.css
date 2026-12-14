@@ -549,6 +549,144 @@ body main:has(.rp-frame) {
   color: var(--color-text-tertiary);
 }
 
+.rp-request {
+  position: relative;
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-surface-raised);
+}
+
+.rp-request-attrib {
+  margin: 0;
+  font-size: var(--type-micro);
+  color: var(--color-text-tertiary);
+}
+
+.rp-request-sec {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--type-row-body);
+  line-height: var(--type-row-body-line);
+}
+
+.rp-request-sec p {
+  margin: 0;
+}
+
+.rp-request-label {
+  font-size: var(--type-micro);
+  color: var(--color-text-secondary);
+}
+
+.rp-request-asked {
+  font-size: var(--type-question);
+  line-height: var(--type-question-line);
+  color: var(--color-text);
+}
+
+.rp-request-ref {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+}
+
+.rp-request-material {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rp-choices {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rp-choice-card {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rp-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  cursor: pointer;
+}
+
+.rp-choice:has(input:checked) {
+  border-color: var(--color-accent);
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+
+.rp-choice-label {
+  color: var(--color-text);
+}
+
+.rp-choice-causes {
+  grid-column: 2;
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-choice-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0 var(--space-4);
+  list-style: none;
+  font-size: var(--type-meta);
+}
+
+.rp-choice-mode {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.rp-request textarea {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-control);
+  background: var(--color-surface-input);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.rp-request-send {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.rp-request-after {
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-request-refusal {
+  position: relative;
+  margin: 0;
+  padding-left: var(--space-3);
+  font-size: var(--type-meta);
+}
+
+.rp-unsent-note blockquote {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--color-line-strong);
+  white-space: pre-wrap;
+}
+
 @media (max-width: 1100px) {
   /* AC-2.9: "both" shows the panel and folds the diagram to its strip */
   .rp-panes[data-panes='both'] {

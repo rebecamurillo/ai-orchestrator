@@ -112,7 +112,10 @@ describe('the run page island with panes', () => {
     ).toBe(true);
   });
 
-  it("opens the header's one cancel dialog from the stop's Cancel", async () => {
+  // Revised: orchestrator-ui-rebuild 2-4, 2026-12-14 — the stop zone replaced by the request
+  // (EXPERIENCE § 4.5; ux-5): the stop's Cancel is gone; "Stop the run" is a card its button
+  // confirms, and the header's "Cancel run…" is still the one dialog.
+  it("keeps the header's one cancel dialog, and stops the run from the request", async () => {
     GET.mockImplementation((path: string) =>
       path === '/runs/{run_id}/detail'
         ? Promise.resolve({
@@ -130,11 +133,24 @@ describe('the run page island with panes', () => {
           })
         : route(path),
     );
+    POST.mockResolvedValue({ data: {}, response: { status: 202 } });
     await mount();
 
     const now = document.getElementById('now')!;
-    const cancel = now.querySelector<HTMLButtonElement>('[data-testid="wf-cancel"]')!;
-    fireEvent.click(cancel);
-    expect(screen.getByRole('dialog', { name: 'Cancel run' })).toBeTruthy();
+    expect(now.querySelector('[data-testid="wf-cancel"]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel run…' }));
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Cancel run' }), { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Cancel run' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: /^Stop the run/ }));
+    const send = screen.getByRole('button', { name: 'Send answer and stop the run' });
+    expect(now.contains(send)).toBe(true);
+    await act(async () => {
+      fireEvent.click(send);
+    });
+    expect(POST).toHaveBeenCalledWith('/runs/{run_id}/signals', {
+      params: { path: { run_id: RUN_ID } },
+      body: { kind: 'cancel', payload: { confirm: true }, stop: 2 },
+    });
   });
 });

@@ -68,7 +68,9 @@ function props(detail: RunDetailOut): PanelNowProps {
     posting: null,
     error: null,
     onSignal: vi.fn(() => Promise.resolve(null)),
-    onCancelClick: vi.fn(),
+    // Revised: orchestrator-ui-rebuild 2-4, 2026-12-14 — the stop zone replaced by the request
+    // (EXPERIENCE § 4.5; ux-5): PanelNow takes onAnswer, the stop's own Cancel is gone.
+    onAnswer: vi.fn(() => Promise.resolve(null)),
     onRefresh: vi.fn(() => Promise.resolve()),
   };
 }

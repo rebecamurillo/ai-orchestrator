@@ -14,6 +14,7 @@ import StepsTable from '../run/StepsTable';
 import { runToken, type RunDetailOut } from '../../lib/run/detail';
 import { rovingIndex } from '../../lib/run/keys';
 import { openingTab, PANEL_VIEWS, storesTab, type PanelView } from '../../lib/run/panel-tab';
+import { $answerRequest } from '../../stores/answer-focus';
 import { loadCatalogue } from '../../stores/catalogue';
 import { $filesRequest } from '../../stores/files-focus';
 import { $panelTab, setPanelTab, startPrefs } from '../../stores/prefs';
@@ -44,6 +45,9 @@ export default function RunPanel({ runId, detail, now, paneControls }: Props) {
   }, []);
 
   useEffect(() => $filesRequest.listen(() => setView('files')), []);
+
+  // Now for this visit only: the stored tab is the operator's choice, not the Answer button's
+  useEffect(() => $answerRequest.listen(() => setView('now')), []);
 
   function choose(next: PanelView): void {
     setView(next);

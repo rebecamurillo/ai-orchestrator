@@ -77,7 +77,9 @@ function props(detail: RunDetailOut, over: Partial<PanelNowProps> = {}): PanelNo
     posting: null,
     error: null,
     onSignal: vi.fn(() => Promise.resolve(null)),
-    onCancelClick: vi.fn(),
+    // Revised: orchestrator-ui-rebuild 2-4, 2026-12-14 — the stop zone replaced by the request
+    // (EXPERIENCE § 4.5; ux-5): PanelNow takes onAnswer, the stop's own Cancel is gone.
+    onAnswer: vi.fn(() => Promise.resolve(null)),
     onRefresh: vi.fn(() => Promise.resolve()),
     ...over,
   };
@@ -230,7 +232,9 @@ describe('Now — done and waiting', () => {
     expect(GET).not.toHaveBeenCalled();
   });
 
-  it('AC7: a waiting run folds the stopped step’s last lines under the stop zone', async () => {
+  // Revised: orchestrator-ui-rebuild 2-4, 2026-12-14 — the stop zone replaced by the request
+  // (EXPERIENCE § 4.5; ux-5): the tail follows the request, not the answer box.
+  it('AC7: a waiting run folds the stopped step’s last lines under the request', async () => {
     const detail = runDetail([step({ status: 'blocked', token: 'BLK' })], {
       run: { status: 'needs_you', park_seq: 2 },
       alert: { token: 'BLK', reason: 'Which channel?', park_kind: 'blocked', attribution: null },
@@ -238,7 +242,8 @@ describe('Now — done and waiting', () => {
       admitted_signals: ['answer', 'cancel'],
     });
     await mount(props(detail));
-    const box = screen.getByLabelText('Answer to the blocking condition');
+    const box = document.getElementById('request')!;
+    expect(now().contains(box)).toBe(true);
     const tail = now().querySelector('details.rp-now-tail') as HTMLDetailsElement;
     expect(tail.open).toBe(false);
     expect(tail.querySelector('summary')!.textContent).toBe(`Last lines of ${BUILD}`);

@@ -1,30 +1,28 @@
 /**
  * The panel's Now tab: what each run state shows (EXPERIENCE § 4.4) — the live step and its
- * log, the stopped step's last lines, the failure and its command, the done line — beside
- * today's stop zone, session and command block, mounted as they are until story 4 rebuilds
- * the request (UI-9). Each signal goes through the island's `onSignal`, which carries the
- * rendered `park_seq` as `stop` (AD-24).
+ * log, the stopped step's last lines, the failure and its command, the done line — and, at a
+ * stop, the request (§ 4.5) with the session and command block beside it.
  */
 import { useEffect, useState } from 'react';
+import { useStore } from '@nanostores/react';
 
 import { api } from '../../api/client';
 import type { components } from '../../api/schema';
 import CommandBlock from '../run/CommandBlock';
 import SessionPanel from '../run/SessionPanel';
-import StopBody from '../run/StopBody';
 import NowLog from './NowLog';
+import NowNotices from './NowNotices';
 import NowStepHead from './NowStepHead';
-import { acceptBody } from '../../lib/run/accept';
-import { answerBody } from '../../lib/run/answer';
+import Request from './Request';
 import { isFile } from '../../lib/run/artifacts';
-import { budgetRaiseBody } from '../../lib/run/budget';
 import { isSpecCheckpoint, plannedFilePath } from '../../lib/run/checkpoint';
 import { runToken, stopKind, type RunDetailOut } from '../../lib/run/detail';
 import { metricsHref } from '../../lib/run/headline-figures';
 import { nowView, type NowView } from '../../lib/run/now';
 import { messageBody, messagesRequestPath, type SessionOut } from '../../lib/run/session';
-import { retryBody, type SignalIn, type SignalKind } from '../../lib/run/signals';
+import type { SignalIn, SignalKind } from '../../lib/run/signals';
 import { terminalBlock, TERMINAL_RELEASE, TERMINAL_START } from '../../lib/run/terminal';
+import { $requestDraft } from '../../stores/request-draft';
 import '../../styles/run-detail.css';
 
 type ProblemDetail = components['schemas']['ProblemDetail'];
@@ -35,11 +33,11 @@ export interface PanelNowProps {
   detail: RunDetailOut;
   session: SessionOut | null;
   posting: SignalKind | null;
-  /** The last refused signal, shown in the stop's own error slot. */
+  /** The last refused signal, shown under the request. */
   error: ProblemDetail | null;
   onSignal: (kind: SignalKind, body?: SignalIn) => Promise<ProblemDetail | null>;
-  /** The header's "Cancel run…": one cancel dialog on the page. */
-  onCancelClick: () => void;
+  /** Posts the request's body as given: it already carries the stop it was chosen at. */
+  onAnswer: (body: SignalIn) => Promise<ProblemDetail | null>;
   /** Re-reads the detail after a session message. */
   onRefresh: () => Promise<void>;
 }
@@ -51,7 +49,7 @@ export default function PanelNow({
   posting,
   error,
   onSignal,
-  onCancelClick,
+  onAnswer,
   onRefresh,
 }: PanelNowProps) {
   const [plannedFile, setPlannedFile] = useState<RunFileOut | null>(null);
@@ -113,6 +111,18 @@ export default function PanelNow({
   const stop = detail.run.park_seq ?? 0;
   const view = nowView(detail);
   const now = new Date();
+  const parked = kind !== null && kind !== 'failed';
+  const conversation = detail.alert?.park_kind === 'conversation';
+  const shownError = error ?? messageError;
+  const draft = useStore($requestDraft);
+  const sent = draft.runId === runId ? draft.sent : null;
+  // park_seq only grows: once the run has parked again, the sent answer belongs to an earlier
+  // stop, whatever answered the later one
+  const sentShown = sent !== null && stop === sent.stop;
+  // while a send is in flight a poll may already show the run moving on before the answer is
+  // marked sent; the note is not "unsent" then
+  const inFlight = posting !== null || sending;
+  const unsent = view.kind !== 'waiting' && !inFlight && draft.runId === runId ? draft.note : '';
 
   function stateBody(v: NowView) {
     if (v.kind === 'running') {
@@ -120,7 +130,7 @@ export default function PanelNow({
         return <p className="rp-now-quiet">No step is running at this moment.</p>;
       return (
         <>
-          {v.answered !== null ? (
+          {v.answered !== null && !sentShown ? (
             <p className="rp-notice" role="status">
               {v.answered}
             </p>
@@ -188,41 +198,36 @@ export default function PanelNow({
 
   return (
     <div id="now" className="rp-now" tabIndex={-1}>
-      {/* off a stop, StopBody holds only Pause and Cancel, which the state block and the
-          header already carry (BR-5, BR-18); a failed run is Now's own failed body; keyed so
-          a draft written for one stop can never be sent as the answer to the next */}
+      <NowNotices sent={sentShown ? sent!.text : null} unsent={unsent} />
       {view.kind !== 'waiting' ? stateBody(view) : null}
-      {kind === null || kind === 'failed' ? null : (
-        <StopBody
-          key={`stop-${stop}`}
-          detail={detail}
-          token={token}
-          onSignal={(kind) => void onSignal(kind)}
-          onCancelClick={onCancelClick}
-          posting={posting}
-          error={error ?? messageError}
-          onAnswer={(text, mode) => void onSignal('answer', answerBody(text, mode))}
-          onRetry={(mode, text) => void onSignal('retry', retryBody(mode, text))}
-          replyAvailable={detail.reply_available ?? false}
-          resumeUnavailableReason={detail.resume_unavailable_reason ?? null}
-          onRaiseBudget={(amount) => void onSignal('budget_raise', budgetRaiseBody(amount))}
-          onAccept={(paths) => void onSignal('continue', acceptBody(paths))}
+      {parked ? (
+        <Request
           runId={runId}
+          detail={detail}
+          session={session}
           plannedFile={plannedFile}
+          posting={posting !== null || sending}
+          onAnswer={onAnswer}
+          onMessage={sendMessage}
+        />
+      ) : null}
+      {shownError !== null ? (
+        <p className="rp-signal-error">{shownError.detail ?? shownError.title}</p>
+      ) : null}
+      {view.kind === 'waiting' ? stateBody(view) : null}
+      {conversation ? null : (
+        <SessionPanel
+          key={`session-${stop}`}
+          runId={runId}
+          session={session}
+          admitted={detail.admitted_signals}
+          posting={posting}
+          sending={sending}
+          onStart={(body) => onSignal('session_start', body)}
+          onEnd={(body) => onSignal('session_end', body)}
+          onMessage={sendMessage}
         />
       )}
-      {view.kind === 'waiting' ? stateBody(view) : null}
-      <SessionPanel
-        key={`session-${stop}`}
-        runId={runId}
-        session={session}
-        admitted={detail.admitted_signals}
-        posting={posting}
-        sending={sending}
-        onStart={(body) => onSignal('session_start', body)}
-        onEnd={(body) => onSignal('session_end', body)}
-        onMessage={sendMessage}
-      />
       {terminal !== null ? (
         <CommandBlock
           terminal={terminal}
