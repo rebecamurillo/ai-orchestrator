@@ -1,7 +1,7 @@
-import { readFailedText } from '../../lib/run/read-failed';
+import { readFailedText, type ReadWhat } from '../../lib/run/read-failed';
 
 interface Props {
-  what: 'Steps' | 'History';
+  what: ReadWhat;
   status: number | null;
   at: Date;
   onReadAgain: () => void;

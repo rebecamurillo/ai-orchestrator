@@ -20,6 +20,7 @@ import Request, { type RequestProps } from '../../src/components/run-page/Reques
 import RequestChoices from '../../src/components/run-page/RequestChoices';
 import type { RunDetailOut } from '../../src/lib/run/detail';
 import { $answerPending, $answerRequest, requestAnswer } from '../../src/stores/answer-focus';
+import { $leftHost, $leftView } from '../../src/stores/left-view';
 import { $requestDraft, resetRequestDraft } from '../../src/stores/request-draft';
 import { RUN_ID, runDetail } from '../fixtures/run-detail';
 
@@ -304,8 +305,19 @@ describe('the request', () => {
     });
     const p = props({ detail });
     render(createElement(Request, p));
+    // Revised: orchestrator-ui-rebuild 2-6, 2026-12-14 — the material link is the file view's
+    // address (story 4: "story 6 gives the address"), opened in the left pane, no new tab.
     const link = screen.getByRole('link', { name: 'tests/a.test.ts' });
-    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('target')).toBeNull();
+    expect(link.getAttribute('href')).toBe(`/runs/${RUN_ID}/files/tests/a.test.ts?diff=1`);
+    $leftHost.set(RUN_ID);
+    history.replaceState(null, '', '/start');
+    fireEvent.click(link);
+    expect($leftView.get()).toEqual({ kind: 'file', path: 'tests/a.test.ts', diff: true });
+    expect(location.pathname + location.search).toBe(
+      `/runs/${RUN_ID}/files/tests/a.test.ts?diff=1`,
+    );
+    $leftHost.set(null);
     await click(screen.getByRole('radio', { name: /^Accept changes/ }));
     expect(screen.getByRole('list', { name: 'Files accepted' }).textContent).toContain(
       '+ tests/a.test.ts',
@@ -336,8 +348,17 @@ describe('the request', () => {
     expect(radios().map((r) => r.value)).toEqual(['answer', 'continue']);
     expect(screen.getByRole('radio', { name: /^Accept/ })).toBeTruthy();
     expect(document.querySelector('#request details pre')!.textContent).toBe('# planned');
-    await click(screen.getByRole('button', { name: 'docs/stories/1-1-x.md' }));
-    expect(GET.mock.calls.some(([path]) => path === '/runs/{run_id}/files')).toBe(true);
+    // Revised: orchestrator-ui-rebuild 2-6, 2026-12-14 — the planned file opens in the file
+    // view at its address in the left pane (story 4: "story 6 gives the address"), not a modal.
+    const link = screen.getByRole('link', { name: 'docs/stories/1-1-x.md' });
+    expect(link.getAttribute('href')).toBe(`/runs/${RUN_ID}/files/docs/stories/1-1-x.md`);
+    expect(link.getAttribute('target')).toBeNull();
+    $leftHost.set(RUN_ID);
+    history.replaceState(null, '', '/start');
+    await click(link);
+    expect($leftView.get()).toEqual({ kind: 'file', path: 'docs/stories/1-1-x.md', diff: false });
+    expect(location.pathname).toBe(`/runs/${RUN_ID}/files/docs/stories/1-1-x.md`);
+    $leftHost.set(null);
   });
 
   it('a stale plan says how to see what changed and how to start a new run', () => {

@@ -1,7 +1,8 @@
 /**
  * The run page body (orchestrator-ui-rebuild epic 2; EXPERIENCE § 4): header, state block and
  * headline figures from `GET /runs/{id}/detail` and `GET /runs/{id}/metrics`, both re-read on
- * the one `$poll` loop, then the diagram and the run panel side by side (§ 4.2). Mounted by `/runs/{id}` with host `page`, and by the initiative
+ * the one `$poll` loop, then the left pane (the diagram, or the step or file view its address
+ * names, § 4.7) and the run panel side by side (§ 4.2). Mounted by `/runs/{id}` with host `page`, and by the initiative
  * workspace with host `workspace` (epic 3) — only `page` records a visit with `opened=true`
  * (ARCHITECTURE.md § 5 "Opened marks").
  */
@@ -12,15 +13,15 @@ import { api } from '../api/client';
 import type { components } from '../api/schema';
 import FailedFetch from '../components/FailedFetch';
 import OriginDrawer from '../components/metrics/OriginDrawer';
-import DiagramSection from '../components/run/DiagramSection';
-import StepDrawer from '../components/run/StepDrawer';
 import HeadlineFigures from '../components/run-page/HeadlineFigures';
+import LeftPane from '../components/run-page/LeftPane';
 import PanelNow from '../components/run-page/PanelNow';
 import RunHeader from '../components/run-page/RunHeader';
 import RunPanel from '../components/run-page/RunPanel';
 import RunPanes, { PaneControls } from '../components/run-page/RunPanes';
 import RunStateBlock from '../components/run-page/RunStateBlock';
-import { detailRequestPath, type RunDetailOut } from '../lib/run/detail';
+import { detailRequestPath, stepAt, type RunDetailOut } from '../lib/run/detail';
+import { leftName, leftViewOf, type LeftView } from '../lib/run/left-address';
 import type { ReadFailure } from '../lib/run/read-failed';
 import { keepsFastPoll, type SessionOut } from '../lib/run/session';
 import {
@@ -31,6 +32,7 @@ import {
   type SignalKind,
 } from '../lib/run/signals';
 import { requestAnswer, takeAnswerFocus } from '../stores/answer-focus';
+import { $leftHost, $leftView, showLeft } from '../stores/left-view';
 import { $poll, configurePolling, stopPolling } from '../stores/poll';
 import { resetRequestDraft } from '../stores/request-draft';
 import { $runMetrics, loadRunMetrics, resetRunMetrics } from '../stores/run-metrics';
@@ -41,11 +43,15 @@ type ProblemDetail = components['schemas']['ProblemDetail'];
 interface Props {
   runId: string;
   host: 'page' | 'workspace';
+  /** The view the address names; only the run page's own addresses name one. */
+  initialLeft?: LeftView;
 }
+
+const DIAGRAM: LeftView = { kind: 'diagram' };
 
 type Phase = { kind: 'loading' } | { kind: 'ready' } | { kind: 'error'; status: number | null };
 
-export default function RunPage({ runId, host }: Props) {
+export default function RunPage({ runId, host, initialLeft = DIAGRAM }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [detail, setDetail] = useState<RunDetailOut | null>(null);
   const [session, setSession] = useState<SessionOut | null>(null);
@@ -55,6 +61,7 @@ export default function RunPage({ runId, host }: Props) {
   const [readFailure, setReadFailure] = useState<ReadFailure | null>(null);
   const pollTick = useStore($poll);
   const metrics = useStore($runMetrics);
+  const left = useStore($leftView);
   const requestSeqRef = useRef(0);
   const mountedTickRef = useRef(pollTick);
   const openedRef = useRef(false);
@@ -127,6 +134,21 @@ export default function RunPage({ runId, host }: Props) {
     void loadRunMetrics(runId);
     return () => stopPolling();
   }, [runId]);
+
+  // only the run page at its own address shows steps and files in its left pane; the host
+  // is cleared on unmount so the old page never inherits it and keeps opening the drawer
+  useEffect(() => {
+    if (host !== 'page') return undefined;
+    $leftView.set(initialLeft);
+    $leftHost.set(runId);
+    const onPop = () => showLeft(leftViewOf(location.pathname, location.search, runId), false);
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      $leftHost.set(null);
+      $leftView.set(DIAGRAM);
+    };
+  }, [runId, host]);
 
   useEffect(() => {
     if (pollTick === mountedTickRef.current) return;
@@ -224,13 +246,12 @@ export default function RunPage({ runId, host }: Props) {
       ) : null}
       <HeadlineFigures runId={runId} detail={detail} items={items} />
       <RunPanes
-        leftName="Diagram"
+        leftName={leftName(
+          left,
+          left.kind === 'step' ? (stepAt(detail.steps, left.path)?.label ?? null) : null,
+        )}
         left={
-          <DiagramSection
-            runId={runId}
-            detail={detail}
-            paneControls={<PaneControls side="left" />}
-          />
+          <LeftPane runId={runId} detail={detail} paneControls={<PaneControls side="left" />} />
         }
         panel={(controls) => (
           <RunPanel
@@ -254,7 +275,6 @@ export default function RunPage({ runId, host }: Props) {
           />
         )}
       />
-      <StepDrawer runId={runId} />
       <OriginDrawer />
     </div>
   );

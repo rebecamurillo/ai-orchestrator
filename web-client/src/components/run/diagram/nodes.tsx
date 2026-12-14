@@ -4,7 +4,7 @@
  * live in `strips.tsx`; `flow-layout.ts` decides where any of it goes.
  *
  * Each card comes in two pieces on purpose. `…Card` is the markup and nothing else: no
- * React Flow and no context (cards write `focusFiles`/`openStepDrawer`; the agent card reads
+ * React Flow and no context (cards write `focusFiles`/`openStep`; the agent card reads
  * `$stepDrawer` for its selection mark), so it renders under `renderToStaticMarkup` in the
  * `environment: 'node'` suite where every test-id and word token is asserted. `…Node` is the
  * React Flow node type: the same card between the handles an edge attaches to.
@@ -12,7 +12,8 @@
  * **Handles are named**: an agent card has `in` on its left and `retry` on its right.
  *
  * **Click grammar** (EXPERIENCE-v1 §2.2, 2026-09-24): the card body is a drag handle, never
- * a link. *Open step* opens the step drawer and the caret expands; both are real
+ * a link. *Open step* opens the step view on the run page (the step drawer on the old page)
+ * and the caret expands; both are real
  * `<button>`s carrying `nodrag`, so a click on them is not the start of a drag. *Files* on epic
  * and story cards changes only the files focus (`stores/files-focus.ts`).
  *
@@ -30,7 +31,8 @@ import { statusWord, type HierarchyNode } from '../../../lib/diagram/run-tree';
 import type { Shown } from '../../../lib/state-map';
 import StateBadge from '../../state/StateBadge';
 import { focusFiles } from '../../../stores/files-focus';
-import { $stepDrawer, openStepDrawer } from '../../../stores/step-drawer';
+import { openStep } from '../../../stores/left-view';
+import { $stepDrawer } from '../../../stores/step-drawer';
 import { GuardrailStrip, RetryCard, RetryMoreCard } from './strips';
 
 export interface CardProps {
@@ -72,7 +74,7 @@ function OpenStep({ node }: { node: HierarchyNode }) {
       className="wf-node-cta nodrag"
       id={id}
       data-testid={`wf-diagram-open-${node.path}`}
-      onClick={() => openStepDrawer(node.seq!, node.attemptN, id)}
+      onClick={() => openStep({ path: node.id, seq: node.seq!, n: node.attemptN, openerId: id })}
     >
       Open step
     </button>

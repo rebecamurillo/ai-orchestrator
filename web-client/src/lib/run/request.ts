@@ -6,7 +6,7 @@
  */
 import type { components } from '../../api/schema';
 import { calculatedAt } from '../metrics/format';
-import { acceptBody, diffHref, offersAccept, protectedHits } from './accept';
+import { acceptBody, offersAccept, protectedHits } from './accept';
 import { answerBody, answerTarget } from './answer';
 import { budgetRaiseBody } from './budget';
 import { checkpointSummaryLine, isDoneCheckpoint, isSpecCheckpoint } from './checkpoint';
@@ -18,6 +18,7 @@ import {
   type ParkKind,
   type RunDetailOut,
 } from './detail';
+import { fileAddress } from './file-path';
 import { choiceCopy, REQUEST_KINDS, type ChoiceKind, type CopyVars } from './request-copy';
 import type { SessionOut } from './session';
 import { retryBody, signalBody, type SignalIn } from './signals';
@@ -36,10 +37,12 @@ export interface Choice {
 export interface Material {
   label: string;
   path: string;
-  /** A diff opened in a new tab; without it the path opens in the file viewer. */
-  href?: string;
+  /** The file view's address on the run page. */
+  href: string;
+  /** A protected hit, read as its diff. */
+  diff: boolean;
   /** The planned story file of a spec checkpoint, whose content the request folds in. */
-  planned?: boolean;
+  planned?: true;
 }
 
 export interface ChoiceInput {
@@ -112,11 +115,13 @@ export function material(
     return protectedHits(detail.alert).map((hit) => ({
       label: hit.path,
       path: hit.path,
-      href: diffHref(runId, hit.path),
+      href: fileAddress(runId, hit.path, true),
+      diff: true,
     }));
   }
   if (plannedFile && isSpecCheckpoint(detail, park)) {
-    return [{ label: plannedFile.path, path: plannedFile.path, planned: true }];
+    const { path } = plannedFile;
+    return [{ label: path, path, href: fileAddress(runId, path), diff: false, planned: true }];
   }
   return [];
 }

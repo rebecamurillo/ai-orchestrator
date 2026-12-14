@@ -158,6 +158,8 @@ describe('attribution, reference and material', () => {
     ).toBeNull();
   });
 
+  // Revised: orchestrator-ui-rebuild 2-6, 2026-12-14 — every material link is the file view's
+  // address on the run page (story 4: "story 6 gives the address"), the diff only for a hit.
   it('lists the protected files with their diff, and the planned story file', () => {
     const hits = parked('protected_path', ['continue'], {
       payload: { hits: [{ path: 'tests/a.test.ts', kind: 'modified' }] },
@@ -166,13 +168,20 @@ describe('attribution, reference and material', () => {
       {
         label: 'tests/a.test.ts',
         path: 'tests/a.test.ts',
-        href: `/api/runs/${RUN_ID}/files?path=tests%2Fa.test.ts&diff=1`,
+        href: `/runs/${RUN_ID}/files/tests/a.test.ts?diff=1`,
+        diff: true,
       },
     ]);
     const spec = parked('checkpoint', ['continue', 'answer'], { row_kind: 'agent' });
     const file = { path: 'docs/initiative/stories/2-1-login.md', content: '# x', size: 3 };
     expect(material(spec, RUN_ID, file as never)).toEqual([
-      { label: file.path, path: file.path, planned: true },
+      {
+        label: file.path,
+        path: file.path,
+        href: `/runs/${RUN_ID}/files/docs/initiative/stories/2-1-login.md`,
+        diff: false,
+        planned: true,
+      },
     ]);
     expect(material(spec, RUN_ID, null)).toEqual([]);
     expect(material(parked('blocked', ['answer']), RUN_ID, file as never)).toEqual([]);

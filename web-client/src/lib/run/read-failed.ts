@@ -3,7 +3,9 @@ import { calculatedAt } from '../metrics/format';
 
 export type ReadFailure = { status: number | null; at: Date };
 
-export function readFailedText(what: 'Steps' | 'History', code: number | null, at: Date): string {
+export type ReadWhat = 'Steps' | 'History' | 'Step' | 'File';
+
+export function readFailedText(what: ReadWhat, code: number | null, at: Date): string {
   return (
     `${what} could not be read. The orchestrator answered ${code ?? 'nothing'} at ` +
     `${calculatedAt(at.toISOString())}. The run itself is not affected: it keeps running, and ` +

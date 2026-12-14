@@ -1,11 +1,11 @@
 /**
  * The head of the step Now shows: name, state, model · attempt · time · cost, and the three
- * ways into the step. Each opens today's step drawer until story 6 gives the step its address.
+ * ways into the step, each opening the step view on its own tab.
  */
 import type { StepRowOut } from '../../lib/run/detail';
 import { stepHeadMeta } from '../../lib/run/now';
 import { stateOfString } from '../../lib/state-map';
-import { openStepDrawer } from '../../stores/step-drawer';
+import { openStep } from '../../stores/left-view';
 import StateBadge from '../state/StateBadge';
 
 interface Props {
@@ -14,9 +14,9 @@ interface Props {
 }
 
 const OPENERS = [
-  ['attempts', 'attempts'],
-  ['prompt', 'prompt'],
-  ['open', 'open step'],
+  ['attempts', 'attempts', 'attempts'],
+  ['prompt', 'prompt', 'prompt'],
+  ['open', 'open step', 'log'],
 ] as const;
 
 export default function NowStepHead({ step, now }: Props) {
@@ -30,7 +30,7 @@ export default function NowStepHead({ step, now }: Props) {
       </div>
       <p className="rp-now-meta">{stepHeadMeta(step, now)}</p>
       <div className="rp-now-open">
-        {OPENERS.map(([key, word]) => {
+        {OPENERS.map(([key, word, tab]) => {
           const id = `rp-now-${key}-${step.seq}`;
           return (
             <button
@@ -38,7 +38,7 @@ export default function NowStepHead({ step, now }: Props) {
               id={id}
               type="button"
               className="rp-btn rp-btn-quiet"
-              onClick={() => openStepDrawer(step.seq, n, id)}
+              onClick={() => openStep({ path: step.path, seq: step.seq, n, openerId: id, tab })}
             >
               {word}
             </button>

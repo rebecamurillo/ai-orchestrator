@@ -100,16 +100,23 @@ describe('the run page island with panes', () => {
     expect(detailCalls().length).toBe(before + 1);
   });
 
-  it("opens the step drawer from a diagram card's Open step", async () => {
+  // Revised: orchestrator-ui-rebuild 2-6, 2026-12-14 — "Open step" on a diagram node opens the
+  // step view at its address in the left pane (story 6 scope), not the step drawer.
+  it("opens the step view at its address from a diagram card's Open step", async () => {
     await mount();
     const open = screen.getAllByRole('button', { name: 'Open step' })[0]!;
+    const path = open.id.replace('wf-open-step-', '');
     await act(async () => {
       fireEvent.click(open);
     });
-    expect(document.getElementById('wf-step-drawer-heading')).not.toBeNull();
-    expect(
-      GET.mock.calls.some(([path]) => path === '/runs/{run_id}/steps/{seq}/attempts/{n}/drawer'),
-    ).toBe(true);
+    expect(await screen.findByTestId('rp-step-view')).not.toBeNull();
+    const step = GET.mock.calls.find(([p]) => p === '/runs/{run_id}/steps/{step_path}');
+    expect(step).toBeDefined();
+    const stepPath = decodeURIComponent(step![1].params.path.step_path as string);
+    expect(stepPath.replace(/\[(\d+)\]/g, '.$1')).toBe(path);
+    expect(location.pathname).toBe(`/runs/${RUN_ID}/steps/${encodeURIComponent(stepPath)}`);
+    expect(document.getElementById('wf-step-drawer-heading')).toBeNull();
+    history.replaceState(null, '', '/');
   });
 
   // Revised: orchestrator-ui-rebuild 2-4, 2026-12-14 — the stop zone replaced by the request

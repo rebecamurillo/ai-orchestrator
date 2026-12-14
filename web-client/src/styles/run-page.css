@@ -687,6 +687,113 @@ body main:has(.rp-frame) {
   white-space: pre-wrap;
 }
 
+/* The step and file views of the left pane (EXPERIENCE § 4.7). */
+.rp-step-view,
+.rp-file-view {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-6);
+}
+
+.rp-left-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rp-left-name {
+  color: var(--color-text);
+}
+
+.rp-left-meta {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-left-addr {
+  margin: 0;
+}
+
+.rp-addr {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-raised);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.rp-step-tabs {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.rp-step-panel pre,
+.rp-file-reader pre {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  line-height: var(--type-micro-line);
+  white-space: pre-wrap;
+}
+
+.rp-step-line {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+}
+
+.rp-step-log {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rp-step-log-bar {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.rp-step-attempts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rp-step-attempts button[aria-pressed='true'] {
+  border-color: var(--color-accent);
+}
+
+.rp-file-reader {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+}
+
+.rp-seg {
+  display: inline-flex;
+}
+
+.rp-seg .rp-btn + .rp-btn {
+  border-left: 0;
+}
+
+.rp-seg .rp-btn[aria-pressed='true'] {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+}
+
 @media (max-width: 1100px) {
   /* AC-2.9: "both" shows the panel and folds the diagram to its strip */
   .rp-panes[data-panes='both'] {

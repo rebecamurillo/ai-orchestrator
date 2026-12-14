@@ -17,6 +17,7 @@ import type { components } from '../../src/api/schema';
 import NowStepHead from '../../src/components/run-page/NowStepHead';
 import PanelNow, { type PanelNowProps } from '../../src/components/run-page/PanelNow';
 import type { RunDetailOut } from '../../src/lib/run/detail';
+import { $leftHost, $leftView } from '../../src/stores/left-view';
 import { resetNowLog } from '../../src/stores/now-log';
 import { stopPolling } from '../../src/stores/poll';
 import { $stepDrawer, closeStepDrawer } from '../../src/stores/step-drawer';
@@ -268,7 +269,11 @@ describe('Now — done and waiting', () => {
 });
 
 describe('NowStepHead', () => {
-  it('opens the step drawer from attempts, prompt and open step', () => {
+  // Revised: orchestrator-ui-rebuild 2-6, 2026-12-14 — "attempts", "prompt" and "open step"
+  // open the step view at its address in the left pane (story 3: "story 6 gives them the step
+  // view address"), on the tab each names; no step drawer opens on the run page.
+  it('opens the step view at its address from attempts, prompt and open step', () => {
+    $leftHost.set(RUN_ID);
     render(
       createElement(NowStepHead, {
         step: step({}, { n: 2 }),
@@ -276,13 +281,18 @@ describe('NowStepHead', () => {
       }),
     );
     expect(screen.getByText('claude-opus-4 · attempt 2 · 5m · $0.42')).not.toBeNull();
-    for (const [name, key] of [
+    for (const [name, tab] of [
       ['attempts', 'attempts'],
       ['prompt', 'prompt'],
-      ['open step', 'open'],
+      ['open step', 'log'],
     ]) {
+      history.replaceState(null, '', '/start');
       fireEvent.click(screen.getByRole('button', { name }));
-      expect($stepDrawer.get()).toEqual({ seq: 13, n: 2, openerId: `rp-now-${key}-13` });
+      expect($leftView.get()).toEqual({ kind: 'step', path: BUILD, tab });
+      expect(location.pathname).toBe(`/runs/${RUN_ID}/steps/${encodeURIComponent(BUILD)}`);
+      expect($stepDrawer.get()).toBeNull();
     }
+    $leftHost.set(null);
+    $leftView.set({ kind: 'diagram' });
   });
 });

@@ -24,7 +24,8 @@ import {
   type GuardrailEntry,
   type RetryChip,
 } from '../../../lib/diagram/run-tree';
-import { $stepDrawer, openStepDrawer } from '../../../stores/step-drawer';
+import { openStep } from '../../../stores/left-view';
+import { $stepDrawer } from '../../../stores/step-drawer';
 
 const SEP = <span className="wf-guardrail-sep"> · </span>;
 
@@ -40,7 +41,7 @@ function Entry({ entry, ownerPath }: { entry: GuardrailEntry; ownerPath: string 
       data-testid={`wf-diagram-guardrail-${ownerPath}-${entry.stepId}`}
       title={`${entry.label} · ${entry.word}`}
       data-selected={selected || undefined}
-      onClick={() => openStepDrawer(entry.seq, entry.n, id)}
+      onClick={() => openStep({ path: entry.path, seq: entry.seq, n: entry.n, openerId: id })}
     >
       <i className="wf-guardrail-dot" data-status={entry.dot} aria-hidden="true">
         {DOT_GLYPH[entry.dot]}

@@ -5,7 +5,7 @@
  * a poll that brings another stop resets the choice and keeps the note. A conversation stop is
  * the same pane with the turn's question as Asked and the composer as Note.
  */
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { useStore } from '@nanostores/react';
 
 import type { components } from '../../api/schema';
@@ -30,8 +30,8 @@ import { askedLine, type ChoiceKind } from '../../lib/run/request-copy';
 import type { SessionOut } from '../../lib/run/session';
 import type { SignalIn } from '../../lib/run/signals';
 import { $answerRequest, takeAnswerFocus } from '../../stores/answer-focus';
+import { openFile } from '../../stores/left-view';
 import { $requestDraft, markSent, setNote } from '../../stores/request-draft';
-import ArtifactModal from '../run/ArtifactModal';
 import QuestionBlock from '../run/QuestionBlock';
 import RequestChoices from './RequestChoices';
 import '../state/state.css';
@@ -100,7 +100,6 @@ export default function Request({
   const [amount, setAmount] = useState(() => prefilledBudget(detail.cost));
   const [refusal, setRefusal] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [viewing, setViewing] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   const park = detail.alert?.park_kind ?? null;
@@ -196,19 +195,9 @@ export default function Request({
             <ul className="rp-request-material">
               {reading.map((item) => (
                 <li key={item.path}>
-                  {item.href ? (
-                    <a href={item.href} target="_blank" rel="noreferrer">
-                      {item.label}
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      className="rp-btn rp-btn-quiet rp-btn-sm"
-                      onClick={() => setViewing(item.path)}
-                    >
-                      {item.label}
-                    </button>
-                  )}
+                  <a href={item.href} onClick={(event) => openInLeft(event, item.path, item.diff)}>
+                    {item.label}
+                  </a>
                   {item.planned && plannedFile ? (
                     <details>
                       <summary>Planned story</summary>
@@ -267,15 +256,15 @@ export default function Request({
           </p>
         ) : null}
       </form>
-      {viewing !== null ? (
-        <ArtifactModal
-          runId={runId}
-          path={viewing}
-          run={detail.run}
-          folder={detail.header.meta.folder}
-          onClose={() => setViewing(null)}
-        />
-      ) : null}
     </>
   );
+}
+
+/** A plain click opens the file view in the left pane; a modified click keeps the browser's. */
+function openInLeft(event: MouseEvent<HTMLAnchorElement>, path: string, diff: boolean): void {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  event.preventDefault();
+  openFile(path, diff);
 }

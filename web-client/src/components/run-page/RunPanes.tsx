@@ -9,6 +9,7 @@ import { useStore } from '@nanostores/react';
 import { bindRunKeys, nextPanes } from '../../lib/run/keys';
 import { $answerRequest } from '../../stores/answer-focus';
 import { $filesRequest } from '../../stores/files-focus';
+import { $leftRequest } from '../../stores/left-view';
 import { $panes, setPanes, startPrefs } from '../../stores/prefs';
 import KeysHelp from './KeysHelp';
 import '../../styles/run-page.css';
@@ -78,11 +79,18 @@ export default function RunPanes({ left, leftName, panel }: Props) {
       if ($panes.get() === 'left') setPanes('both');
       setPhonePane('panel');
     };
+    // a step or file opened in the left pane must be on screen too
+    const showLeft = () => {
+      if ($panes.get() === 'right') setPanes('both');
+      setPhonePane('diagram');
+    };
     const unFiles = $filesRequest.listen(showPanel);
     const unAnswer = $answerRequest.listen(showPanel);
+    const unLeft = $leftRequest.listen(showLeft);
     return () => {
       unFiles();
       unAnswer();
+      unLeft();
     };
   }, []);
 
