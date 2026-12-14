@@ -25,7 +25,10 @@ export function openingTab(input: {
   stored: PanelTab;
   status: RunStatus;
   queryTab: string | null;
+  stepFragment?: boolean;
 }): PanelView {
+  // the address names a row; the state block's Answer still reaches Now
+  if (input.stepFragment) return 'steps';
   if (input.status === 'needs_you') return 'now';
   // story 1's headline figures link to `?tab=metrics`; the other `tab` values are story 7's
   if (input.queryTab === 'metrics') return 'metrics';

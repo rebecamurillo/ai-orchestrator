@@ -36,3 +36,18 @@ export function anchoredSeq(hash: string): number | null {
   const match = /^#step-(\d+)$/.exec(hash);
   return match ? Number(match[1]) : null;
 }
+
+/**
+ * What a `#step-` fragment names on the run page: a seq, or the text as written when it is not
+ * one (the page says that step is not in this run); `null` when the hash is no `#step-` at all.
+ */
+export function stepFragment(hash: string): { seq: number } | { raw: string } | null {
+  if (!hash.startsWith('#step-')) return null;
+  const rest = hash.slice('#step-'.length);
+  if (/^\d+$/.test(rest)) return { seq: Number(rest) };
+  try {
+    return { raw: decodeURIComponent(rest) };
+  } catch {
+    return { raw: rest };
+  }
+}

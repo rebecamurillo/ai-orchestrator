@@ -21,6 +21,7 @@ import RunPanel from '../components/run-page/RunPanel';
 import RunPanes, { PaneControls } from '../components/run-page/RunPanes';
 import RunStateBlock from '../components/run-page/RunStateBlock';
 import { detailRequestPath, type RunDetailOut } from '../lib/run/detail';
+import type { ReadFailure } from '../lib/run/read-failed';
 import { keepsFastPoll, type SessionOut } from '../lib/run/session';
 import {
   signalBody,
@@ -51,12 +52,25 @@ export default function RunPage({ runId, host }: Props) {
   const [posting, setPosting] = useState<SignalKind | null>(null);
   const [problem, setProblem] = useState<ProblemDetail | null>(null);
   const [cancelDoneSeq, setCancelDoneSeq] = useState(0);
+  const [readFailure, setReadFailure] = useState<ReadFailure | null>(null);
   const pollTick = useStore($poll);
   const metrics = useStore($runMetrics);
   const requestSeqRef = useRef(0);
   const mountedTickRef = useRef(pollTick);
   const openedRef = useRef(false);
   const lastStatusRef = useRef<string | null>(null);
+  // `fetchDetail` closes over the render it was made in, so whether a detail is held is a ref
+  const detailRef = useRef<RunDetailOut | null>(null);
+
+  /** A re-read that fails once the page holds a detail keeps the page and the poll. */
+  function readFailed(status: number | null): void {
+    if (detailRef.current !== null) {
+      setReadFailure({ status, at: new Date() });
+      return;
+    }
+    stopPolling();
+    setPhase({ kind: 'error', status });
+  }
 
   async function fetchDetail(onTick: boolean): Promise<void> {
     const seq = ++requestSeqRef.current;
@@ -68,14 +82,15 @@ export default function RunPage({ runId, host }: Props) {
       });
       if (seq !== requestSeqRef.current) return;
       if (error || !data) {
-        stopPolling();
-        setPhase({ kind: 'error', status: response.status });
+        readFailed(response.status);
         return;
       }
       // only a parked run holds a session; a failed read leaves Now without the offer
       const read = data.run.status === 'needs_you' ? await fetchSession() : null;
       if (seq !== requestSeqRef.current) return;
+      detailRef.current = data;
       setDetail(data);
+      setReadFailure(null);
       setSession(read);
       setPhase({ kind: 'ready' });
       const status = data.run.status;
@@ -86,8 +101,7 @@ export default function RunPage({ runId, host }: Props) {
       if (onTick && (status === 'running' || wasRunning)) void loadRunMetrics(runId);
     } catch {
       if (seq !== requestSeqRef.current) return;
-      stopPolling();
-      setPhase({ kind: 'error', status: null });
+      readFailed(null);
     }
   }
 
@@ -105,6 +119,8 @@ export default function RunPage({ runId, host }: Props) {
   useEffect(() => {
     openedRef.current = false;
     lastStatusRef.current = null;
+    detailRef.current = null;
+    setReadFailure(null);
     resetRunMetrics();
     resetRequestDraft(runId);
     void fetchDetail(false);
@@ -221,6 +237,8 @@ export default function RunPage({ runId, host }: Props) {
             runId={runId}
             detail={detail}
             paneControls={controls}
+            failure={readFailure}
+            onReadAgain={() => void fetchDetail(false)}
             now={
               <PanelNow
                 runId={runId}

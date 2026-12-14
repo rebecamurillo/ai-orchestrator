@@ -1,19 +1,21 @@
 /**
  * The run panel (EXPERIENCE § 4.2): tabs Now · Steps · History · Files · Metrics. The opening
  * tab is computed once, from the first detail, by `openingTab` (UI-5) — a poll never
- * re-selects it. Steps and History mount today's table and gate record, Files and Metrics
- * today's tab contents, until stories 3-5 and epics 4-5 replace them (UI-9).
+ * re-selects it, except that a `#step-{seq}` address opens Steps for that visit without storing
+ * it (UI-4). Files and Metrics mount today's tab contents until epics 4-5 replace them (UI-9).
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useStore } from '@nanostores/react';
 
 import ArtifactsPanel from '../run/ArtifactsPanel';
-import GateRecord from '../run/GateRecord';
 import MetricsTab from '../run/MetricsTab';
-import StepsTable from '../run/StepsTable';
-import { runToken, type RunDetailOut } from '../../lib/run/detail';
+import HistoryTab from './HistoryTab';
+import StepsTab from './StepsTab';
+import { stepFragment } from '../../lib/run/anchor';
+import type { RunDetailOut } from '../../lib/run/detail';
 import { rovingIndex } from '../../lib/run/keys';
 import { openingTab, PANEL_VIEWS, storesTab, type PanelView } from '../../lib/run/panel-tab';
+import type { ReadFailure } from '../../lib/run/read-failed';
 import { $answerRequest } from '../../stores/answer-focus';
 import { loadCatalogue } from '../../stores/catalogue';
 import { $filesRequest } from '../../stores/files-focus';
@@ -27,16 +29,34 @@ interface Props {
   /** The Now tab's content, built by the island that owns the signals. */
   now: ReactNode;
   paneControls: ReactNode;
+  /** A detail re-read that failed after the page loaded; Steps and History say so. */
+  failure?: ReadFailure | null;
+  onReadAgain?: () => void;
 }
 
-function firstView(detail: RunDetailOut): PanelView {
+type StepFragment = ReturnType<typeof stepFragment>;
+
+function firstView(detail: RunDetailOut, fragment: StepFragment): PanelView {
   startPrefs();
   const queryTab = new URLSearchParams(window.location.search).get('tab');
-  return openingTab({ stored: $panelTab.get(), status: detail.run.status, queryTab });
+  return openingTab({
+    stored: $panelTab.get(),
+    status: detail.run.status,
+    queryTab,
+    stepFragment: fragment !== null,
+  });
 }
 
-export default function RunPanel({ runId, detail, now, paneControls }: Props) {
-  const [view, setView] = useState<PanelView>(() => firstView(detail));
+export default function RunPanel({
+  runId,
+  detail,
+  now,
+  paneControls,
+  failure = null,
+  onReadAgain = () => {},
+}: Props) {
+  const [fragment, setFragment] = useState<StepFragment>(() => stepFragment(window.location.hash));
+  const [view, setView] = useState<PanelView>(() => firstView(detail, fragment));
   const glance = useStore($runMetrics);
   const tabsRef = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -44,12 +64,19 @@ export default function RunPanel({ runId, detail, now, paneControls }: Props) {
     void loadCatalogue();
   }, []);
 
-  useEffect(() => $filesRequest.listen(() => setView('files')), []);
+  useEffect(() => $filesRequest.listen(() => leaveFor('files')), []);
 
   // Now for this visit only: the stored tab is the operator's choice, not the Answer button's
-  useEffect(() => $answerRequest.listen(() => setView('now')), []);
+  useEffect(() => $answerRequest.listen(() => leaveFor('now')), []);
+
+  function leaveFor(next: PanelView): void {
+    setFragment(null);
+    setView(next);
+  }
 
   function choose(next: PanelView): void {
+    // the mark belongs to the visit's opening, not to Steps
+    if (next !== view) setFragment(null);
     setView(next);
     if (storesTab(next)) setPanelTab(next);
   }
@@ -95,9 +122,17 @@ export default function RunPanel({ runId, detail, now, paneControls }: Props) {
         aria-labelledby={`rp-tab-${view}`}
       >
         {view === 'now' ? now : null}
-        {view === 'steps' ? <StepsTable detail={detail} runId={runId} states /> : null}
+        {view === 'steps' ? (
+          <StepsTab
+            runId={runId}
+            detail={detail}
+            fragment={fragment}
+            failure={failure}
+            onReadAgain={onReadAgain}
+          />
+        ) : null}
         {view === 'history' ? (
-          <GateRecord detail={detail} token={runToken(detail.run, detail.alert)} />
+          <HistoryTab detail={detail} failure={failure} onReadAgain={onReadAgain} />
         ) : null}
         {view === 'files' ? (
           <ArtifactsPanel runId={runId} run={detail.run} folder={detail.header.meta.folder} />

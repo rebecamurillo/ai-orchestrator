@@ -747,3 +747,95 @@ body main:has(.rp-frame) {
     padding: var(--space-4) var(--space-4) var(--space-3);
   }
 }
+
+/* Steps and History (EXPERIENCE § 4.6): each table scrolls inside the pane. */
+.rp-steps-tab,
+.rp-history-tab {
+  display: grid;
+  gap: var(--space-4);
+  min-height: 0;
+}
+
+.rp-steps-scroll {
+  min-height: 0;
+  overflow: auto;
+}
+
+.rp-steps,
+.rp-history {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rp-steps th,
+.rp-steps td,
+.rp-history th,
+.rp-history td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.rp-steps thead th,
+.rp-history thead th {
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-steps-group th {
+  padding-top: var(--space-4);
+  background: var(--color-surface-rail);
+  color: var(--color-text);
+}
+
+.rp-steps-id,
+.rp-history-time {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.rp-steps-num {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.rp-steps tr[data-current='true'] {
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+
+.rp-steps tr[data-marked='true'] {
+  background: var(--color-surface-raised);
+  outline: 1px solid var(--color-line-strong);
+  outline-offset: -1px;
+}
+
+.rp-steps-live {
+  font-size: var(--type-meta);
+  color: var(--color-text-tertiary);
+}
+
+.rp-history td {
+  color: var(--color-text-secondary);
+}
+
+.rp-history td.rp-you {
+  color: var(--color-text);
+}
+
+.rp-history-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-read-failed {
+  position: relative;
+  padding-left: var(--space-5);
+}
