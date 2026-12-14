@@ -172,6 +172,23 @@ describe('Now — failed', () => {
     await mount(props(noStep));
     expect(screen.queryByRole('button', { name: /Retry step/ })).toBeNull();
   });
+
+  it('a failed step with no attempt shows its head and Retry, and reads no log', async () => {
+    const neverRan = { ...step({ status: 'error', token: 'ERR', attempts: 0 }), latest: null };
+    const detail = runDetail([neverRan as StepRowOut], {
+      run: { status: 'failed' },
+      gate_record: [record({ event: 'failed', actor: 'machine', text: 'workspace not ready' })],
+      admitted_signals: ['retry', 'cancel'],
+    });
+    await mount(props(detail));
+
+    expect(now().querySelector('.rp-now-head')!.textContent).toContain('build');
+    expect(now().textContent).toContain('workspace not ready');
+    expect(screen.getByRole('button', { name: `Retry step ${BUILD}` })).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Jump to first error' })).toBeNull();
+    expect(screen.queryByRole('log')).toBeNull();
+    expect(GET).not.toHaveBeenCalled();
+  });
 });
 
 describe('Now — running', () => {

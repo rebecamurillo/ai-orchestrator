@@ -141,13 +141,14 @@ export default function PanelNow({
     }
     if (v.kind === 'failed') {
       const canRetry = detail.admitted_signals.includes('retry');
+      const hasLog = v.step?.latest != null;
       return (
         <>
           {v.step !== null ? <NowStepHead step={v.step} now={now} /> : null}
           <div className="rp-notice" data-state="failed">
             <p>{v.notice}</p>
             <div className="rp-now-actions">
-              {v.step !== null ? (
+              {hasLog ? (
                 <button type="button" className="rp-btn" onClick={() => setJump((j) => j + 1)}>
                   Jump to first error
                 </button>
@@ -166,7 +167,7 @@ export default function PanelNow({
               ) : null}
             </div>
           </div>
-          {v.step !== null ? (
+          {hasLog && v.step !== null ? (
             <NowLog runId={runId} detail={detail} step={v.step} live={false} jump={jump} />
           ) : null}
         </>
