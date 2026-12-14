@@ -57,10 +57,14 @@
  * for whichever fixture id was asked for, `count` read straight off that fixture's own
  * `trajectory_count` (`EXPORT_TRAJECTORY_COUNT`, `projects-fixtures.mjs`) so the two can never
  * drift apart, and 404s any id `PROJECTS_BY_ID` does not hold.
+ *
+ * ARCH-7 adds `GET /api/v1/initiatives/{id}/history`, answered by `historyPage`
+ * (`initiative-history-fixtures.mjs`) in the contract's `{items, next_cursor, total}` shape.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
+import { historyPage } from './initiative-history-fixtures.mjs';
 import { CLEAN_ID, MIXED_ID, PROJECTS_BY_ID, RECHECK_REPOSITORY_ID } from './projects-fixtures.mjs';
 
 const STOPPED_BUILD_RUN = '0193a000-0000-7000-8000-0000000000c4';
@@ -921,6 +925,18 @@ createServer(async (request, response) => {
     }
     await readJsonBody(request);
     send(response, 200, JSON_TYPE, JSON.stringify(project));
+    return;
+  }
+  const historyMatch = pathname.match(/^\/api\/v1\/initiatives\/([^/]+)\/history$/);
+  if (historyMatch && request.method === 'GET') {
+    send(
+      response,
+      200,
+      JSON_TYPE,
+      JSON.stringify(
+        historyPage(historyMatch[1], new URL(request.url, 'http://stub').searchParams),
+      ),
+    );
     return;
   }
   // start-next and cancel answer the same detail body as the GET (story 11.4).

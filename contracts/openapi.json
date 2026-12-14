@@ -4647,6 +4647,202 @@
         "title": "InitiativeFolderIn",
         "type": "object"
       },
+      "InitiativeHistoryItemOut": {
+        "properties": {
+          "actor": {
+            "enum": [
+              "operator",
+              "machine",
+              "terminal",
+              "senior",
+              "chat"
+            ],
+            "title": "Actor",
+            "type": "string"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "attempt_n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt N"
+          },
+          "event": {
+            "anyOf": [
+              {
+                "enum": [
+                  "blocked",
+                  "checkpoint",
+                  "verify_failed",
+                  "budget",
+                  "timeout",
+                  "push_rejected",
+                  "protected_path",
+                  "misconfigured",
+                  "plan_stale",
+                  "internal",
+                  "dependency",
+                  "merge_conflict",
+                  "paused",
+                  "conversation"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "answer",
+                  "continue",
+                  "retry",
+                  "skip_step",
+                  "skip_story",
+                  "skip_epic",
+                  "budget_raise",
+                  "cancel",
+                  "terminal_start",
+                  "terminal_release",
+                  "terminal_resume",
+                  "start",
+                  "pause",
+                  "session_start",
+                  "session_end",
+                  "step_close"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "start",
+                  "done",
+                  "failed",
+                  "cancelled",
+                  "started_by_operator"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "redispatch",
+                  "retry_auto",
+                  "consult",
+                  "senior_answer",
+                  "senior_accept",
+                  "close_discarded"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "spec_edit",
+                "type": "string"
+              }
+            ],
+            "title": "Event"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "workflow": {
+            "title": "Workflow",
+            "type": "integer"
+          },
+          "workflow_name": {
+            "title": "Workflow Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "path",
+          "event",
+          "actor",
+          "text",
+          "attempt_n",
+          "run_id",
+          "round",
+          "workflow",
+          "workflow_name"
+        ],
+        "title": "InitiativeHistoryItemOut",
+        "type": "object"
+      },
+      "InitiativeHistoryOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InitiativeHistoryItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "total"
+        ],
+        "title": "InitiativeHistoryOut",
+        "type": "object"
+      },
       "InitiativeIn": {
         "additionalProperties": false,
         "description": "`POST /initiatives`: the Project, the name that becomes the slug, the first turn.",
@@ -11885,6 +12081,118 @@
           }
         ],
         "summary": "Cancel an initiative",
+        "tags": [
+          "initiatives"
+        ]
+      }
+    },
+    "/api/v1/initiatives/{initiative_id}/history": {
+      "get": {
+        "description": "One page of gate-record lines. Writes nothing; derives no status (AD-8).",
+        "operationId": "read_initiative_history_api_v1_initiatives__initiative_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "initiative_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Initiative Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiativeHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request carried no valid ORCHESTRATOR_TOKEN."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No initiative has that id."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The id is not valid, `cursor` is not one this endpoint issued, or `limit` is outside its bounds."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read an initiative's history",
         "tags": [
           "initiatives"
         ]

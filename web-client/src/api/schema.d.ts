@@ -168,6 +168,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/initiatives/{initiative_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an initiative's history
+         * @description One page of gate-record lines. Writes nothing; derives no status (AD-8).
+         */
+        get: operations["read_initiative_history_api_v1_initiatives__initiative_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/initiatives/{initiative_id}/reopen": {
         parameters: {
             query?: never;
@@ -3025,6 +3045,51 @@ export interface components {
             /** Initiative Folder */
             initiative_folder: string;
         };
+        /** InitiativeHistoryItemOut */
+        InitiativeHistoryItemOut: {
+            /**
+             * Actor
+             * @enum {string}
+             */
+            actor: "operator" | "machine" | "terminal" | "senior" | "chat";
+            /** At */
+            at: string;
+            /** Attempt N */
+            attempt_n: number | null;
+            /** Event */
+            event: ("blocked" | "checkpoint" | "verify_failed" | "budget" | "timeout" | "push_rejected" | "protected_path" | "misconfigured" | "plan_stale" | "internal" | "dependency" | "merge_conflict" | "paused" | "conversation") | ("answer" | "continue" | "retry" | "skip_step" | "skip_story" | "skip_epic" | "budget_raise" | "cancel" | "terminal_start" | "terminal_release" | "terminal_resume" | "start" | "pause" | "session_start" | "session_end" | "step_close") | ("start" | "done" | "failed" | "cancelled" | "started_by_operator") | ("redispatch" | "retry_auto" | "consult" | "senior_answer" | "senior_accept" | "close_discarded") | "spec_edit";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mode */
+            mode?: string | null;
+            /** Path */
+            path: string | null;
+            /** Round */
+            round: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Text */
+            text: string;
+            /** Workflow */
+            workflow: number;
+            /** Workflow Name */
+            workflow_name: string;
+        };
+        /** InitiativeHistoryOut */
+        InitiativeHistoryOut: {
+            /** Items */
+            items: components["schemas"]["InitiativeHistoryItemOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total */
+            total: number;
+        };
         /**
          * InitiativeIn
          * @description `POST /initiatives`: the Project, the name that becomes the slug, the first turn.
@@ -5801,6 +5866,61 @@ export interface operations {
                 };
             };
             /** @description An id, the `filter` or the body is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    read_initiative_history_api_v1_initiatives__initiative_id__history_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                initiative_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InitiativeHistoryOut"];
+                };
+            };
+            /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No initiative has that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The id is not valid, `cursor` is not one this endpoint issued, or `limit` is outside its bounds. */
             422: {
                 headers: {
                     [name: string]: unknown;
