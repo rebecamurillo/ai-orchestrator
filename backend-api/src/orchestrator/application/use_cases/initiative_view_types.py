@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
@@ -204,6 +205,30 @@ class DetailRun:
     position: int
     status: RunStatus
     created_at: datetime
+    workflow: int = 1
+    wall_clock_seconds: int | None = None
+    cost_usd: Decimal | None = None
+    cost_partial_n: int | None = None
+    cost_partial_m: int | None = None
+
+
+@dataclass(frozen=True)
+class WorkflowCost:
+    position: int
+    cost_usd: Decimal | None
+    partial_runs: int
+
+
+@dataclass(frozen=True)
+class InitiativeTotals:
+    cost_usd: Decimal | None = None
+    cost_unrecorded_runs: int = 0
+    cost_partial_runs: int = 0
+    by_workflow: tuple[WorkflowCost, ...] = ()
+    items_done: int = 0
+    items_total: int = 0
+    items_unit: Literal["stories", "steps"] = "steps"
+    needs_you: int = 0
 
 
 @dataclass(frozen=True)
@@ -230,6 +255,7 @@ class InitiativeDetail:
     last_opened_at: datetime | None = None
     owners: list[str] = field(default_factory=list)
     sessions: list[SessionEntry] = field(default_factory=list)
+    totals: InitiativeTotals = field(default_factory=InitiativeTotals)
 
 
 @dataclass(frozen=True)

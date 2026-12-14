@@ -64,6 +64,32 @@ import { createServer } from 'node:http';
 import { CLEAN_ID, MIXED_ID, PROJECTS_BY_ID, RECHECK_REPOSITORY_ID } from './projects-fixtures.mjs';
 
 const STOPPED_BUILD_RUN = '0193a000-0000-7000-8000-0000000000c4';
+
+// The initiative totals (ARCH-1) over a stub detail body; money summed in whole micro-dollars.
+function detailTotals(body) {
+  const priced = (runs) => runs.filter((run) => run.cost_usd != null);
+  const money = (runs) =>
+    priced(runs).length
+      ? (
+          priced(runs).reduce((sum, run) => sum + Math.round(Number(run.cost_usd) * 1e6), 0) / 1e6
+        ).toFixed(6)
+      : null;
+  const partial = (runs) => runs.filter((run) => run.cost_partial_n != null).length;
+  const steps = body.workflows.flatMap((w) => w.steps);
+  return {
+    cost_usd: money(body.runs),
+    cost_unrecorded_runs: body.runs.filter((run) => run.cost_usd == null).length,
+    cost_partial_runs: partial(body.runs),
+    by_workflow: body.workflows.map((w) => {
+      const at = body.runs.filter((run) => run.workflow === w.position);
+      return { position: w.position, cost_usd: money(at), partial_runs: partial(at) };
+    }),
+    items_done: steps.filter((step) => step.status === 'done').length,
+    items_total: steps.length,
+    items_unit: 'steps',
+    needs_you: body.status === 'waiting for her' ? 1 : 0,
+  };
+}
 /**
  * The run ids the e2e specs open at `/runs/{id}`, whose SSR existence read reaches this stub
  * (story 2-7, 2026-12-14: the run page answers a real 404 for a run the backend does not
@@ -1061,6 +1087,11 @@ createServer(async (request, response) => {
             round: 1,
             template_name: 'initiative-hub-epic',
             template_version: 1,
+            cost_usd: '1.250000',
+            cost_partial_n: null,
+            cost_partial_m: null,
+            workflow: 2,
+            wall_clock_seconds: 1260,
           },
         ],
       });
@@ -1109,6 +1140,7 @@ createServer(async (request, response) => {
       }));
       body.sessions = [];
     }
+    body.totals = detailTotals(body);
     send(response, 200, JSON_TYPE, JSON.stringify(body));
     return;
   }

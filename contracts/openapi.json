@@ -2116,6 +2116,39 @@
       },
       "DetailRunOut": {
         "properties": {
+          "cost_partial_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Partial M"
+          },
+          "cost_partial_n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Partial N"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
           "created_at": {
             "title": "Created At",
             "type": "string"
@@ -2152,6 +2185,21 @@
           "template_version": {
             "title": "Template Version",
             "type": "integer"
+          },
+          "wall_clock_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wall Clock Seconds"
+          },
+          "workflow": {
+            "title": "Workflow",
+            "type": "integer"
           }
         },
         "required": [
@@ -2161,7 +2209,12 @@
           "round",
           "position",
           "status",
-          "created_at"
+          "created_at",
+          "workflow",
+          "wall_clock_seconds",
+          "cost_usd",
+          "cost_partial_n",
+          "cost_partial_m"
         ],
         "title": "DetailRunOut",
         "type": "object"
@@ -4513,6 +4566,9 @@
             "title": "Step",
             "type": "string"
           },
+          "totals": {
+            "$ref": "#/components/schemas/InitiativeTotalsOut"
+          },
           "updated_at": {
             "title": "Updated At",
             "type": "string"
@@ -4570,7 +4626,8 @@
           "current_step",
           "last_opened_at",
           "owners",
-          "sessions"
+          "sessions",
+          "totals"
         ],
         "title": "InitiativeDetailOut",
         "type": "object"
@@ -4822,6 +4879,69 @@
           "workflow_count"
         ],
         "title": "InitiativeTagOut",
+        "type": "object"
+      },
+      "InitiativeTotalsOut": {
+        "description": "The initiative's money and counts, computed in the back end (ARCH-1).",
+        "properties": {
+          "by_workflow": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowCostOut"
+            },
+            "title": "By Workflow",
+            "type": "array"
+          },
+          "cost_partial_runs": {
+            "title": "Cost Partial Runs",
+            "type": "integer"
+          },
+          "cost_unrecorded_runs": {
+            "title": "Cost Unrecorded Runs",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "items_done": {
+            "title": "Items Done",
+            "type": "integer"
+          },
+          "items_total": {
+            "title": "Items Total",
+            "type": "integer"
+          },
+          "items_unit": {
+            "enum": [
+              "stories",
+              "steps"
+            ],
+            "title": "Items Unit",
+            "type": "string"
+          },
+          "needs_you": {
+            "title": "Needs You",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cost_usd",
+          "cost_unrecorded_runs",
+          "cost_partial_runs",
+          "by_workflow",
+          "items_done",
+          "items_total",
+          "items_unit",
+          "needs_you"
+        ],
+        "title": "InitiativeTotalsOut",
         "type": "object"
       },
       "InputDeclOut": {
@@ -10786,6 +10906,37 @@
           "harness_versions"
         ],
         "title": "VersionOut",
+        "type": "object"
+      },
+      "WorkflowCostOut": {
+        "description": "One shown workflow's share of the initiative's cost, every round.",
+        "properties": {
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "partial_runs": {
+            "title": "Partial Runs",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "position",
+          "cost_usd",
+          "partial_runs"
+        ],
+        "title": "WorkflowCostOut",
         "type": "object"
       },
       "WorkflowFileOut": {

@@ -2214,6 +2214,12 @@ export interface components {
         };
         /** DetailRunOut */
         DetailRunOut: {
+            /** Cost Partial M */
+            cost_partial_m: number | null;
+            /** Cost Partial N */
+            cost_partial_n: number | null;
+            /** Cost Usd */
+            cost_usd: string | null;
             /** Created At */
             created_at: string;
             /**
@@ -2234,6 +2240,10 @@ export interface components {
             template_name: string;
             /** Template Version */
             template_version: number;
+            /** Wall Clock Seconds */
+            wall_clock_seconds: number | null;
+            /** Workflow */
+            workflow: number;
         };
         /** DetailStepOut */
         DetailStepOut: {
@@ -2997,6 +3007,7 @@ export interface components {
             status: "running" | "waiting for her" | "done" | "failed" | "cancelled";
             /** Step */
             step: string;
+            totals: components["schemas"]["InitiativeTotalsOut"];
             /** Updated At */
             updated_at: string;
             /** Workflow */
@@ -3108,6 +3119,31 @@ export interface components {
             step: string | null;
             /** Workflow Count */
             workflow_count: number;
+        };
+        /**
+         * InitiativeTotalsOut
+         * @description The initiative's money and counts, computed in the back end (ARCH-1).
+         */
+        InitiativeTotalsOut: {
+            /** By Workflow */
+            by_workflow: components["schemas"]["WorkflowCostOut"][];
+            /** Cost Partial Runs */
+            cost_partial_runs: number;
+            /** Cost Unrecorded Runs */
+            cost_unrecorded_runs: number;
+            /** Cost Usd */
+            cost_usd: string | null;
+            /** Items Done */
+            items_done: number;
+            /** Items Total */
+            items_total: number;
+            /**
+             * Items Unit
+             * @enum {string}
+             */
+            items_unit: "stories" | "steps";
+            /** Needs You */
+            needs_you: number;
         };
         /**
          * InputDeclOut
@@ -5207,6 +5243,18 @@ export interface components {
             harness_versions: components["schemas"]["HarnessVersions"];
             /** Kit Version */
             kit_version: string | null;
+        };
+        /**
+         * WorkflowCostOut
+         * @description One shown workflow's share of the initiative's cost, every round.
+         */
+        WorkflowCostOut: {
+            /** Cost Usd */
+            cost_usd: string | null;
+            /** Partial Runs */
+            partial_runs: number;
+            /** Position */
+            position: number;
         };
         /** WorkflowFileOut */
         WorkflowFileOut: {

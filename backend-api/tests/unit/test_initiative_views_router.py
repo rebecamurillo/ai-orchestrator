@@ -10,12 +10,15 @@ import pytest
 from fastapi import FastAPI
 
 from orchestrator.api.providers_initiatives import initiative_read_ports
+from orchestrator.api.providers_metrics import metrics_query_ports
 from orchestrator.api.routers import initiatives as initiative_router
 from orchestrator.application.use_cases.initiative_views import InitiativeReadPorts
+from orchestrator.application.use_cases.metrics_read import MetricsQueryPorts
 from orchestrator.domain.ids import new_id
 from orchestrator.infrastructure.settings import Settings
 from orchestrator.main import create_app
 from tests.unit.application.initiative_read_world import NOW, ReadWorld, a_project, sequence
+from tests.unit.test_initiative_totals import Metered
 
 HTTP_OK = 200
 HTTP_NOT_FOUND = 404
@@ -31,6 +34,11 @@ class Harness:
         self.token = env["ORCHESTRATOR_TOKEN"]
         self.app: FastAPI = create_app(Settings())
         self.app.dependency_overrides[initiative_read_ports] = self._ports
+        # orchestrator-ui-rebuild 3-1, 2026-12-14: the detail read reads run costs (ARCH-1).
+        self.app.dependency_overrides[metrics_query_ports] = self._metrics
+
+    def _metrics(self) -> MetricsQueryPorts:
+        return Metered(self.world).ports
 
     def _ports(self) -> InitiativeReadPorts:
         return self.world.ports
