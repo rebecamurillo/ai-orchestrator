@@ -11,7 +11,7 @@ interface Props {
   onAnswer: () => void;
 }
 
-function Action({
+export function StateAction({
   block,
   onSignal,
   onAnswer,
@@ -98,7 +98,7 @@ export default function RunStateBlock({ detail, now, onSignal, onAnswer }: Props
         ) : null}
       </div>
       <div className="rp-state-act">
-        <Action block={block} onSignal={onSignal} onAnswer={onAnswer} />
+        <StateAction block={block} onSignal={onSignal} onAnswer={onAnswer} />
       </div>
     </section>
   );

@@ -46,3 +46,22 @@ test('workspace renders totals from the stub', async ({ page, request }) => {
   await page.goto(`/initiatives/${BUILD_STOP}`);
   await expect(page.getByTestId('initiative-page')).toBeVisible();
 });
+
+/** orchestrator-ui-rebuild 3-2 (AC4): the beta.7 address opens the workspace with its workflow
+ * selected; with no parameter the current workflow is selected. */
+test('the initiative address opens the workspace at its workflow', async ({ page }) => {
+  await page.goto(`/initiatives/${BUILD_STOP}?workflow=2`);
+  await expect(page.getByTestId('initiative-page').getByRole('heading', { level: 1 })).toHaveText(
+    'familio-dessin-v2',
+  );
+  await expect(page.getByTestId('ws-state')).toBeVisible();
+  await expect(page.getByTestId('ini-workflow-build')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.goto('/initiatives/0193a000-0000-7000-8000-0000000000f1');
+  await expect(page.getByTestId('initiative-page').getByRole('heading', { level: 1 })).toHaveText(
+    'familio-dessin-v2',
+  );
+  await expect(page.getByTestId('ws-state')).toBeVisible();
+  await expect(page.getByTestId('ini-workflow-spec')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('ini-workflow-build')).toHaveAttribute('aria-pressed', 'false');
+});

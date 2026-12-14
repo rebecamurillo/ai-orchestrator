@@ -29,7 +29,7 @@ export function showNow(status: InitiativeDetail['status']): boolean {
   return status !== 'done' && status !== 'cancelled';
 }
 
-function attentionSuffix(d: InitiativeDetail): string {
+export function attentionSuffix(d: InitiativeDetail): string {
   if (d.reason) return ` · ${d.reason}`;
   if (d.attention === 'your_turn') return ' · your turn';
   if (d.attention === 'answering' || d.attention === 'queued') return ' · agent answering';

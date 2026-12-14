@@ -36,27 +36,34 @@ test('Start now opens its confirmation and Escape closes it', async ({ page }) =
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-/** Story 11.4: the cancel confirmation lists what is removed and closes once confirmed. */
+/** Story 11.4: the cancel confirmation lists what is removed and closes once confirmed.
+ * Revised orchestrator-ui-rebuild 3-2, 2026-12-14: the typed dialog (EXPERIENCE § 4.8, § 5). */
 test('Cancel initiative lists four lines and confirms', async ({ page }) => {
   await page.goto('/initiatives/0193a000-0000-7000-8000-0000000000f1');
   await page.getByTestId('ini-cancel').click();
-  const plane = page.getByRole('dialog');
-  await expect(plane).toContainText('CANCEL INITIATIVE');
-  await expect(plane.locator('li')).toHaveCount(4);
-  await page.getByTestId('ini-cancel-confirm').click();
+  const dialog = page.getByRole('dialog', { name: 'Cancel initiative' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('li')).toHaveCount(4);
+  const confirm = page.getByTestId('ini-cancel-confirm');
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel('type familio-dessin-v2 to confirm').fill('familio-dessin-v2');
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-/** Story 11.5: a merge conflict states itself and takes a message on the merge step. */
+/** Story 11.5: a merge conflict states itself and takes a message on the merge step.
+ * Revised orchestrator-ui-rebuild 3-2, 2026-12-14: the stop is said in the state block. */
 test('a merge conflict shows its banner and the message box', async ({ page }) => {
   await page.goto('/initiatives/0193a000-0000-7000-8000-0000000000f2');
-  await expect(page.getByTestId('ini-stop')).toContainText(
+  await expect(page.getByTestId('ws-state')).toContainText(
     'merge conflict · planning/decision-log.md',
   );
   await expect(page.getByTestId('ini-message')).toBeVisible();
 });
 
-/** Story 11.5: the missing-budget stop takes a number and starts the build. */
+/** Story 11.5: the missing-budget stop takes a number and starts the build.
+ * Revised orchestrator-ui-rebuild 3-2, 2026-12-14: the stop is answered in the state block. */
 test('the budget stop enables on a value and saves without an error', async ({ page }) => {
   await page.goto('/initiatives/0193a000-0000-7000-8000-0000000000f3?workflow=2');
   const set = page.getByTestId('ini-budget-set');
@@ -64,7 +71,7 @@ test('the budget stop enables on a value and saves without an error', async ({ p
   await page.getByTestId('ini-budget').fill('60');
   await expect(set).toBeEnabled();
   await set.click();
-  await expect(page.getByTestId('ini-stop').getByRole('alert')).toHaveCount(0);
+  await expect(page.getByTestId('ws-state').getByRole('alert')).toHaveCount(0);
 });
 
 /** Story 11.6: a build stopped on verify is reopened on a spec step. */

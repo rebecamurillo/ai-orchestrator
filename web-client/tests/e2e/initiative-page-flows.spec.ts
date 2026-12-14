@@ -25,15 +25,18 @@ async function rewriteDetail(page: Page, id: string, edit: (d: Detail) => void):
   });
 }
 
+/** Revised orchestrator-ui-rebuild 3-2, 2026-12-14: the workspace header and state block. */
 test('the header and track read the current position', async ({ page }) => {
   await page.goto(`/initiatives/${SPEC_STOP}`);
-  const header = page.getByTestId('ini-header');
-  await expect(header.getByRole('link', { name: 'initiatives' })).toHaveAttribute(
+  const crumb = page.getByRole('navigation', { name: 'Breadcrumb' });
+  await expect(crumb.getByRole('link', { name: 'Initiatives' })).toHaveAttribute(
     'href',
     '/initiatives',
   );
-  await expect(header.getByRole('heading', { level: 1 })).toHaveText('familio-dessin-v2');
-  await expect(header).toContainText('workflow 1 of 2 · spec · step 3 of 6');
+  await expect(page.getByTestId('initiative-page').getByRole('heading', { level: 1 })).toHaveText(
+    'familio-dessin-v2',
+  );
+  await expect(page.getByTestId('ws-state')).toContainText('workflow 1 of 2 · spec —');
   await expect(page.getByTestId('ini-workflow-spec')).toContainText('NOW');
   await expect(page.getByTestId('ini-workflow-spec')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('ini-workflow-build')).not.toContainText('NOW');
@@ -68,6 +71,7 @@ test('Start now posts start-next with the parked Run sequence', async ({ page })
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+/** Revised orchestrator-ui-rebuild 3-2, 2026-12-14: the typed dialog, opened by ini-cancel. */
 test('Escape on the cancel confirmation keeps the initiative', async ({ page }) => {
   const cancels: string[] = [];
   page.on('request', (r) => {
@@ -75,10 +79,11 @@ test('Escape on the cancel confirmation keeps the initiative', async ({ page }) 
   });
   await page.goto(`/initiatives/${SPEC_STOP}`);
   await page.getByTestId('ini-cancel').click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Cancel initiative' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByTestId('ini-cancel')).toBeVisible();
+  await expect(page.getByTestId('ini-cancel')).toBeFocused();
   expect(cancels).toEqual([]);
 });
 
@@ -108,6 +113,7 @@ test('Escape on the reopen modal sends nothing', async ({ page }) => {
   expect(reopens).toEqual([]);
 });
 
+/** Revised orchestrator-ui-rebuild 3-2, 2026-12-14: the stop and Restart step in the state block. */
 test('a failed turn shows the red banner and Restart step retries the session', async ({
   page,
 }) => {
@@ -118,36 +124,40 @@ test('a failed turn shows the red banner and Restart step retries the session', 
     if (last) Object.assign(last, { status: 'failed', failure_reason: 'harness exited 1' });
   });
   await page.goto(`/initiatives/${SPEC_STOP}`);
-  await expect(page.getByTestId('ini-stop')).toContainText('harness exited 1');
+  const block = page.getByTestId('ws-state');
+  await expect(block).toContainText('harness exited 1');
   const posted = page.waitForRequest(
     (r) => r.method() === 'POST' && r.url().endsWith(`/api/runs/${SPEC_RUN}/session/retry`),
   );
-  await page.getByTestId('ini-restart').click();
+  await block.getByTestId('ini-restart').click();
   await posted;
 });
 
+/** Revised orchestrator-ui-rebuild 3-2, 2026-12-14: the cancelled line is the state block's. */
 test('a cancelled initiative renders no control that writes', async ({ page }) => {
   await rewriteDetail(page, SPEC_STOP, (d) => {
     Object.assign(d, { status: 'cancelled', cancelled_at: '2026-11-25T10:00:00Z' });
   });
   await page.goto(`/initiatives/${SPEC_STOP}`);
-  await expect(page.getByTestId('ini-header')).toContainText('cancelled at ux');
+  await expect(page.getByTestId('ws-state')).toContainText('cancelled at ux');
   await expect(page.getByTestId('ini-workflows')).not.toContainText('NOW');
   await expect(page.getByTestId('ini-cancel')).toHaveCount(0);
   await expect(page.getByTestId('ini-force-plan')).toHaveCount(0);
   await expect(page.getByTestId('ini-message')).toHaveCount(0);
 });
 
+/** Revised orchestrator-ui-rebuild 3-2, 2026-12-14: the merge date is the state block's. */
 test('a done initiative reads its merge date and offers no cancel', async ({ page }) => {
   await rewriteDetail(page, SPEC_STOP, (d) => {
     Object.assign(d, { status: 'done', pr_merged_at: '2026-11-25T10:00:00Z' });
   });
   await page.goto(`/initiatives/${SPEC_STOP}`);
-  await expect(page.getByTestId('ini-header')).toContainText(
-    'done · pull request merged 2026-11-25',
-  );
+  const block = page.getByTestId('ws-state');
+  await expect(block).toContainText('done · pull request merged 2026-11-25');
   await expect(page.getByTestId('ini-cancel')).toHaveCount(0);
-  await expect(page.getByTestId('ini-stop')).toHaveCount(0);
+  await expect(block.getByTestId('ini-restart')).toHaveCount(0);
+  await expect(block.getByTestId('ini-budget')).toHaveCount(0);
+  await expect(block.getByTestId('ini-reopen')).toHaveCount(0);
 });
 
 test('a refused detail read shows the failed fetch with a retry', async ({ page }) => {

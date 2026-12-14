@@ -1,0 +1,67 @@
+/* Initiative workspace frame (orchestrator-ui-rebuild epic 3; EXPERIENCE § 5,
+   mockups/workspace.html). The header, state block and dialog reuse run-page.css. */
+
+.ws-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.ws-head .rp-crumb [aria-current='page'] {
+  font-family: var(--font-mono);
+  color: var(--color-text);
+}
+
+.ws-project {
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.ws-state-pos {
+  color: var(--color-text-secondary);
+}
+
+.ws-totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-6);
+  padding: 0 var(--space-2);
+  font-size: var(--type-meta);
+  line-height: var(--type-meta-line);
+  color: var(--color-text-secondary);
+}
+
+.ws-total {
+  position: relative;
+}
+
+.ws-total-cost {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-text);
+  cursor: default;
+  text-decoration: underline dotted var(--color-line-strong);
+}
+
+.ws-shares {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: calc(100% + var(--space-2));
+  z-index: 20;
+  min-width: 240px;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  list-style: none;
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.ws-total-cost:hover + .ws-shares,
+.ws-total:focus-within .ws-shares {
+  display: block;
+}
