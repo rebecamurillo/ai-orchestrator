@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-/** Story 11.1 smoke: `/initiatives/{id}` shows the track, the strip and the current step. */
+/** Story 11.1 smoke: `/initiatives/{id}` shows the track, the strip and the current step.
+ * Revised orchestrator-ui-rebuild 3-3, 2026-12-14: the steps are listed in the map. */
 test('the Initiative page shows the workflow track and the steps strip', async ({ page }) => {
   await page.goto('/initiatives/0193a000-0000-7000-8000-0000000000f1');
   await expect(page.getByTestId('ini-workflows')).toBeVisible();
-  await expect(page.getByTestId('ini-steps')).toBeVisible();
+  await expect(page.getByTestId('ini-workflows').getByTestId('ws-steps-1')).toBeVisible();
   await expect(page.getByTestId('ini-step-ux')).toHaveAttribute('aria-current', 'step');
 });
 
@@ -19,9 +20,11 @@ test('a sent message shows queued behind the running turn', async ({ page }) => 
   ).toBeVisible();
 });
 
-/** Story 11.3: a file of the right column opens read-only in the artifact modal. */
+/** Story 11.3: a file of the right column opens read-only in the artifact modal.
+ * Revised orchestrator-ui-rebuild 3-3, 2026-12-14: Files opens from the map into the main area. */
 test('a file opens read-only from the right column', async ({ page }) => {
   await page.goto('/initiatives/0193a000-0000-7000-8000-0000000000f1');
+  await page.getByTestId('ws-map-files').click();
   await page.getByTestId('ini-files').getByTestId('ini-file').click();
   await expect(page.getByTestId('wf-artifact-modal')).toBeVisible();
   await expect(page.getByTestId('wf-artifacts-edit')).toHaveCount(0);

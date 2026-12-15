@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { RunDetailOut } from '../../lib/run/detail';
 import { HISTORY_PAGE, historyFooter, historyRows } from '../../lib/run/history-tab';
 import type { ReadFailure } from '../../lib/run/read-failed';
+import HistoryRow from './HistoryRow';
 import ReadFailed from './ReadFailed';
 
 interface Props {
@@ -38,11 +39,7 @@ export default function HistoryTab({ detail, failure, onReadAgain }: Props) {
           </thead>
           <tbody>
             {shown.map((row) => (
-              <tr key={row.id} data-row={row.id}>
-                <td className="rp-history-time">{row.time}</td>
-                <td className={row.you ? 'rp-you' : undefined}>{row.who}</td>
-                <td>{row.event}</td>
-              </tr>
+              <HistoryRow key={row.id} row={row} />
             ))}
           </tbody>
         </table>

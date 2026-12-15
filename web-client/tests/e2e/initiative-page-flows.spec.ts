@@ -25,7 +25,8 @@ async function rewriteDetail(page: Page, id: string, edit: (d: Detail) => void):
   });
 }
 
-/** Revised orchestrator-ui-rebuild 3-2, 2026-12-14: the workspace header and state block. */
+/** Revised orchestrator-ui-rebuild 3-2, 2026-12-14: the workspace header and state block.
+ * Revised orchestrator-ui-rebuild 3-3, 2026-12-14: the current step is marked in the map. */
 test('the header and track read the current position', async ({ page }) => {
   await page.goto(`/initiatives/${SPEC_STOP}`);
   const crumb = page.getByRole('navigation', { name: 'Breadcrumb' });
@@ -37,9 +38,12 @@ test('the header and track read the current position', async ({ page }) => {
     'familio-dessin-v2',
   );
   await expect(page.getByTestId('ws-state')).toContainText('workflow 1 of 2 · spec —');
-  await expect(page.getByTestId('ini-workflow-spec')).toContainText('NOW');
+  await expect(page.getByTestId('ws-steps-1').getByTestId('ini-step-ux')).toHaveAttribute(
+    'aria-current',
+    'step',
+  );
   await expect(page.getByTestId('ini-workflow-spec')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('ini-workflow-build')).not.toContainText('NOW');
+  await expect(page.getByTestId('ini-workflow-build').locator('[aria-current]')).toHaveCount(0);
 });
 
 test('a past step opens read-only and the current step keeps its mark', async ({ page }) => {
@@ -51,12 +55,14 @@ test('a past step opens read-only and the current step keeps its mark', async ({
   await expect(page.getByTestId('ini-step-product')).not.toHaveAttribute('aria-current', 'step');
 });
 
+/** Revised orchestrator-ui-rebuild 3-3, 2026-12-14: the map lists each workflow's steps. */
 test('?workflow=2 selects the auto workflow and links its Run page (story 7, 2026-12-14)', async ({
   page,
 }) => {
   await page.goto(`/initiatives/${BUILD_STOP}?workflow=2`);
   await expect(page.getByTestId('ini-workflow-build')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('ini-steps')).toHaveCount(0);
+  await expect(page.getByTestId('ws-steps-2')).toHaveCount(0);
+  await expect(page.getByTestId('ws-steps-1')).toBeVisible();
   await expect(page.getByTestId('ini-open-workflow')).toHaveAttribute('href', `/runs/${BUILD_RUN}`);
 });
 
@@ -133,14 +139,15 @@ test('a failed turn shows the red banner and Restart step retries the session', 
   await posted;
 });
 
-/** Revised orchestrator-ui-rebuild 3-2, 2026-12-14: the cancelled line is the state block's. */
+/** Revised orchestrator-ui-rebuild 3-2, 2026-12-14: the cancelled line is the state block's.
+ * Revised orchestrator-ui-rebuild 3-3, 2026-12-14: no current-step mark in the map. */
 test('a cancelled initiative renders no control that writes', async ({ page }) => {
   await rewriteDetail(page, SPEC_STOP, (d) => {
     Object.assign(d, { status: 'cancelled', cancelled_at: '2026-11-25T10:00:00Z' });
   });
   await page.goto(`/initiatives/${SPEC_STOP}`);
   await expect(page.getByTestId('ws-state')).toContainText('cancelled at ux');
-  await expect(page.getByTestId('ini-workflows')).not.toContainText('NOW');
+  await expect(page.getByTestId('ini-step-ux')).not.toHaveAttribute('aria-current', 'step');
   await expect(page.getByTestId('ini-cancel')).toHaveCount(0);
   await expect(page.getByTestId('ini-force-plan')).toHaveCount(0);
   await expect(page.getByTestId('ini-message')).toHaveCount(0);

@@ -1,7 +1,8 @@
 /**
  * The initiative workspace (orchestrator-ui-rebuild epic 3; EXPERIENCE § 5): header, state
  * block and totals line from `GET /initiatives/{id}`, the current workflow's run from
- * `GET /runs/{id}/detail`, both re-read on the one `$poll` loop, then the interim body. Only the
+ * `GET /runs/{id}/detail`, both re-read on the one `$poll` loop, then the map, the run bar and
+ * the main area (the interim body until story 4 mounts the run body). Only the
  * initiative read records the visit, with `opened=true` until one answer lands; the run read
  * never does (ARCHITECTURE.md § 5 "Opened marks"). A failed run read keeps the page.
  */
@@ -11,13 +12,19 @@ import { useStore } from '@nanostores/react';
 import { api } from '../api/client';
 import type { components } from '../api/schema';
 import FailedFetch from '../components/FailedFetch';
-import ForceStartModal from '../components/initiative/ForceStartModal';
-import InitiativeBody from '../components/initiative/InitiativeBody';
-import ReopenStepModal from '../components/initiative/ReopenStepModal';
 import { refusal } from '../components/run-page/run-page-actions';
-import CancelInitiativeDialog from '../components/workspace/CancelInitiativeDialog';
+import RunBar from '../components/workspace/RunBar';
 import TotalsLine from '../components/workspace/TotalsLine';
+import useHistoryCount from '../components/workspace/useHistoryCount';
+import useMapRun from '../components/workspace/useMapRun';
 import WorkspaceHeader from '../components/workspace/WorkspaceHeader';
+import WorkspaceMain from '../components/workspace/WorkspaceMain';
+import WorkspaceMap, { type WorkspaceView } from '../components/workspace/WorkspaceMap';
+import WorkspaceModals, {
+  type ForceValues,
+  type ModalKind,
+  type ReopenValues,
+} from '../components/workspace/WorkspaceModals';
 import WorkspaceStateBlock from '../components/workspace/WorkspaceStateBlock';
 import { forceParkSeq, forceTarget } from '../lib/initiative/actions';
 import {
@@ -32,8 +39,10 @@ import {
   specWorkflow,
   type ReopenOrigin,
 } from '../lib/initiative/reopen';
+import { workflowOfRun, workflowRuns } from '../lib/initiative/workflow-runs';
 import type { RunDetailOut } from '../lib/run/detail';
 import { signalBody, signalsRequestPath, withStop, type SignalKind } from '../lib/run/signals';
+import { epicRows, notStartedSentence, runBarView, workflowSelection } from '../lib/workspace/map';
 import { workspaceBlock } from '../lib/workspace/state-block';
 import { $poll, configurePolling, forceTick, stopPolling } from '../stores/poll';
 import '../styles/initiatives.css';
@@ -45,19 +54,6 @@ type ProblemDetail = components['schemas']['ProblemDetail'];
 interface Props {
   initiativeId: string;
   initialWorkflow: number | null;
-}
-
-interface ForceValues {
-  current: string;
-  next: string;
-  parkSeq: number;
-  workflow: string;
-  nextWorkflow: string | null;
-}
-
-interface ReopenValues {
-  origin: ReopenOrigin;
-  runId: string | null;
 }
 
 type Phase = { kind: 'loading' } | { kind: 'ready' } | { kind: 'error'; status: number | null };
@@ -76,7 +72,8 @@ export default function Workspace({ initiativeId, initialWorkflow }: Props) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [problem, setProblem] = useState<ProblemDetail | null>(null);
   // A poll never closes an open modal: the values are captured when it opens.
-  const [modal, setModal] = useState<'force' | 'cancel' | 'reopen' | null>(null);
+  const [modal, setModal] = useState<ModalKind>(null);
+  const [view, setView] = useState<WorkspaceView>({ kind: 'workflow' });
   const forceRef = useRef<ForceValues | null>(null);
   const reopenRef = useRef<ReopenValues | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -85,6 +82,8 @@ export default function Workspace({ initiativeId, initialWorkflow }: Props) {
   const mountedTickRef = useRef(pollTick);
   // A Retry after a failed load must still record the view, so `opened` rides until one answer lands.
   const loadedRef = useRef(false);
+  const historyTotal = useHistoryCount(initiativeId);
+  const mapRun = useMapRun(detail?.workflows.find((w) => w.position === selection?.position));
 
   async function fetchRun(runId: string | null, seq: number, fast: boolean): Promise<void> {
     if (runId === null) {
@@ -223,6 +222,23 @@ export default function Workspace({ initiativeId, initialWorkflow }: Props) {
     </button>
   );
   const block = workspaceBlock(d, currentRun, new Date());
+  const groups = workflowRuns(d);
+  const opened = view.kind === 'run' ? view.runId : null;
+  const bar = runBarView(d, groups, { position: selection.position, runId: opened });
+  const summary = reopenPlacement(d, selection.position) === 'summary';
+  const summaryReopen = summary ? reopenButton('build') : undefined;
+
+  function select(next: Selection): void {
+    setSelection(next);
+    setView({ kind: 'workflow' });
+    window.history.replaceState(null, '', `?workflow=${next.position}`);
+  }
+
+  function openRun(runId: string): void {
+    const position = workflowOfRun(groups, runId);
+    if (position !== null) select(workflowSelection(d, position));
+    setView({ kind: 'run', runId });
+  }
 
   return (
     <div className="ws-page" data-testid="initiative-page">
@@ -242,34 +258,42 @@ export default function Workspace({ initiativeId, initialWorkflow }: Props) {
         </p>
       ) : null}
       <TotalsLine detail={d} now={new Date()} />
-      <InitiativeBody
-        detail={d}
-        selection={selection}
-        onSelect={setSelection}
-        onForce={openForce}
-        reopen={
-          reopenPlacement(d, selection.position) === 'summary' ? reopenButton('build') : undefined
-        }
-      />
-      {modal === 'force' && forceRef.current ? (
-        <ForceStartModal
-          initiativeId={d.id}
-          slug={d.slug}
-          {...forceRef.current}
-          onClose={() => setModal(null)}
-        />
-      ) : null}
-      {modal === 'reopen' && reopenRef.current ? (
-        <ReopenStepModal
+      <div className="ws-body">
+        <WorkspaceMap
           detail={d}
-          {...reopenRef.current}
-          onClose={() => setModal(null)}
-          onReopened={reopened}
+          groups={groups}
+          selection={selection}
+          view={view}
+          epics={mapRun ? epicRows(mapRun.stories, mapRun.status, mapRun.epics) : []}
+          historyTotal={historyTotal}
+          onSelectWorkflow={select}
+          onSelectStep={select}
+          onForce={openForce}
+          onOpen={setView}
         />
-      ) : null}
-      {modal === 'cancel' ? (
-        <CancelInitiativeDialog detail={d} opener={cancelRef} onClose={() => setModal(null)} />
-      ) : null}
+        <div className="ws-maincol">
+          <RunBar key={selection.position} view={bar} onOpenRun={openRun} />
+          <WorkspaceMain
+            detail={d}
+            selection={selection}
+            view={view}
+            runId={bar.run?.id ?? null}
+            notStarted={notStartedSentence(d, selection.position)}
+            onSelect={setSelection}
+            onOpenRun={openRun}
+            reopen={summaryReopen}
+          />
+        </div>
+      </div>
+      <WorkspaceModals
+        detail={d}
+        modal={modal}
+        force={forceRef.current}
+        reopen={reopenRef.current}
+        cancelRef={cancelRef}
+        onClose={() => setModal(null)}
+        onReopened={reopened}
+      />
     </div>
   );
 }

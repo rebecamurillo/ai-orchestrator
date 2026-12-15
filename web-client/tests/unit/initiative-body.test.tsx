@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
-/** The workspace's interim body (orchestrator-ui-rebuild 3-2): the old page's body, moved. */
+/**
+ * The workspace's interim body (orchestrator-ui-rebuild 3-2): the old page's body, moved.
+ * Revised orchestrator-ui-rebuild 3-3, 2026-12-14: the track, the steps strip and the aside moved
+ * to the map, the run bar and the main-area Files (EXPERIENCE § 5); their assertions now live in
+ * `workspace-map.test.tsx` and `workspace-island.test.tsx`.
+ */
 import { createElement } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { GET, POST } = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }));
@@ -19,27 +24,25 @@ afterEach(cleanup);
 
 function mount(selection: Selection, d: Detail = detail(), reopen?: string) {
   const onSelect = vi.fn();
-  const onForce = vi.fn();
   render(
     createElement(InitiativeBody, {
       detail: d,
       selection,
       onSelect,
-      onForce,
       reopen: reopen ? createElement('button', { 'data-testid': 'slot' }, reopen) : undefined,
     }),
   );
-  return { onSelect, onForce };
+  return { onSelect };
 }
 
 describe('InitiativeBody', () => {
   it('an interactive selection: the track, the steps strip, the conversation, the aside', () => {
+    // orchestrator-ui-rebuild 3-3, 2026-12-14: track, strip and files are the map's now.
     mount({ position: 1, stepId: 'ux' });
-    expect(screen.getByTestId('ini-workflows')).toBeTruthy();
-    expect(screen.getByTestId('ini-steps')).toBeTruthy();
-    expect(screen.getByTestId('ini-step-ux').getAttribute('aria-current')).toBe('step');
     expect(screen.getByTestId('ini-conversation')).toBeTruthy();
-    expect(screen.getByTestId('ini-files')).toBeTruthy();
+    expect(screen.queryByTestId('ini-workflows')).toBeNull();
+    expect(screen.queryByTestId('ini-steps')).toBeNull();
+    expect(screen.queryByTestId('ini-files')).toBeNull();
   });
 
   it('an auto selection: the summary with the reopen it is given, no strip', async () => {
@@ -56,23 +59,22 @@ describe('InitiativeBody', () => {
   });
 
   it('a track click selects the workflow, with the current step on the current one', () => {
-    const { onSelect } = mount({ position: 1, stepId: 'ux' });
-    fireEvent.click(screen.getByTestId('ini-workflow-build'));
-    expect(onSelect).toHaveBeenLastCalledWith({ position: 2, stepId: null });
-    fireEvent.click(screen.getByTestId('ini-workflow-spec'));
-    expect(onSelect).toHaveBeenLastCalledWith({ position: 1, stepId: 'ux' });
-    fireEvent.click(screen.getByTestId('ini-step-product'));
-    expect(onSelect).toHaveBeenLastCalledWith({ position: 1, stepId: 'product' });
+    // orchestrator-ui-rebuild 3-3, 2026-12-14: workflow and step selection moved to WorkspaceMap
+    // (asserted in workspace-map.test.tsx); the body renders no workflow or step control.
+    mount({ position: 1, stepId: 'ux' });
+    expect(document.querySelector('[data-testid^="ini-workflow-"]')).toBeNull();
+    expect(document.querySelector('[data-testid^="ini-step-"]')).toBeNull();
   });
 
   it('Start now calls onForce on the current workflow only', () => {
+    // orchestrator-ui-rebuild 3-3, 2026-12-14: Start now moved to WorkspaceMap
+    // (asserted in workspace-map.test.tsx); the body renders no force control.
     const d = detail();
     d.workflows[0].steps = d.workflows[0].steps.map((s) =>
       s.id === 'ux' ? { ...s, park_kind: 'conversation', park_seq: 7 } : s,
     );
-    const { onForce } = mount({ position: 1, stepId: 'ux' }, d);
-    fireEvent.click(screen.getByTestId('ini-force-plan'));
-    expect(onForce).toHaveBeenCalledTimes(1);
+    mount({ position: 1, stepId: 'ux' }, d);
+    expect(document.querySelector('[data-testid^="ini-force-"]')).toBeNull();
   });
 
   it('an automatic step shows its line and log link', () => {

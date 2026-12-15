@@ -242,3 +242,115 @@ describe('Workspace actions', () => {
     expect(screen.getByTestId('ws-state').contains(screen.getByTestId('ini-reopen'))).toBe(false);
   });
 });
+
+describe('Workspace map and run bar (orchestrator-ui-rebuild 3-3)', () => {
+  const EARLIER = '0193a000-0000-7000-8000-0000000000e1';
+  const runOf = (id: string, wf: number, created_at: string) => ({
+    id,
+    workflow: wf,
+    position: wf - 1,
+    round: 1,
+    created_at,
+    status: 'done',
+    template_name: 't',
+    template_version: 1,
+    cost_usd: '2.00',
+    cost_partial_n: null,
+    cost_partial_m: null,
+    wall_clock_seconds: 60,
+  });
+
+  it('AC13: a map click presses the item, writes ?workflow= and Files opens the files view', async () => {
+    const replace = vi.spyOn(window.history, 'replaceState');
+    serve(detail(), ok(null));
+    mount();
+    await waitFor(() => expect(screen.getByTestId('ini-workflow-build')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('ini-workflow-build'));
+    const build = screen.getByTestId('ini-workflow-build');
+    expect(build.getAttribute('aria-pressed')).toBe('true');
+    expect(build.getAttribute('data-selected')).toBe('true');
+    expect(screen.getByTestId('ini-workflow-spec').getAttribute('aria-pressed')).toBe('false');
+    expect(replace).toHaveBeenLastCalledWith(null, '', '?workflow=2');
+    expect(window.location.search).toBe('?workflow=2');
+    fireEvent.click(screen.getByTestId('ini-step-product'));
+    expect(replace).toHaveBeenLastCalledWith(null, '', '?workflow=1');
+    expect(screen.getByTestId('ini-conversation')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('ws-map-files'));
+    expect(screen.getByTestId('ws-main').contains(screen.getByTestId('ini-files'))).toBe(true);
+    expect(screen.getByTestId('ws-map-files').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByTestId('ini-workflow-spec'));
+    expect(screen.queryByTestId('ini-files')).toBeNull();
+    replace.mockRestore();
+  });
+
+  it("opening an earlier run sets the main area's run and the run bar", async () => {
+    const d = detail({
+      workflows: [
+        workflow('spec', 1, { run_id: RUN_ID, status: 'needs_you' }),
+        workflow('build', 2, { type: 'auto' }),
+      ],
+      runs: [
+        runOf(RUN_ID, 1, '2026-11-22T10:00:00Z'),
+        runOf(EARLIER, 1, '2026-11-20T10:00:00Z'),
+      ] as never,
+    });
+    serve(d, { error: {}, response: { status: 404 } });
+    mount();
+    await waitFor(() => expect(screen.getByTestId('ws-earlier')).toBeTruthy());
+    expect(screen.getByTestId('ws-main').getAttribute('data-run-id')).toBe(RUN_ID);
+    fireEvent.click(screen.getByTestId('ws-earlier'));
+    fireEvent.click(screen.getByTestId('ws-earlier-list').querySelector('button')!);
+    expect(screen.getByTestId('ws-main').getAttribute('data-run-id')).toBe(EARLIER);
+    expect(screen.getByTestId('ws-open-run').getAttribute('href')).toBe(`/runs/${EARLIER}`);
+    expect(screen.getByTestId('ini-workflow-spec').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByTestId('ini-workflow-spec'));
+    expect(screen.getByTestId('ws-main').getAttribute('data-run-id')).toBe(RUN_ID);
+  });
+
+  it('a History row opens its run in the main area', async () => {
+    GET.mockImplementation(async (path: string) => {
+      if (path === INI)
+        return ok(
+          detail({
+            workflows: [
+              workflow('spec', 1, { run_id: RUN_ID }),
+              workflow('build', 2, { type: 'auto' }),
+            ],
+            runs: [runOf(RUN_ID, 1, '2026-11-22T10:00:00Z')] as never,
+          }),
+        );
+      if (path === '/initiatives/{initiative_id}/history')
+        return ok({
+          items: [
+            {
+              id: 'h1',
+              at: '2026-11-23T10:15:00Z',
+              path: null,
+              event: 'start',
+              actor: 'operator',
+              text: '',
+              attempt_n: null,
+              mode: null,
+              run_id: 'ghost-run',
+              round: 1,
+              workflow: 1,
+              workflow_name: 'spec',
+            },
+          ],
+          next_cursor: null,
+          total: 1,
+        });
+      if (path === RUN) return { error: {}, response: { status: 404 } };
+      return ok({ id: 'p1', default_budget_usd: null });
+    });
+    mount();
+    await waitFor(() =>
+      expect(screen.getByTestId('ws-map-history').textContent).toBe('History (1)'),
+    );
+    fireEvent.click(screen.getByTestId('ws-map-history'));
+    await waitFor(() => expect(screen.getByTestId('ws-history-run')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('ws-history-run'));
+    expect(screen.queryByTestId('ws-history')).toBeNull();
+    expect(screen.getByTestId('ws-main').getAttribute('data-run-id')).toBe('ghost-run');
+  });
+});
