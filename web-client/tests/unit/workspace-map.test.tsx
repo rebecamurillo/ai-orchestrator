@@ -554,3 +554,53 @@ describe('the map in the island', () => {
     expect(screen.getByTestId('ws-runbar').textContent).toContain('Workflow 2 · auto');
   });
 });
+
+describe('the phone fold (orchestrator-ui-rebuild 3-4, AC5)', () => {
+  it('one toggle line names the selected workflow and opens and closes the map', () => {
+    mountMap(threeWorkflows(), { selection: { position: 3, stepId: null } });
+    const toggle = screen.getByTestId('ws-map-toggle');
+    const nav = screen.getByTestId('ini-workflows');
+    expect(toggle.textContent).toBe('workflow 3 · ship ▾');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.getAttribute('aria-controls')).toBe('ws-map-body');
+    expect(nav.getAttribute('data-open')).toBe('false');
+    expect(
+      document.getElementById('ws-map-body')?.contains(screen.getByTestId('ws-map-files')),
+    ).toBe(true);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(nav.getAttribute('data-open')).toBe('true');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('a workflow, a step, Files or History closes it', () => {
+    const props = mountMap(threeWorkflows());
+    const toggle = screen.getByTestId('ws-map-toggle');
+    for (const id of ['ini-workflow-build', 'ws-map-files', 'ws-map-history']) {
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      fireEvent.click(screen.getByTestId(id));
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    }
+    cleanup();
+    mountMap(detail());
+    const again = screen.getByTestId('ws-map-toggle');
+    fireEvent.click(again);
+    fireEvent.click(screen.getByTestId('ini-step-product'));
+    expect(again.getAttribute('aria-expanded')).toBe('false');
+    expect(props.onSelectWorkflow).toHaveBeenCalled();
+  });
+
+  it('Esc closes it and gives focus back to the toggle', () => {
+    mountMap(threeWorkflows());
+    const toggle = screen.getByTestId('ws-map-toggle');
+    fireEvent.click(toggle);
+    screen.getByTestId('ws-map-files').focus();
+    fireEvent.keyDown(screen.getByTestId('ws-map-files'), { key: 'Escape' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle);
+    fireEvent.keyDown(screen.getByTestId('ws-map-files'), { key: 'Enter' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+});

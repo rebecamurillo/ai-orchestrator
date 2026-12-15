@@ -87,8 +87,30 @@
   min-width: 0;
 }
 
-.ws-main .ini-body {
-  grid-template-columns: minmax(0, 1fr);
+/* The run body in the main area (EXPERIENCE § 5 Main area): the workspace page scrolls, so
+   the run page's fixed-height chain (run-page.css) is lifted, and the body takes most of the
+   viewport with its panes scrolling inside themselves. */
+body .shell:has(.ws-page .rp-frame) {
+  height: auto;
+  overflow: visible;
+}
+
+.ws-main > .rp-frame {
+  height: 85dvh;
+  min-height: 480px;
+}
+
+.ws-newer,
+.ws-main-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+
+.ws-map-toggle {
+  display: none;
 }
 
 .ws-meta {

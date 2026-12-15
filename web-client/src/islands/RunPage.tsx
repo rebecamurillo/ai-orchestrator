@@ -2,9 +2,11 @@
  * The run page body (orchestrator-ui-rebuild epic 2; EXPERIENCE § 4): header, state block and
  * headline figures from `GET /runs/{id}/detail` and `GET /runs/{id}/metrics`, both re-read on
  * the one `$poll` loop, then the left pane (the diagram, or the step or file view its address
- * names, § 4.7) and the run panel side by side (§ 4.2). Mounted by `/runs/{id}` with host `page`, and by the initiative
- * workspace with host `workspace` (epic 3) — only `page` records a visit with `opened=true`
- * (ARCHITECTURE.md § 5 "Opened marks").
+ * names, § 4.7) and the run panel side by side (§ 4.2). Mounted by `/runs/{id}` with host
+ * `page`, and by the initiative workspace with host `workspace` (epic 3) — only `page` records
+ * a visit with `opened=true` (ARCHITECTURE.md § 5 "Opened marks"). With host `workspace` the
+ * workspace's header, state block and totals stand in for the frame (§ 4.1 "one per page"), and
+ * the workspace island owns the loop's timer (UI-7): a body unmounted on a switch never stops it.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@nanostores/react';
@@ -22,7 +24,7 @@ import RunPanes, { PaneControls } from '../components/run-page/RunPanes';
 import RunStateBlock from '../components/run-page/RunStateBlock';
 import { focusAnswer, refusal } from '../components/run-page/run-page-actions';
 import { detailRequestPath, stepAt, type RunDetailOut } from '../lib/run/detail';
-import { leftName, leftViewOf, type LeftView } from '../lib/run/left-address';
+import { leftName, type LeftView } from '../lib/run/left-address';
 import type { ReadFailure } from '../lib/run/read-failed';
 import { keepsFastPoll, type SessionOut } from '../lib/run/session';
 import {
@@ -32,10 +34,10 @@ import {
   type SignalIn,
   type SignalKind,
 } from '../lib/run/signals';
-import { $leftHost, $leftView, showLeft } from '../stores/left-view';
-import { $poll, configurePolling, stopPolling } from '../stores/poll';
+import useLeftHost from '../components/run-page/useLeftHost';
+import { $leftView } from '../stores/left-view';
+import { $poll, configurePolling, forceTick, stopPolling } from '../stores/poll';
 import { resetRequestDraft } from '../stores/request-draft';
-import { startTracking, stopTracking } from '../stores/activity';
 import {
   $runMetrics,
   calcActive,
@@ -82,7 +84,7 @@ export default function RunPage({ runId, host, initialLeft = DIAGRAM }: Props) {
       setReadFailure({ status, at: new Date() });
       return;
     }
-    stopPolling();
+    if (host === 'page') stopPolling();
     setPhase({ kind: 'error', status });
   }
 
@@ -110,12 +112,13 @@ export default function RunPage({ runId, host, initialLeft = DIAGRAM }: Props) {
       const status = data.run.status;
       const wasRunning = lastStatusRef.current === 'running';
       lastStatusRef.current = status;
-      configurePolling(
-        status === 'running' ||
-          status === 'queued' ||
-          keepsFastPoll(status, read) ||
-          calcActive($runMetrics.get()),
-      );
+      if (host === 'page')
+        configurePolling(
+          status === 'running' ||
+            status === 'queued' ||
+            keepsFastPoll(status, read) ||
+            calcActive($runMetrics.get()),
+        );
       // One more read on the tick a run leaves running: its last attempt's cost lands then.
       if (onTick && (status === 'running' || wasRunning)) void loadRunMetrics(runId);
     } catch {
@@ -144,25 +147,14 @@ export default function RunPage({ runId, host, initialLeft = DIAGRAM }: Props) {
     resetRequestDraft(runId);
     void fetchDetail(false);
     void loadRunMetrics(runId);
-    return () => stopPolling();
+    return () => {
+      // a read still in flight for the run left behind must not write over the next one's
+      requestSeqRef.current += 1;
+      if (host === 'page') stopPolling();
+    };
   }, [runId]);
 
-  // only the run page at its own address shows steps and files in its left pane, and records
-  // focused seconds (8.2); the host is cleared on unmount so no other mount inherits it
-  useEffect(() => {
-    if (host !== 'page') return undefined;
-    $leftView.set(initialLeft);
-    $leftHost.set(runId);
-    startTracking(runId);
-    const onPop = () => showLeft(leftViewOf(location.pathname, location.search, runId), false);
-    window.addEventListener('popstate', onPop);
-    return () => {
-      window.removeEventListener('popstate', onPop);
-      stopTracking();
-      $leftHost.set(null);
-      $leftView.set(DIAGRAM);
-    };
-  }, [runId, host]);
+  useLeftHost(runId, host, initialLeft);
 
   useEffect(() => {
     if (pollTick === mountedTickRef.current) return;
@@ -170,6 +162,11 @@ export default function RunPage({ runId, host, initialLeft = DIAGRAM }: Props) {
     if (calcActive($runMetrics.get())) void pollCalculation(runId);
     void fetchDetail(true);
   }, [pollTick]);
+
+  async function reread(): Promise<void> {
+    await fetchDetail(false);
+    if (host === 'workspace') forceTick();
+  }
 
   /** Posts one signal; returns the problem it was refused with, or `null` when it applied. */
   async function sendSignal(kind: SignalKind, body?: SignalIn): Promise<ProblemDetail | null> {
@@ -186,7 +183,7 @@ export default function RunPage({ runId, host, initialLeft = DIAGRAM }: Props) {
         return error;
       }
       if (kind === 'cancel') setCancelDoneSeq((n) => n + 1);
-      await fetchDetail(false);
+      await reread();
       return null;
     } catch {
       const failed: ProblemDetail = {
@@ -213,7 +210,7 @@ export default function RunPage({ runId, host, initialLeft = DIAGRAM }: Props) {
         body,
       });
       if (error) return error;
-      await fetchDetail(false);
+      await reread();
       return null;
     } catch {
       return {
@@ -240,28 +237,33 @@ export default function RunPage({ runId, host, initialLeft = DIAGRAM }: Props) {
   if (!detail) return null;
 
   const items = metrics.runId === runId ? (metrics.metrics?.items ?? null) : null;
+  const page = host === 'page';
 
   return (
-    <div className="rp-frame" data-testid="run-page">
-      <RunHeader
-        detail={detail}
-        cancelPosting={posting === 'cancel'}
-        onConfirmCancel={() => void sendSignal('cancel')}
-        cancelDoneSeq={cancelDoneSeq}
-        onSaved={() => fetchDetail(false)}
-      />
-      <RunStateBlock
-        detail={detail}
-        now={new Date()}
-        onSignal={(kind) => void sendSignal(kind)}
-        onAnswer={focusAnswer}
-      />
+    <div className="rp-frame" data-testid="run-page" data-host={host}>
+      {page ? (
+        <RunHeader
+          detail={detail}
+          cancelPosting={posting === 'cancel'}
+          onConfirmCancel={() => void sendSignal('cancel')}
+          cancelDoneSeq={cancelDoneSeq}
+          onSaved={() => fetchDetail(false)}
+        />
+      ) : null}
+      {page ? (
+        <RunStateBlock
+          detail={detail}
+          now={new Date()}
+          onSignal={(kind) => void sendSignal(kind)}
+          onAnswer={focusAnswer}
+        />
+      ) : null}
       {problem !== null ? (
         <p className="rp-signal-error" role="alert">
           {refusal(problem)}
         </p>
       ) : null}
-      <HeadlineFigures runId={runId} detail={detail} items={items} />
+      {page ? <HeadlineFigures runId={runId} detail={detail} items={items} /> : null}
       <RunPanes
         leftName={leftName(
           left,
@@ -286,7 +288,7 @@ export default function RunPage({ runId, host, initialLeft = DIAGRAM }: Props) {
                 error={problem}
                 onSignal={sendSignal}
                 onAnswer={sendAnswer}
-                onRefresh={() => fetchDetail(false)}
+                onRefresh={reread}
               />
             }
           />

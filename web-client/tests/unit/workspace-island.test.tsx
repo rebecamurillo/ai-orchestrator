@@ -33,10 +33,14 @@ const withRun = (over: Partial<Detail> = {}) =>
     ...over,
   });
 
+// Revised: orchestrator-ui-rebuild 3-4, 2026-12-15 — the main area mounts the run body, whose
+// other run reads (graph, metrics, session, …) are not what this suite asserts: they answer 404
+// rather than the project a budget read is given.
 function serve(d: Detail, run: unknown) {
   GET.mockImplementation(async (path: string) => {
     if (path === INI) return ok(d);
     if (path === RUN) return run;
+    if (path.startsWith('/runs/')) return { response: { status: 404 } };
     return ok({ id: 'p1', default_budget_usd: null });
   });
 }
@@ -51,6 +55,8 @@ afterEach(() => {
 });
 
 describe('Workspace load and poll', () => {
+  // Revised: orchestrator-ui-rebuild 3-4, 2026-12-15 — the main area mounts the run body, which
+  // reads the run too: the island's state-block read and the body's, on mount and on the tick.
   it('AC8: opened=true on the first initiative read only, never on the run read', async () => {
     const run = runDetail([], { run: { status: 'needs_you' }, admitted_signals: ['answer'] });
     serve(withRun(), ok(run));
@@ -61,7 +67,7 @@ describe('Workspace load and poll', () => {
     });
     act(() => forceTick());
     await waitFor(() => expect(calls(INI)).toHaveLength(2));
-    await waitFor(() => expect(calls(RUN)).toHaveLength(2));
+    await waitFor(() => expect(calls(RUN)).toHaveLength(4));
     expect(calls(INI)[1]![1]).toEqual({ params: { path: { initiative_id: 'ini-1' } } });
     for (const c of calls(RUN)) expect(c[1]).toEqual({ params: { path: { run_id: RUN_ID } } });
     expect(screen.getByTestId('initiative-page').className).toBe('ws-page');
@@ -260,6 +266,8 @@ describe('Workspace map and run bar (orchestrator-ui-rebuild 3-3)', () => {
     wall_clock_seconds: 60,
   });
 
+  // Revised: orchestrator-ui-rebuild 3-4, 2026-12-15 — the interim conversation body is gone:
+  // the fixture's spec workflow has no run, so the main area holds the not-started sentence.
   it('AC13: a map click presses the item, writes ?workflow= and Files opens the files view', async () => {
     const replace = vi.spyOn(window.history, 'replaceState');
     serve(detail(), ok(null));
@@ -274,7 +282,8 @@ describe('Workspace map and run bar (orchestrator-ui-rebuild 3-3)', () => {
     expect(window.location.search).toBe('?workflow=2');
     fireEvent.click(screen.getByTestId('ini-step-product'));
     expect(replace).toHaveBeenLastCalledWith(null, '', '?workflow=1');
-    expect(screen.getByTestId('ini-conversation')).toBeTruthy();
+    expect(screen.getByTestId('ws-main').contains(screen.getByTestId('ws-not-started'))).toBe(true);
+    expect(screen.getByTestId('ini-step-product').getAttribute('data-selected')).toBe('true');
     fireEvent.click(screen.getByTestId('ws-map-files'));
     expect(screen.getByTestId('ws-main').contains(screen.getByTestId('ini-files'))).toBe(true);
     expect(screen.getByTestId('ws-map-files').getAttribute('aria-pressed')).toBe('true');

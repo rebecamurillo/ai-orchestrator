@@ -1,10 +1,8 @@
 /**
- * The initiative workspace (orchestrator-ui-rebuild epic 3; EXPERIENCE § 5): header, state
- * block and totals line from `GET /initiatives/{id}`, the current workflow's run from
- * `GET /runs/{id}/detail`, both re-read on the one `$poll` loop, then the map, the run bar and
- * the main area (the interim body until story 4 mounts the run body). Only the
- * initiative read records the visit, with `opened=true` until one answer lands; the run read
- * never does (ARCHITECTURE.md § 5 "Opened marks"). A failed run read keeps the page.
+ * The initiative workspace (orchestrator-ui-rebuild epic 3; EXPERIENCE § 5): header, state block
+ * and totals from `GET /initiatives/{id}` (the only read sent with `opened=true`, until one answer
+ * lands — ARCHITECTURE.md § 5 "Opened marks"), the current workflow's run, then the map, the run
+ * bar and the run body of the run the bar names. This island owns the loop's timer (UI-7).
  */
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@nanostores/react';
@@ -16,6 +14,7 @@ import { refusal } from '../components/run-page/run-page-actions';
 import RunBar from '../components/workspace/RunBar';
 import TotalsLine from '../components/workspace/TotalsLine';
 import useHistoryCount from '../components/workspace/useHistoryCount';
+import useMainRun from '../components/workspace/useMainRun';
 import useMapRun from '../components/workspace/useMapRun';
 import WorkspaceHeader from '../components/workspace/WorkspaceHeader';
 import WorkspaceMain from '../components/workspace/WorkspaceMain';
@@ -83,7 +82,9 @@ export default function Workspace({ initiativeId, initialWorkflow }: Props) {
   // A Retry after a failed load must still record the view, so `opened` rides until one answer lands.
   const loadedRef = useRef(false);
   const historyTotal = useHistoryCount(initiativeId);
-  const mapRun = useMapRun(detail?.workflows.find((w) => w.position === selection?.position));
+  const selected = detail?.workflows.find((w) => w.position === selection?.position);
+  const mapRun = useMapRun(selected);
+  const main = useMainRun(selection?.position ?? null, selected?.run_id ?? null);
 
   async function fetchRun(runId: string | null, seq: number, fast: boolean): Promise<void> {
     if (runId === null) {
@@ -187,7 +188,6 @@ export default function Workspace({ initiativeId, initialWorkflow }: Props) {
   if (!detail || !selection) return null;
 
   const d = detail;
-  const selectedRunId = d.workflows.find((w) => w.position === selection.position)?.run_id ?? null;
   const currentWorkflow = d.workflows.find((w) => w.position === d.current_position);
 
   function openForce(): void {
@@ -206,7 +206,7 @@ export default function Workspace({ initiativeId, initialWorkflow }: Props) {
   }
 
   function openReopen(origin: ReopenOrigin): void {
-    reopenRef.current = { origin, runId: reopenRunId(d, origin, selectedRunId) };
+    reopenRef.current = { origin, runId: reopenRunId(d, origin, selected?.run_id ?? null) };
     setModal('reopen');
   }
 
@@ -223,8 +223,8 @@ export default function Workspace({ initiativeId, initialWorkflow }: Props) {
   );
   const block = workspaceBlock(d, currentRun, new Date());
   const groups = workflowRuns(d);
-  const opened = view.kind === 'run' ? view.runId : null;
-  const bar = runBarView(d, groups, { position: selection.position, runId: opened });
+  const shown = view.kind === 'run' ? view.runId : main.runId;
+  const bar = runBarView(d, groups, { position: selection.position, runId: shown });
   const summary = reopenPlacement(d, selection.position) === 'summary';
   const summaryReopen = summary ? reopenButton('build') : undefined;
 
@@ -279,7 +279,8 @@ export default function Workspace({ initiativeId, initialWorkflow }: Props) {
             view={view}
             runId={bar.run?.id ?? null}
             notStarted={notStartedSentence(d, selection.position)}
-            onSelect={setSelection}
+            newer={view.kind === 'run' ? null : main.newer}
+            onOpenNewer={main.openNewer}
             onOpenRun={openRun}
             reopen={summaryReopen}
           />

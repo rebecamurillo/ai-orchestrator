@@ -1,7 +1,8 @@
 /**
  * What the run page's left pane shows (ARCHITECTURE.md UI-3; EXPERIENCE § 4.7). `$leftHost`
- * is the run id of the run page that shows steps and files in its left pane; where no run page
- * hosts them (the initiative workspace) it stays `null` and every opener opens the step drawer.
+ * is the run id of the run body that shows steps and files in its left pane; where no body
+ * hosts them it stays `null` and every opener opens the step drawer. The initiative workspace
+ * registers its run as host in place (`$leftInPlace`): views change, no address is pushed.
  */
 import { atom } from 'nanostores';
 
@@ -11,6 +12,7 @@ import { openStepDrawer } from './step-drawer';
 
 export const $leftView = atom<LeftView>({ kind: 'diagram' });
 export const $leftHost = atom<string | null>(null);
+export const $leftInPlace = atom(false);
 
 /** Counts opens: a second open of the same view must still bring the left pane on screen. */
 export const $leftRequest = atom(0);
@@ -32,7 +34,7 @@ export function showLeft(view: LeftView, push = true): void {
   const host = $leftHost.get();
   opener = null;
   $returnFocus.set(null);
-  const address = host === null ? null : addressOf(host, view);
+  const address = host === null || $leftInPlace.get() ? null : addressOf(host, view);
   if (push && address !== null) history.pushState(null, '', address);
   $leftView.set(view);
   if (view.kind !== 'diagram') $leftRequest.set($leftRequest.get() + 1);

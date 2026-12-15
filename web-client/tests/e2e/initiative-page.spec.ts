@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 
+import { runDetail } from '../fixtures/run-detail';
+import { rewriteDetail, routeRun } from './workspace-fixtures';
+
 /** Story 11.1 smoke: `/initiatives/{id}` shows the track, the strip and the current step.
  * Revised orchestrator-ui-rebuild 3-3, 2026-12-14: the steps are listed in the map. */
 test('the Initiative page shows the workflow track and the steps strip', async ({ page }) => {
@@ -9,16 +12,9 @@ test('the Initiative page shows the workflow track and the steps strip', async (
   await expect(page.getByTestId('ini-step-ux')).toHaveAttribute('aria-current', 'step');
 });
 
-/** Story 11.2: a message sent with Ctrl+Enter shows as queued behind the running turn. */
-test('a sent message shows queued behind the running turn', async ({ page }) => {
-  await page.goto('/initiatives/0193a000-0000-7000-8000-0000000000f1');
-  const box = page.getByTestId('ini-message');
-  await box.fill('Also the parent can hide a drawing.');
-  await box.press('Control+Enter');
-  await expect(
-    page.getByText('queued · waits for turn 15 to finish: "Also the parent can hide a drawing."'),
-  ).toBeVisible();
-});
+/* Story 11.2's "a sent message shows queued behind the running turn" is replaced by
+ * `workspace-turn.spec.ts › "a spec turn is answered in Now on the initiative"`: the Composer is
+ * gone, a turn is answered in the run body's Now (orchestrator-ui-rebuild 3-4, 2026-12-15). */
 
 /** Story 11.3: a file of the right column opens read-only in the artifact modal.
  * Revised orchestrator-ui-rebuild 3-3, 2026-12-14: Files opens from the map into the main area. */
@@ -56,13 +52,33 @@ test('Cancel initiative lists four lines and confirms', async ({ page }) => {
 });
 
 /** Story 11.5: a merge conflict states itself and takes a message on the merge step.
- * Revised orchestrator-ui-rebuild 3-2, 2026-12-14: the stop is said in the state block. */
+ * Revised orchestrator-ui-rebuild 3-2, 2026-12-14: the stop is said in the state block.
+ * Revised orchestrator-ui-rebuild 3-4, 2026-12-15: the message box is gone; the merge run's
+ * request is answered in the main area's run body. */
 test('a merge conflict shows its banner and the message box', async ({ page }) => {
+  const merge = '0193a000-0000-7000-8000-0000000000c2';
+  await rewriteDetail(page, '0193a000-0000-7000-8000-0000000000f2', (d) => {
+    Object.assign(d.workflows[0]!, { run_id: merge, status: 'needs_you' });
+  });
+  await routeRun(page, merge, () =>
+    runDetail([], {
+      run: { id: merge, status: 'needs_you', park_seq: 8 },
+      alert: {
+        token: 'BLK',
+        reason: 'merge conflict · planning/decision-log.md',
+        park_kind: 'merge_conflict',
+        attribution: null,
+      },
+      admitted_signals: ['answer', 'retry', 'cancel'],
+    }),
+  );
   await page.goto('/initiatives/0193a000-0000-7000-8000-0000000000f2');
   await expect(page.getByTestId('ws-state')).toContainText(
     'merge conflict · planning/decision-log.md',
   );
-  await expect(page.getByTestId('ini-message')).toBeVisible();
+  const request = page.getByTestId('ws-main').locator('#request');
+  await expect(request).toBeVisible();
+  await expect(request.locator('#request-asked')).toContainText('met a conflict');
 });
 
 /** Story 11.5: the missing-budget stop takes a number and starts the build.

@@ -894,6 +894,35 @@ body main:has(.rp-frame) {
   .rp-tab {
     padding: var(--space-4) var(--space-4) var(--space-3);
   }
+
+  /* the workspace map folds to one toggle line above the run bar (EXPERIENCE § 5 Phone); each
+     selector outweighs its workspace.css rule, whichever sheet loads last */
+  .ws-page .ws-body > .ws-map {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+
+  .ws-map > .ws-map-toggle {
+    display: inline-flex;
+    gap: var(--space-2);
+    width: 100%;
+    padding: var(--space-3) var(--space-4);
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .ws-map[data-open='false'] .ws-map-body {
+    display: none;
+  }
+
+  .ws-maincol .ws-main > .rp-frame {
+    height: auto;
+    min-height: 0;
+  }
 }
 
 /* Steps and History (EXPERIENCE § 4.6): each table scrolls inside the pane. */

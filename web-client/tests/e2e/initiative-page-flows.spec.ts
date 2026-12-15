@@ -46,16 +46,22 @@ test('the header and track read the current position', async ({ page }) => {
   await expect(page.getByTestId('ini-workflow-build').locator('[aria-current]')).toHaveCount(0);
 });
 
+/** Revised orchestrator-ui-rebuild 3-4, 2026-12-15: the Composer is gone from the main area;
+ * selecting a past step marks it selected while the current step keeps its mark. */
 test('a past step opens read-only and the current step keeps its mark', async ({ page }) => {
   await page.goto(`/initiatives/${SPEC_STOP}`);
-  await expect(page.getByTestId('ini-message')).toBeVisible();
-  await page.getByTestId('ini-step-product').click();
+  await expect(page.getByTestId('ws-main')).toBeVisible();
   await expect(page.getByTestId('ini-message')).toHaveCount(0);
-  await expect(page.getByTestId('ini-step-ux')).toHaveAttribute('aria-current', 'step');
+  await page.getByTestId('ini-step-product').click();
+  await expect(page.getByTestId('ini-step-product')).toHaveAttribute('data-selected', 'true');
   await expect(page.getByTestId('ini-step-product')).not.toHaveAttribute('aria-current', 'step');
+  await expect(page.getByTestId('ini-step-ux')).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByTestId('ini-message')).toHaveCount(0);
 });
 
-/** Revised orchestrator-ui-rebuild 3-3, 2026-12-14: the map lists each workflow's steps. */
+/** Revised orchestrator-ui-rebuild 3-3, 2026-12-14: the map lists each workflow's steps.
+ * Revised orchestrator-ui-rebuild 3-4, 2026-12-15: the run bar links the Run page and the main
+ * area holds that run. */
 test('?workflow=2 selects the auto workflow and links its Run page (story 7, 2026-12-14)', async ({
   page,
 }) => {
@@ -63,7 +69,8 @@ test('?workflow=2 selects the auto workflow and links its Run page (story 7, 202
   await expect(page.getByTestId('ini-workflow-build')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('ws-steps-2')).toHaveCount(0);
   await expect(page.getByTestId('ws-steps-1')).toBeVisible();
-  await expect(page.getByTestId('ini-open-workflow')).toHaveAttribute('href', `/runs/${BUILD_RUN}`);
+  await expect(page.getByTestId('ws-open-run')).toHaveAttribute('href', `/runs/${BUILD_RUN}`);
+  await expect(page.getByTestId('ws-main')).toHaveAttribute('data-run-id', BUILD_RUN);
 });
 
 test('Start now posts start-next with the parked Run sequence', async ({ page }) => {

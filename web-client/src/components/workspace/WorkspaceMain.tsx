@@ -1,11 +1,12 @@
 /**
- * The workspace main area under the run bar: History, the files-by-step view, or the interim
- * body of the selection, headed by the not-started sentence when the bar holds no run.
+ * The workspace main area under the run bar (EXPERIENCE § 5 Main area): History, the
+ * files-by-step view, or the run body of the run the bar names (§ 4.2–4.7), mounted with host
+ * `workspace`; the not-started sentence when the bar holds no run.
  */
 import type { ReactNode } from 'react';
 
+import RunPage from '../../islands/RunPage';
 import FilesByStep from '../initiative/FilesByStep';
-import InitiativeBody from '../initiative/InitiativeBody';
 import type { InitiativeDetail, Selection } from '../../lib/initiative/page';
 import WorkspaceHistory from './WorkspaceHistory';
 import type { WorkspaceView } from './WorkspaceMap';
@@ -16,7 +17,8 @@ interface Props {
   view: WorkspaceView;
   runId: string | null;
   notStarted: string;
-  onSelect(selection: Selection): void;
+  newer: string | null;
+  onOpenNewer(): void;
   onOpenRun(runId: string): void;
   reopen?: ReactNode;
 }
@@ -31,17 +33,24 @@ export default function WorkspaceMain(props: Props) {
         <FilesByStep detail={detail} selection={selection} />
       ) : (
         <>
+          {props.newer !== null ? (
+            <p className="ws-newer" role="status">
+              A newer run started:{' '}
+              <button type="button" data-testid="ws-newer-run" onClick={props.onOpenNewer}>
+                open it
+              </button>
+            </p>
+          ) : null}
+          {props.reopen !== undefined ? (
+            <div className="ws-main-actions">{props.reopen}</div>
+          ) : null}
           {runId === null ? (
             <p className="ws-not-started" data-testid="ws-not-started">
               {props.notStarted}
             </p>
-          ) : null}
-          <InitiativeBody
-            detail={detail}
-            selection={selection}
-            onSelect={props.onSelect}
-            reopen={props.reopen}
-          />
+          ) : (
+            <RunPage key={runId} runId={runId} host="workspace" />
+          )}
         </>
       )}
     </div>
