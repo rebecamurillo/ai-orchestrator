@@ -8,7 +8,11 @@ import structlog
 log = structlog.get_logger(__name__)
 
 API_URL = "https://api.github.com/repos/{owner}/{repo}/pulls"
+COMPARE_URL = "https://api.github.com/repos/{owner}/{repo}/compare/{base}...{head}"
 TIMEOUT_SECONDS = 10.0
+#: Compare `status` values: the head has nothing the base lacks, or has something it lacks.
+CONTAINED_STATUSES = frozenset({"identical", "behind"})
+NOT_CONTAINED_STATUSES = frozenset({"ahead", "diverged"})
 
 
 class GitHubPullRequests:
@@ -37,5 +41,33 @@ class GitHubPullRequests:
             pass
         log.warning(
             "pull_request_check_unreadable", owner=owner, repo=repo, head=head, status=status
+        )
+        return None
+
+    def contained(self, owner: str, repo: str, base: str, head: str) -> bool | None:
+        status: int | None = None
+        try:
+            with httpx.Client(transport=self._transport, timeout=TIMEOUT_SECONDS) as client:
+                response = client.get(
+                    COMPARE_URL.format(owner=owner, repo=repo, base=base, head=head),
+                    headers=self._headers,
+                )
+            status = response.status_code
+            if status == httpx.codes.OK:
+                body = response.json()
+                relation = body.get("status") if isinstance(body, dict) else None
+                if relation in CONTAINED_STATUSES:
+                    return True
+                if relation in NOT_CONTAINED_STATUSES:
+                    return False
+        except httpx.HTTPError, ValueError:
+            pass
+        log.warning(
+            "branch_compare_unreadable",
+            owner=owner,
+            repo=repo,
+            base=base,
+            head=head,
+            status=status,
         )
         return None
