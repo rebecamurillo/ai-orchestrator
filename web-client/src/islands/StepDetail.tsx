@@ -26,6 +26,7 @@ import LogViewer from '../components/run/LogViewer';
 import HelperDrawer, { type DrawerContent } from '../components/run/HelperDrawer';
 import AttemptsTable, { type AttemptDetail } from '../components/run/AttemptsTable';
 import { decode } from '../lib/step-path';
+import { runAddress } from '../lib/run/left-address';
 import '../styles/step-detail.css';
 
 interface StepDetail {
@@ -144,7 +145,7 @@ export default function StepDetail({ runId, dotPath }: Props) {
       {/* ── Header ── */}
       <div className="wf-step-detail-header">
         <nav className="wf-step-detail-crumb">
-          <a href={`/workflows/${runId}`}>run</a>
+          <a href={runAddress(runId)}>run</a>
           {' › '}
           <span>{detail.label}</span>
         </nav>
@@ -162,7 +163,7 @@ export default function StepDetail({ runId, dotPath }: Props) {
       {isStopped && detail.reason && (
         <div className="wf-step-detail-stopped" data-testid="step-detail-stopped">
           <p>{detail.reason}</p>
-          <a href={`/workflows/${runId}`}>answer on the run</a>
+          <a href={runAddress(runId)}>answer on the run</a>
         </div>
       )}
 

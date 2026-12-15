@@ -57,13 +57,74 @@
  * for whichever fixture id was asked for, `count` read straight off that fixture's own
  * `trajectory_count` (`EXPORT_TRAJECTORY_COUNT`, `projects-fixtures.mjs`) so the two can never
  * drift apart, and 404s any id `PROJECTS_BY_ID` does not hold.
+ *
+ * ARCH-7 adds `GET /api/v1/initiatives/{id}/history`, answered by `historyPage`
+ * (`initiative-history-fixtures.mjs`) in the contract's `{items, next_cursor, total}` shape.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
+import { historyPage } from './initiative-history-fixtures.mjs';
 import { CLEAN_ID, MIXED_ID, PROJECTS_BY_ID, RECHECK_REPOSITORY_ID } from './projects-fixtures.mjs';
 
 const STOPPED_BUILD_RUN = '0193a000-0000-7000-8000-0000000000c4';
+
+// The initiative totals (ARCH-1) over a stub detail body; money summed in whole micro-dollars.
+function detailTotals(body) {
+  const priced = (runs) => runs.filter((run) => run.cost_usd != null);
+  const money = (runs) =>
+    priced(runs).length
+      ? (
+          priced(runs).reduce((sum, run) => sum + Math.round(Number(run.cost_usd) * 1e6), 0) / 1e6
+        ).toFixed(6)
+      : null;
+  const partial = (runs) => runs.filter((run) => run.cost_partial_n != null).length;
+  const steps = body.workflows.flatMap((w) => w.steps);
+  return {
+    cost_usd: money(body.runs),
+    cost_unrecorded_runs: body.runs.filter((run) => run.cost_usd == null).length,
+    cost_partial_runs: partial(body.runs),
+    by_workflow: body.workflows.map((w) => {
+      const at = body.runs.filter((run) => run.workflow === w.position);
+      return { position: w.position, cost_usd: money(at), partial_runs: partial(at) };
+    }),
+    items_done: steps.filter((step) => step.status === 'done').length,
+    items_total: steps.length,
+    items_unit: 'steps',
+    needs_you: body.status === 'waiting for her' ? 1 : 0,
+  };
+}
+/**
+ * The run ids the e2e specs open at `/runs/{id}`, whose SSR existence read reaches this stub
+ * (story 2-7, 2026-12-14: the run page answers a real 404 for a run the backend does not
+ * know, so every spec that lands on a run page names a run this stub knows). The island's own
+ * reads stay mocked with `page.route()` in each spec. `run-page.spec.ts`'s UNKNOWN is absent.
+ */
+const E2E_RUN_IDS = new Set([
+  '01930000-0000-7000-8000-000000000001',
+  '01a06887-79ab-759b-97a0-71c32ad939aa',
+  '01a06887-79ab-759b-97a0-71c32ad939ab',
+  '01a06887-79ab-759b-97a0-71c32ad939bb',
+  '01a06887-79ab-759b-97a0-71c32ad939cc',
+  '01a06887-79ab-759b-97a0-71c32ad939cd',
+  '01a06887-79ab-759b-97a0-71c32ad939ce',
+  '01a06887-79ab-759b-97a0-71c32ad939cf',
+  '01a06887-79ab-759b-97a0-71c32ad939d0',
+  '01a06887-79ab-759b-97a0-71c32ad939d1',
+  '01a06887-79ab-759b-97a0-71c32ad939d2',
+  '01a06887-79ab-759b-97a0-71c32ad939d3',
+  '01a06887-79ab-759b-97a0-71c32ad939d9',
+  '01a06887-79ab-759b-97a0-71c32ad939dd',
+  '01a06887-79ab-759b-97a0-71c32ad939ee',
+  '11111111-1111-1111-1111-111111111111',
+  '22222222-2222-2222-2222-222222222222',
+  '33333333-3333-3333-3333-333333333333',
+  '44444444-4444-4444-4444-444444444444',
+  'a1a1a1a1-0000-7000-8000-00000000000a',
+  'b2b2b2b2-0000-7000-8000-00000000000b',
+  'c3c3c3c3-0000-7000-8000-00000000000c',
+  'd4d4d4d4-0000-7000-8000-00000000000d',
+]);
 import { TEMPLATES } from './templates-fixtures.mjs';
 
 const PORT = Number(process.env.STUB_BACKEND_PORT ?? 8788);
@@ -741,6 +802,25 @@ createServer(async (request, response) => {
     send(response, 200, JSON_TYPE, JSON.stringify({ items: [], next_cursor: null }));
     return;
   }
+  if (
+    pathname === '/api/v1/runs' &&
+    request.method === 'GET' &&
+    new URL(request.url, `http://127.0.0.1:${PORT}`).searchParams.get('view') === 'board'
+  ) {
+    // orchestrator-ui-rebuild 1-4: the shell reads the board's counts on every page; an empty
+    // board keeps every page's Runs region out of its failure sentence
+    send(
+      response,
+      200,
+      JSON_TYPE,
+      JSON.stringify({
+        columns: { queued: [], running: [], needs_you: [], done: [], failed: [] },
+        counts: { running: 0, queued: 0, needs_you: 0 },
+        generated_at: new Date().toISOString(),
+      }),
+    );
+    return;
+  }
   if (pathname === '/api/v1/initiatives' && request.method === 'GET') {
     send(
       response,
@@ -845,6 +925,18 @@ createServer(async (request, response) => {
     }
     await readJsonBody(request);
     send(response, 200, JSON_TYPE, JSON.stringify(project));
+    return;
+  }
+  const historyMatch = pathname.match(/^\/api\/v1\/initiatives\/([^/]+)\/history$/);
+  if (historyMatch && request.method === 'GET') {
+    send(
+      response,
+      200,
+      JSON_TYPE,
+      JSON.stringify(
+        historyPage(historyMatch[1], new URL(request.url, 'http://stub').searchParams),
+      ),
+    );
     return;
   }
   // start-next and cancel answer the same detail body as the GET (story 11.4).
@@ -1011,6 +1103,11 @@ createServer(async (request, response) => {
             round: 1,
             template_name: 'initiative-hub-epic',
             template_version: 1,
+            cost_usd: '1.250000',
+            cost_partial_n: null,
+            cost_partial_m: null,
+            workflow: 2,
+            wall_clock_seconds: 1260,
           },
         ],
       });
@@ -1059,6 +1156,7 @@ createServer(async (request, response) => {
       }));
       body.sessions = [];
     }
+    body.totals = detailTotals(body);
     send(response, 200, JSON_TYPE, JSON.stringify(body));
     return;
   }
@@ -1293,6 +1391,25 @@ createServer(async (request, response) => {
         branch: 'feat/familio-dessin-v2',
         repository: 'familio-web',
         template: 'initiative-hub-epic',
+        version: 1,
+      }),
+    );
+    return;
+  }
+  const knownRun = pathname.match(/^\/api\/v1\/runs\/([0-9a-f-]{36})$/);
+  if (knownRun && E2E_RUN_IDS.has(knownRun[1]) && request.method === 'GET') {
+    send(
+      response,
+      200,
+      JSON_TYPE,
+      JSON.stringify({
+        id: knownRun[1],
+        status: 'running',
+        spend_usd: '0.00',
+        budget_usd: null,
+        branch: 'e2e/run',
+        repository: 'e2e-repo',
+        template: 'epic',
         version: 1,
       }),
     );

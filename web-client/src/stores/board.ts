@@ -1,10 +1,7 @@
 /**
  * The Board's last successfully-fetched read model (SPEC CAP-14). `Board.tsx` is the one
- * writer; `AppRail`/`FooterReadout` cannot subscribe themselves (they are `.astro`,
- * container-tested with no framework renderer registered — see `Board.tsx`'s own module
- * doc), so `Board.tsx` reads this store back out in the same effect that wrote it, purely so
- * the rail/footer DOM-sync and the column rendering share one source of truth instead of two
- * copies of the same `BoardOut`.
+ * writer: its own filtered read, or on `/` with no project the shell's shared read
+ * (`stores/shell.ts` `$shellBoard`).
  *
  * `null` until the first successful fetch — never a synthetic empty `BoardOut`, so a
  * subscriber can tell "nothing fetched yet" from "fetched, and it was empty".

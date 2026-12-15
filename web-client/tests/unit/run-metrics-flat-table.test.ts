@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import MetricsFlatTable from '../../src/components/run/MetricsFlatTable';
-import { metricsContext } from '../../src/components/run/MetricsTab';
+import { metricsContext } from '../../src/lib/run/metrics-glance';
 import { value } from './metrics-fixtures';
 import { detailOf, glanceOf, seedCatalogue } from './run-metrics-fixtures';
 

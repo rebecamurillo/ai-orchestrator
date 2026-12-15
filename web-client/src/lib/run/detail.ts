@@ -1,5 +1,5 @@
 /**
- * Every pure derivation `RunDetail.tsx` (4.15, SPEC CAP-15, FR-23) renders from a
+ * Every pure derivation the run views (4.15, SPEC CAP-15, FR-23) render from a
  * `RunDetailOut` — kept out of the island and its `src/components/run/*` so it unit-tests
  * without a DOM (`web-client/AGENTS.md`), the same split `src/lib/board/format.ts` documents
  * for 4.14.

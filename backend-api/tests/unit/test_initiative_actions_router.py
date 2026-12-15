@@ -12,13 +12,22 @@ import pytest
 from fastapi import FastAPI
 
 from orchestrator.api.providers_initiatives import initiative_ports, initiative_read_ports
+from orchestrator.api.providers_metrics import metrics_query_ports
+from orchestrator.application.metrics.live import MetricsReadPorts
 from orchestrator.application.use_cases.initiative_views import InitiativeReadPorts
 from orchestrator.application.use_cases.initiatives import InitiativePorts
+from orchestrator.application.use_cases.metrics_read import MetricsQueryPorts
 from orchestrator.domain.ids import new_id
 from orchestrator.infrastructure.settings import Settings
 from orchestrator.main import create_app
 from tests.unit.application.initiative_world import InitiativeWorld
 from tests.unit.application.test_initiative_start_next import SEQ, parked
+from tests.unit.fakes.facts import FakeFactSetRepository, FakeGatewayReadRepository
+from tests.unit.fakes.metric_results import (
+    FakeMetricCalculationRepository,
+    FakeResultVersionRepository,
+)
+from tests.unit.fakes.run_records import FakeRunRepositoryRecords
 from tests.unit.fakes.workspace import FakeWorkspace
 
 HTTP_OK = 200
@@ -39,6 +48,26 @@ class Harness:
         self.app: FastAPI = create_app(Settings())
         self.app.dependency_overrides[initiative_ports] = self._write
         self.app.dependency_overrides[initiative_read_ports] = self._read
+        # orchestrator-ui-rebuild 3-1, 2026-12-14: the detail routes read run costs (ARCH-1).
+        self.versions = FakeResultVersionRepository()
+        self.app.dependency_overrides[metrics_query_ports] = self._metrics
+
+    def _metrics(self) -> MetricsQueryPorts:
+        world = self.world
+        return MetricsQueryPorts(
+            read=MetricsReadPorts(
+                runs=world.runs,
+                steps=world.signals.writers.steps,
+                attempts=world.signals.writers.attempts,
+                records=world.signals.writers.records,
+                fact_sets=FakeFactSetRepository(),
+                gateway_reads=FakeGatewayReadRepository(),
+                run_records=FakeRunRepositoryRecords(),
+                clock=world.harness.clock,
+            ),
+            versions=self.versions,
+            calculations=FakeMetricCalculationRepository(),
+        )
 
     def _write(self) -> Iterator[InitiativePorts]:
         with self.world.uow:

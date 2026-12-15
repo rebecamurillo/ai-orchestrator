@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import replace
+from datetime import datetime
 from uuid import UUID
 
 from orchestrator.application.rules.initiative_lines import (
@@ -33,6 +34,7 @@ from orchestrator.application.use_cases.initiative_facts import (
     entry_steps,
     session_turns,
     shown_indices,
+    shown_number,
 )
 from orchestrator.application.use_cases.initiative_gate_turns import gate_turns
 from orchestrator.application.use_cases.initiative_reopen_mark import ReopenMark, reopen_mark
@@ -43,6 +45,7 @@ from orchestrator.application.use_cases.initiative_step_parts import (
     timed_files,
     turn_status,
 )
+from orchestrator.application.use_cases.initiative_totals import UNRECORDED, RunCost
 from orchestrator.application.use_cases.initiative_view_types import (
     DetailRun,
     DetailStep,
@@ -52,6 +55,7 @@ from orchestrator.application.use_cases.initiative_view_types import (
     ReopenedAfter,
     Turn,
 )
+from orchestrator.application.use_cases.metrics_spend import wall_clock
 from orchestrator.domain.entities.attempt import Attempt
 from orchestrator.domain.entities.initiative import FrozenWorkflow
 from orchestrator.domain.entities.project_package import StepDecl
@@ -112,19 +116,30 @@ def detail_workflows(ctx: StepContext) -> list[DetailWorkflow]:
     return result
 
 
-def detail_runs(loaded: Loaded) -> list[DetailRun]:
-    return [
-        DetailRun(
-            id=run.id,
-            template_name=run.template_name,
-            template_version=run.template_version,
-            round=run.initiative_round or 1,
-            position=run.initiative_position or 0,
-            status=run.status,
-            created_at=run.created_at,
-        )
-        for run in loaded.runs
-    ]
+def detail_runs(loaded: Loaded, *, costs: Mapping[UUID, RunCost], now: datetime) -> list[DetailRun]:
+    sequence = loaded.initiative.sequence
+    result: list[DetailRun] = []
+    for run in loaded.runs:
+        cost = costs.get(run.id, UNRECORDED)
+        result.append(_detail_run(run, cost, shown_number(sequence, run.initiative_position), now))
+    return result
+
+
+def _detail_run(run: Run, cost: RunCost, workflow: int, now: datetime) -> DetailRun:
+    return DetailRun(
+        id=run.id,
+        template_name=run.template_name,
+        template_version=run.template_version,
+        round=run.initiative_round or 1,
+        position=run.initiative_position or 0,
+        status=run.status,
+        created_at=run.created_at,
+        workflow=workflow,
+        wall_clock_seconds=wall_clock(run, now),
+        cost_usd=cost.cost_usd,
+        cost_partial_n=cost.partial_n,
+        cost_partial_m=cost.partial_m,
+    )
 
 
 def _latest_at(loaded: Loaded, index: int) -> Run | None:

@@ -131,7 +131,8 @@ describe('StepDrawer', () => {
     );
     expect(screen.getByText('src/a.ts +3 −1')).toBeTruthy();
     expect(screen.getByTestId('wf-step-drawer-full').getAttribute('href')).toBe(
-      '/workflows/r1/steps/epics.0.stories.0.build',
+      // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+      `/runs/r1/steps/${encodeURIComponent('epics[0].stories[0].build')}`,
     );
   });
 

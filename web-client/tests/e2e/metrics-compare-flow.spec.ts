@@ -427,7 +427,7 @@ const columns = (page: Page) => page.getByTestId(/^compare-col-/);
 // ---------------------------------------------------------------- tests
 
 test.describe('/metrics — rail, Runs table, selection and spend (epic 4 story 2)', () => {
-  test('the rail reads Initiatives, Workflows, Runs, Metrics, then CONFIGURE Projects, Templates', async ({
+  test('the rail reads Initiatives, Runs, Queue, Metrics, then CONFIGURE Projects, Templates', async ({
     page,
   }) => {
     await mockBackend(page);
@@ -436,10 +436,12 @@ test.describe('/metrics — rail, Runs table, selection and spend (epic 4 story 
     const rail = page.getByRole('navigation', { name: 'Surfaces' });
     // Initiatives is the first rail item: initiative orchestrator-initiative-steps, epic 10
     // story 1 (2026-11-22); this file was missing from that story's may-change list.
-    await expect(rail.getByRole('link')).toHaveText([
+    // orchestrator-ui-rebuild 1-4, 2026-12-13 (Operator ruling): "Workflows" reads "Runs" and
+    // "Runs" reads "Queue"; the rail's "waiting on you" lines are links too and are not items.
+    await expect(rail.getByRole('link').filter({ hasNotText: 'waiting on you' })).toHaveText([
       /^Initiatives/,
-      /^Workflows/,
       /^Runs/,
+      /^Queue/,
       /^Metrics/,
       /^Projects/,
       /^Templates/,
@@ -546,7 +548,7 @@ test.describe('/metrics — rail, Runs table, selection and spend (epic 4 story 
 });
 
 test.describe('/metrics/compare TABLE — headers, remove, blind, export (epic 4 story 3)', () => {
-  test('three Runs: three columns in selection order with their method headers', async ({
+  test('three Runs: three columns in selection order with their method headers (story 7, 2026-12-14)', async ({
     page,
   }) => {
     const backend = await mockBackend(page);
@@ -588,9 +590,10 @@ test.describe('/metrics/compare TABLE — headers, remove, blind, export (epic 4
       '+$0.66 vs gateway',
     );
     await expect(page.getByTestId(`compare-diff-size-${RUN_C}`)).toContainText('not run');
+    // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
     await expect(page.getByTestId(`compare-diff-size-${RUN_C}`).getByRole('link')).toHaveAttribute(
       'href',
-      `/workflows/${RUN_C}?tab=metrics&recalculate=1`,
+      `/runs/${RUN_C}/metrics?recalculate=1`,
     );
   });
 

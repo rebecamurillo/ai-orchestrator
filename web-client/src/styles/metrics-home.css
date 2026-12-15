@@ -47,15 +47,15 @@ table.metrics-table tr[data-current='true'] td {
 }
 
 .metrics-token[data-signal='run'] {
-  color: var(--color-signal-run);
+  color: var(--color-done);
 }
 
 .metrics-token[data-signal='needs-you'] {
-  color: var(--color-signal-needs-you);
+  color: var(--color-attention);
 }
 
 .metrics-token[data-signal='failed'] {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
 }
 
 .metrics-own,

@@ -38,6 +38,7 @@ import Shell from '../../layouts/Shell.astro';
 import { backend } from '../../api/server';
 import { trajectoryCountText } from '../../lib/projects/export';
 import { ageText, latestInitRun } from '../../lib/projects/runs';
+import { runAddress } from '../../lib/run/left-address';
 
 export const prerender = false;
 
@@ -297,7 +298,7 @@ function pluralize(count: number, noun: string): string {
                 title={row.currentStepLabel}
                 hint={row.reason}
                 age={row.age}
-                href={`/workflows/${row.id}`}
+                href={runAddress(row.id)}
               />
             ))}
           </section>

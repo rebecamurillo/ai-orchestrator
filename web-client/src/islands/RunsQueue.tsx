@@ -8,10 +8,9 @@
  * `requestSeqRef`/`mountedTickRef` are `Board.tsx`'s own staleness guard, copied verbatim: a
  * poll response only ever applies while it is still the most recent request in flight.
  *
- * No footer/rail sync. `Board.tsx` patches `footer-readout`/`nav-workflows` because those
- * figures are its own board-wide counts; `RunDetail.tsx`/`NewWorkflow.tsx` never touch
- * either, because their own screens answer a narrower question. This island reads one
- * endpoint and aggregates nothing (AD-8) — the queue's own figures are not the footer's.
+ * No footer/rail sync: the shell reads the rail and readout figures itself
+ * (`stores/shell.ts`). This island reads one endpoint and aggregates nothing (AD-8) — the
+ * queue's own figures are not the readout's.
  *
  * **The empty reading doubles as `/runs`'s frozen bare-page empty state.** `tests/e2e/
  * shell.spec.ts` (frozen, pre-dates this story) visits bare `/runs` against the shared stub

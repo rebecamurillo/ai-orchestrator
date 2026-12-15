@@ -54,11 +54,15 @@ test.describe('UJ-3: come back cold and unblock', () => {
       await page.goto(`/?project=${projectId}`);
       const card = page.getByTestId(`board-card-${runId}`);
       await expect(card).toBeVisible({ timeout: STOP_TIMEOUT_MS });
-      await expect(page.getByTestId('board-column-needs_you')).toContainText('BLK');
+      // orchestrator-ui-rebuild 1-5, 2026-12-13: the waiting state replaces the BLK token
+      await expect(card.locator('.state[data-state="waiting"] .state-word')).toHaveText(
+        'waiting on you',
+      );
 
       // ── the stop: the agent's own question, and the answer ────────────────────────────
       await card.click();
-      await expect(page).toHaveURL(new RegExp(`/workflows/${runId}$`));
+      // story 7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+      await expect(page).toHaveURL(new RegExp(`/runs/${runId}$`));
       await expect(page.getByTestId('wf-header')).toBeVisible();
       await expect(page.getByTestId('wf-token')).toHaveText('BLK');
       await expect(page.getByTestId('wf-question')).toContainText(QUESTION);

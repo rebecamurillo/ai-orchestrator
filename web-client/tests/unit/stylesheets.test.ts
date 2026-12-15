@@ -144,10 +144,35 @@ it('declares the focus ring once, in base.css', () => {
   expect(declarations(base?.css ?? '', 'outline-offset')).toContain('1px');
 });
 
-it('uses no media query, because the product declares no breakpoint', () => {
+// Revised: orchestrator-ui-rebuild 1-1, 2026-12-13 (UI-2) — `tokens.css` applies the light
+// value set for `data-theme="system"` under `prefers-color-scheme: light`. Revised:
+// orchestrator-ui-rebuild 1-4, 2026-12-13 (Operator ruling, phone top bar) — `Shell.astro`
+// holds exactly one `(max-width: 760px)` query; no other sheet holds a media query.
+const mediaQueries = (css: string) =>
+  [...css.matchAll(/@media\s*([^{]*)\{/g)].map((match) => match[1]!.trim());
+
+it('uses no media query except the colour-scheme query of tokens.css and the phone query of Shell.astro', () => {
   for (const sheet of SHEETS) {
+    if (sheet.path === 'src/styles/tokens.css') continue;
+    if (sheet.path === 'src/layouts/Shell.astro') {
+      expect(mediaQueries(sheet.css), sheet.path).toEqual(['(max-width: 760px)']);
+      continue;
+    }
+    // Revised: orchestrator-ui-rebuild 2-2, 2026-12-13 (Operator answer, park 4; ARCHITECTURE.md
+    // § 5 Widths) — the run page's panes fold at exactly these two widths, in this sheet only.
+    if (sheet.path === 'src/styles/run-page.css') {
+      expect(mediaQueries(sheet.css), sheet.path).toEqual([
+        '(max-width: 1100px)',
+        '(max-width: 760px)',
+      ]);
+      continue;
+    }
     expect(sheet.css, sheet.path).not.toContain('@media');
   }
+  expect(SHEETS.map((sheet) => sheet.path)).toContain('src/layouts/Shell.astro');
+
+  const tokens = SHEETS.find((sheet) => sheet.path === 'src/styles/tokens.css');
+  expect(mediaQueries(tokens?.css ?? '')).toEqual(['(prefers-color-scheme: light)']);
 });
 
 it('reads the source of every component under src/', () => {

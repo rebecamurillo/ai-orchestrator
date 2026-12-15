@@ -9,23 +9,9 @@
  * only applies while it is still the most recent request in flight, so a slow poll N can
  * never overwrite poll N+1's result — the property the brief requires of the polling store.
  *
- * **Why `AppRail`/`FooterReadout` are patched here instead of subscribing themselves.** Both
- * are `.astro` and are rendered by `AstroContainer.create()` with zero framework renderers
- * registered in two frozen unit test files (`components.test.ts`, `shell.test.ts`); nesting a
- * `client:load` component inside either would throw there. `syncFooter`/`syncRail` below
- * patch the already-rendered elements directly instead — `syncFooter` only ever replaces
- * `textContent` (no new element, nothing to style), and `syncRail`'s two possibly-new
- * elements reuse `AppRail.astro`'s own `.count`/`.needs-you` classes rather than an inline
- * `style` (`tests/unit/stylesheets.test.ts`'s frozen "styles nothing with a style attribute"
- * — `web-client/AGENTS.md`'s "no inline styles"). Astro's scoped-style compiler stamps every
- * element *that component's own template* renders with one shared `data-astro-cid-*`
- * attribute and scopes that component's `<style>` selectors to it; `copyScopeAttr` copies
- * that attribute from a sibling `AppRail.astro` already rendered onto the element this
- * island creates, so the same compiled rule reaches it with no CSS of this island's own.
- * This only ever runs in the browser (`board.spec.ts` is what proves it); `syncFooter`/
- * `syncRail` are not unit-tested, matching this codebase's own rule that DOM wiring belongs
- * in the island, not `src/lib/**` (coverage-gated at 90% lines, with no DOM to test against
- * under `environment: 'node'`).
+ * **Shared read.** With no project filter the island reads nothing itself: the shell already
+ * reads the unfiltered board once per tick for the rail (ARCHITECTURE UI-7; Operator ruling
+ * 2026-12-13), and the island renders `$shellBoard`. A filtered board is a different read.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@nanostores/react';
@@ -37,17 +23,15 @@ import FailedFetch from '../components/FailedFetch';
 import RunListRow from '../components/RunListRow';
 import {
   boardRequestPath,
-  clockText,
-  footerReadoutText,
   oldestWaitSeconds,
   surfaceReadoutText,
   totalCards,
 } from '../lib/board/format';
 import { $board, setBoard } from '../stores/board';
 import { $poll, configurePolling, forceTick, stopPolling } from '../stores/poll';
+import { $shell, $shellBoard } from '../stores/shell';
 import '../styles/board.css';
 
-type BoardOut = components['schemas']['BoardOut'];
 type CardOut = components['schemas']['CardOut'];
 
 interface Props {
@@ -57,66 +41,6 @@ interface Props {
 
 type Phase = { kind: 'loading' } | { kind: 'ready' } | { kind: 'error'; status: number | null };
 
-/** Copies `AppRail.astro`'s Astro-generated `data-astro-cid-*` scoping attribute from an
- * already-rendered sibling onto an element this island creates, so that component's own
- * compiled `<style>` (already loaded on the page) reaches it too — see this module's own doc
- * on why nothing here uses an inline `style`. */
-function copyScopeAttr(from: Element, to: Element): void {
-  for (const attr of Array.from(from.attributes)) {
-    if (attr.name.startsWith('data-astro-cid-')) to.setAttribute(attr.name, attr.value);
-  }
-}
-
-function syncFooter(board: BoardOut): void {
-  const el = document.querySelector('[data-testid="footer-readout"]');
-  if (!el) return;
-  el.textContent = footerReadoutText(
-    {
-      running: board.counts.running,
-      queued: board.counts.queued,
-      needsYou: board.counts.needs_you,
-    },
-    clockText(board.generated_at),
-  );
-}
-
-function syncRail(board: BoardOut): void {
-  const link = document.querySelector('[data-testid="nav-workflows"]');
-  if (!link) return;
-
-  const total = totalCards(board);
-  let countEl = link.querySelector<HTMLElement>('.count');
-  if (total > 0) {
-    if (!countEl) {
-      countEl = document.createElement('span');
-      countEl.className = 'count';
-      copyScopeAttr(link, countEl);
-      link.appendChild(countEl);
-    }
-    countEl.textContent = String(total);
-  } else {
-    countEl?.remove();
-  }
-
-  const li = link.closest('li');
-  if (!li) return;
-  const needsYou = board.counts.needs_you;
-  let badge = li.querySelector<HTMLElement>('[data-testid="nav-needs-you"]');
-  if (needsYou > 0) {
-    if (!badge) {
-      badge = document.createElement('span');
-      badge.setAttribute('data-testid', 'nav-needs-you');
-      badge.setAttribute('data-signal', 'needs-you');
-      badge.className = 'needs-you';
-      copyScopeAttr(link, badge);
-      li.appendChild(badge);
-    }
-    badge.textContent = `${needsYou} need you`;
-  } else {
-    badge?.remove();
-  }
-}
-
 export default function Board({ initialProjectId, initialView }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [view, setView] = useState<'board' | 'list'>(initialView ?? 'board');
@@ -124,6 +48,9 @@ export default function Board({ initialProjectId, initialView }: Props) {
   const pollTick = useStore($poll);
   const requestSeqRef = useRef(0);
   const mountedTickRef = useRef(pollTick);
+  const shared = initialProjectId === null;
+  const shell = useStore($shell);
+  const sharedBoard = useStore($shellBoard);
 
   function switchView(v: 'board' | 'list'): void {
     const params = new URLSearchParams(window.location.search);
@@ -166,21 +93,27 @@ export default function Board({ initialProjectId, initialView }: Props) {
   }
 
   useEffect(() => {
-    void fetchBoard();
+    if (!shared) void fetchBoard();
     return () => stopPolling();
     // fires once on mount; every later fetch is driven by the `$poll` effect below
   }, []);
 
   useEffect(() => {
-    if (pollTick === mountedTickRef.current) return;
+    if (shared || pollTick === mountedTickRef.current) return;
     void fetchBoard();
   }, [pollTick]);
 
   useEffect(() => {
-    if (!board) return;
-    syncFooter(board);
-    syncRail(board);
-  }, [board]);
+    if (!shared) return;
+    if (shell.boardError) {
+      setPhase({ kind: 'error', status: shell.boardError.status });
+      return;
+    }
+    if (!sharedBoard) return;
+    setBoard(sharedBoard);
+    setPhase({ kind: 'ready' });
+    configurePolling(sharedBoard.counts.running > 0);
+  }, [shell.boardError, sharedBoard]);
 
   if (phase.kind === 'error') {
     return (
@@ -222,7 +155,7 @@ export default function Board({ initialProjectId, initialView }: Props) {
     : [];
 
   const listGroups: { label: string; cards: CardOut[] }[] = [
-    { label: 'Needs you', cards: board?.columns.needs_you ?? [] },
+    { label: 'Waiting on you', cards: board?.columns.needs_you ?? [] },
     { label: 'Running', cards: board?.columns.running ?? [] },
     { label: 'Queued', cards: board?.columns.queued ?? [] },
     { label: 'Done', cards: board?.columns.done ?? [] },
@@ -279,7 +212,7 @@ export default function Board({ initialProjectId, initialView }: Props) {
           <BoardColumn status="running" label="Running" cards={board?.columns.running ?? []} />
           <BoardColumn
             status="needs_you"
-            label="Needs you"
+            label="Waiting on you"
             cards={board?.columns.needs_you ?? []}
           />
           <BoardColumn status="done" label="Done" cards={board?.columns.done ?? []} cap={20} />

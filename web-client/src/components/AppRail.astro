@@ -1,50 +1,58 @@
 ---
 /**
- * The fixed 172px rail (UX-DR3). It never collapses: this is a desktop surface for one
- * operator at a desk, and a rail that hides is a rail that has to be found again.
+ * The rail (ARCHITECTURE § 5 Shell, EXPERIENCE § 2): Initiatives · Runs · Queue · Metrics, then
+ * CONFIGURE, with the readout and the theme control at its foot. Every count, waiting line and
+ * failure sentence is rendered empty or `hidden`; `Shell.astro`'s script fills them from the live
+ * read. A waiting line is shown only when its figure is above 0, so a screen with nothing
+ * waiting has no waiting pixel.
  *
- * Counts are plain figures in tertiary grey — never a red pill or an unread dot, which
- * would imply someone is waiting on a reply rather than a machine waiting on a decision.
- * The one exception is the amber `n need you`, and it is not rendered at all when n is 0.
- * That is what makes "an empty screen has no amber pixel" true by construction (NFR-6).
+ * At ≤ 760 px the rail is hidden behind the top bar and opens over the page (`Shell.astro`).
  */
-export type RailItem = 'initiatives' | 'workflows' | 'runs' | 'metrics' | 'projects' | 'templates';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import StateBadge from './state/StateBadge';
+import FooterReadout from './FooterReadout.astro';
+import ThemeControl from './ThemeControl.astro';
+import './state/state.css';
+
+export type RailItem = 'initiatives' | 'runs' | 'queue' | 'metrics' | 'projects' | 'templates';
 
 interface Props {
   active: RailItem;
-  workflows?: number;
-  runs?: number;
-  needsYou?: number;
-  initiatives?: number;
-  initiativesNeedYou?: number;
 }
 
-const {
-  active,
-  workflows = 0,
-  runs = 0,
-  needsYou = 0,
-  initiatives = 0,
-  initiativesNeedYou = 0,
-} = Astro.props;
+const { active } = Astro.props;
 
-const items: { id: RailItem; label: string; href: string; count: number }[] = [
-  { id: 'initiatives', label: 'Initiatives', href: '/initiatives', count: initiatives },
-  { id: 'workflows', label: 'Workflows', href: '/', count: workflows },
-  { id: 'runs', label: 'Runs', href: '/runs', count: runs },
-  { id: 'metrics', label: 'Metrics', href: '/metrics', count: 0 },
+const waitingMark = renderToStaticMarkup(
+  createElement(StateBadge, { shown: 'waiting', wordHidden: true }),
+);
+
+type Counted = 'initiatives' | 'runs';
+
+const items: { id: RailItem; label: string; href: string; waitingHref?: string }[] = [
+  {
+    id: 'initiatives',
+    label: 'Initiatives',
+    href: '/initiatives',
+    waitingHref: '/initiatives?filter=needs_you',
+  },
+  { id: 'runs', label: 'Runs', href: '/', waitingHref: '/' },
+  { id: 'queue', label: 'Queue', href: '/runs' },
+  { id: 'metrics', label: 'Metrics', href: '/metrics' },
 ];
 
 const configure: { id: RailItem; label: string; href: string }[] = [
   { id: 'projects', label: 'Projects', href: '/projects' },
   { id: 'templates', label: 'Templates', href: '/templates' },
 ];
+
+const counted = (id: RailItem): id is Counted => id === 'initiatives' || id === 'runs';
 ---
 
-<nav class="rail" aria-label="Surfaces">
+<nav class="rail" id="rail" aria-label="Surfaces">
   <div class="brand">
     <span class="name">ai-orchestrator</span>
-    <span class="subtitle">MVP · single operator</span>
   </div>
 
   <ul class="group">
@@ -58,18 +66,26 @@ const configure: { id: RailItem; label: string; href: string }[] = [
             aria-current={active === item.id ? 'page' : undefined}
           >
             <span class="label">{item.label}</span>
-            {item.count > 0 && <span class="count">{item.count}</span>}
+            {counted(item.id) && <span class="count" data-testid={`nav-${item.id}-count`} />}
           </a>
-          {item.id === 'initiatives' && initiativesNeedYou > 0 && (
-            <span class="needs-you" data-testid="nav-initiatives-needs-you" data-signal="needs-you">
-              {initiativesNeedYou} need you
-            </span>
+          {counted(item.id) && (
+            <a
+              class="waiting"
+              href={item.waitingHref}
+              data-testid={`nav-${item.id}-waiting`}
+              hidden
+            >
+              <span class="state" data-state="waiting">
+                <span aria-hidden="true">
+                  <Fragment set:html={waitingMark} />
+                </span>
+                <span>
+                  <span data-role="n" /> waiting on you
+                </span>
+              </span>
+            </a>
           )}
-          {item.id === 'workflows' && needsYou > 0 && (
-            <span class="needs-you" data-testid="nav-needs-you" data-signal="needs-you">
-              {needsYou} need you
-            </span>
-          )}
+          {counted(item.id) && <p class="failure" data-testid={`rail-${item.id}-error`} hidden />}
         </li>
       ))
     }
@@ -92,6 +108,11 @@ const configure: { id: RailItem; label: string; href: string }[] = [
       ))
     }
   </ul>
+
+  <div class="foot">
+    <FooterReadout />
+    <ThemeControl />
+  </div>
 </nav>
 
 <style>
@@ -117,12 +138,6 @@ const configure: { id: RailItem; label: string; href: string }[] = [
     color: var(--color-text);
     font-size: var(--type-row-title);
     line-height: var(--type-row-title-line);
-  }
-
-  .subtitle {
-    color: var(--color-text-tertiary);
-    font-size: var(--type-micro);
-    line-height: var(--type-micro-line);
   }
 
   .group-label {
@@ -162,11 +177,33 @@ const configure: { id: RailItem; label: string; href: string }[] = [
     font-size: var(--type-meta);
   }
 
-  .needs-you {
+  .waiting {
     display: block;
     padding: 0 var(--space-6) var(--space-2);
-    color: var(--color-signal-needs-you);
+    text-decoration: none;
+  }
+
+  .waiting[hidden],
+  .failure[hidden] {
+    display: none;
+  }
+
+  /* a hidden line must not compute the waiting colour either: nothing waiting, no waiting pixel */
+  .waiting[hidden] :global(.state) {
+    color: inherit;
+  }
+
+  .failure {
+    padding: 0 var(--space-6) var(--space-2);
+    color: var(--color-text-secondary);
     font-size: var(--type-meta);
     line-height: var(--type-meta-line);
+  }
+
+  .foot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    margin-top: auto;
   }
 </style>

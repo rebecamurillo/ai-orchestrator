@@ -57,6 +57,8 @@ interface Props {
   onStart: (body: SignalIn) => Refusal;
   onEnd: (body: SignalIn) => Refusal;
   onMessage: (text: string) => Refusal;
+  /** `false` hides the message composer: on a conversation stop the request's composer sends. */
+  composer?: boolean;
 }
 
 export default function SessionPanel({
@@ -68,6 +70,7 @@ export default function SessionPanel({
   onStart,
   onEnd,
   onMessage,
+  composer = true,
 }: Props) {
   const open = sessionOpen(session, admitted);
   const [formOpen, setFormOpen] = useState(false);
@@ -193,25 +196,29 @@ export default function SessionPanel({
         </p>
         <SessionTurns runId={runId} turns={session?.turns ?? []} />
         <div className="wf-answer-box">
-          <textarea
-            className="wf-answer"
-            data-testid="wf-session-message"
-            rows={3}
-            value={draft}
-            disabled={turnRunning || busy || session === null}
-            onChange={(event) => setDraft(event.target.value)}
-            aria-label="Message to the senior"
-          />
+          {composer ? (
+            <textarea
+              className="wf-answer"
+              data-testid="wf-session-message"
+              rows={3}
+              value={draft}
+              disabled={turnRunning || busy || session === null}
+              onChange={(event) => setDraft(event.target.value)}
+              aria-label="Message to the senior"
+            />
+          ) : null}
           <div className="wf-session-actions">
-            <button
-              type="button"
-              className="wf-signal"
-              data-testid="wf-session-send"
-              disabled={!canSend(session, draft, busy)}
-              onClick={() => void send(messageBody(draft).text)}
-            >
-              {SEND_LABEL}
-            </button>
+            {composer ? (
+              <button
+                type="button"
+                className="wf-signal"
+                data-testid="wf-session-send"
+                disabled={!canSend(session, draft, busy)}
+                onClick={() => void send(messageBody(draft).text)}
+              >
+                {SEND_LABEL}
+              </button>
+            ) : null}
             {reviewing ? null : (
               <button
                 type="button"

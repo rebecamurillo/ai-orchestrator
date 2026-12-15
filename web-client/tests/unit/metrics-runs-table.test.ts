@@ -56,7 +56,8 @@ describe('MetricsRunsTable', () => {
       within(screen.getByTestId(`metrics-run-row-${B}`)).getByText('no result version'),
     ).toBeTruthy();
     expect(within(screen.getByTestId(`metrics-run-row-${A}`)).getByText('your label')).toBeTruthy();
-    expect(within(row).getByText('cccccccc').getAttribute('href')).toBe(`/workflows/${R}`);
+    // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+    expect(within(row).getByText('cccccccc').getAttribute('href')).toBe(`/runs/${R}/metrics`);
   });
 
   it('toggles through the checkbox and reports checked state', () => {

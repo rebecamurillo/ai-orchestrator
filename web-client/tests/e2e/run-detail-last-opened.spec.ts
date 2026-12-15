@@ -2,7 +2,7 @@
  * Changed-since-last-opened marks in a real browser (8-3, FR-19, UX-DR9):
  *
  * AC1: First open (`?opened=1`) returns `last_opened_at` and all entries `changed: false`.
- * AC2: Second open with a changed file shows the accent chip on that file's row.
+ * AC2: the Files tab lists the changed file in F1 (orchestrator-ui-rebuild 4-4, 2026-12-15).
  * AC3: Polling (no `?opened=1`) does not reset the changed marks.
  *
  * `GET /api/runs/{id}/detail` and `GET /api/runs/{id}/files` are mocked with `page.route()`
@@ -13,7 +13,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939ee';
-const PAGE_URL = `/workflows/${RUN_ID}`;
+const PAGE_URL = `/runs/${RUN_ID}`;
 const SPEC_FOLDER = 'specs/gates';
 const SPEC_FILE = `${SPEC_FOLDER}/SPEC.md`;
 const OLD_FILE = `${SPEC_FOLDER}/old.md`;
@@ -164,7 +164,7 @@ async function mockActivity(page: Page): Promise<void> {
   );
 }
 
-test.describe('changed-since-last-opened marks (8-3)', () => {
+test.describe('changed-since-last-opened marks (8-3) (story 7, 2026-12-14)', () => {
   test('AC1: first navigation fetch sends ?opened=true on the detail request', async ({ page }) => {
     const openedRequests: string[] = [];
     await page.route(`**/api/runs/${RUN_ID}/detail**`, (route: Route) => {
@@ -182,21 +182,42 @@ test.describe('changed-since-last-opened marks (8-3)', () => {
     await mockActivity(page);
 
     await page.goto(PAGE_URL);
-    await expect(page.getByTestId('wf-header')).toBeVisible();
+    await expect(page.getByTestId('run-page')).toBeVisible();
 
     expect(openedRequests.length).toBeGreaterThan(0);
   });
 
-  // epic 2 story 1, EXPERIENCE § 12 delta 5, 2026-11-23: the accent chip of the old tree is
-  // replaced by the story's `changed: {n} files` list.
-  test('AC2: a story with a changed path lists it under changed: 1 files', async ({ page }) => {
-    await mockDetail(page, detail());
+  // Revised: orchestrator-ui-rebuild 4-4, 2026-12-15 — the per-story `changed: {n} files` list
+  // belonged to the deleted Files tab (SPEC Non-goals, ARCH-3); F1 lists the changed path's file
+  // under its epic, at its run address.
+  test('AC2: the Files tab shows F1 with the changed file listed (orchestrator-ui-rebuild 4-4, 2026-12-15)', async ({
+    page,
+  }) => {
+    await mockDetail(
+      page,
+      detail({
+        initiative: {
+          id: '0193a000-0000-7000-8000-0000000000f1',
+          slug: 'gates',
+          position: 1,
+          step: null,
+          workflow_count: 1,
+        },
+      }),
+    );
     await mockFiles(page, changedTree());
     await mockActivity(page);
 
     await page.goto(PAGE_URL);
-    await page.getByText('changed: 1 files').click();
-    await expect(page.getByRole('button', { name: SPEC_FILE, exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: 'Files' }).click();
+    const epic = page
+      .getByRole('tree', { name: 'Files' })
+      .getByRole('group', { name: 'Epic 1 · gates' });
+    await expect(epic.getByRole('link', { name: 'SPEC', exact: true })).toHaveAttribute(
+      'href',
+      `/runs/${RUN_ID}/files/${SPEC_FILE}`,
+    );
+    await expect(epic.getByRole('link', { name: 'old.md', exact: true })).toBeVisible();
   });
 
   test('AC3: polling fetch (after first) does not send ?opened=true', async ({ page }) => {
@@ -223,9 +244,9 @@ test.describe('changed-since-last-opened marks (8-3)', () => {
     await page.clock.install();
 
     await page.goto(PAGE_URL);
-    await expect(page.getByTestId('wf-header')).toBeVisible();
+    await expect(page.getByTestId('run-page')).toBeVisible();
 
-    // Advance clock to trigger a poll (RunDetail polls every ~5s while status is `running`)
+    // Advance clock to trigger a poll (the run page polls every ~5s while status is `running`)
     await page.clock.fastForward(10_000);
     await expect.poll(() => requestCount).toBeGreaterThan(1);
 

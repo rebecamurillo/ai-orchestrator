@@ -4,6 +4,7 @@
  */
 import type { components } from '../../api/schema';
 import { statusToken } from '../initiatives/format';
+import type { RunDetailOut } from '../run/detail';
 
 export type InitiativeDetail = components['schemas']['InitiativeDetailOut'];
 export type DetailWorkflow = components['schemas']['DetailWorkflowOut'];
@@ -29,7 +30,7 @@ export function showNow(status: InitiativeDetail['status']): boolean {
   return status !== 'done' && status !== 'cancelled';
 }
 
-function attentionSuffix(d: InitiativeDetail): string {
+export function attentionSuffix(d: InitiativeDetail): string {
   if (d.reason) return ` · ${d.reason}`;
   if (d.attention === 'your_turn') return ' · your turn';
   if (d.attention === 'answering' || d.attention === 'queued') return ' · agent answering';
@@ -118,4 +119,11 @@ export function notStartedLines(
     );
   }
   return lines;
+}
+
+export const runMoving = (run: RunDetailOut | null): boolean =>
+  run !== null && (run.run.status === 'running' || run.run.status === 'queued');
+
+export function currentRunId(d: InitiativeDetail): string | null {
+  return d.workflows.find((w) => w.position === d.current_position)?.run_id ?? null;
 }

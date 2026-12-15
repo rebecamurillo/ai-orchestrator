@@ -66,7 +66,8 @@ describe('Initialise repository control', () => {
       });
 
       expect(html).toContain(`initialising · ${token}`);
-      expect(html).toContain('href="/workflows/run-1"');
+      // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+      expect(html).toContain('href="/runs/run-1"');
       expect(html).not.toContain('Initialise repository');
     }
   });

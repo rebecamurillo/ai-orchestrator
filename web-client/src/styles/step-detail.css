@@ -40,15 +40,15 @@
 }
 
 .wf-step-token[data-signal='run'] {
-  color: var(--color-signal-run);
+  color: var(--color-done);
 }
 
 .wf-step-token[data-signal='needs-you'] {
-  color: var(--color-signal-needs-you);
+  color: var(--color-attention);
 }
 
 .wf-step-token[data-signal='failed'] {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
 }
 
 .wf-step-token[data-signal='neutral'] {

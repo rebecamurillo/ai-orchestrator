@@ -1,0 +1,43 @@
+---
+/**
+ * The run metrics page (orchestrator-ui-rebuild epic 5; EXPERIENCE § 7). An id that is not a
+ * UUID, or a UUID with no run behind it, answers a real 404 before the island mounts; any
+ * other failure of the existence read still mounts the island, which names its own failed read.
+ */
+import Shell from '../../../layouts/Shell.astro';
+import RunMetricsPage from '../../../islands/RunMetricsPage';
+import { backend } from '../../../api/server';
+import { isRunId } from '../../../lib/run/run-header';
+
+export const prerender = false;
+
+const { id } = Astro.params;
+let missing: string | null = null;
+
+if (!isRunId(id)) {
+  missing = 'This address does not name a run.';
+} else {
+  try {
+    const { response } = await backend().GET('/api/v1/runs/{run_id}', {
+      params: { path: { run_id: id } },
+    });
+    if (response.status === 404) missing = `No run ${id} on this instance.`;
+  } catch {
+    missing = null;
+  }
+}
+
+if (missing !== null) Astro.response.status = 404;
+---
+
+<Shell active="runs" title="Run metrics">
+  {
+    missing !== null ? (
+      <p class="rp-missing" data-testid="run-missing">
+        {missing}
+      </p>
+    ) : (
+      <RunMetricsPage client:load runId={id as string} />
+    )
+  }
+</Shell>

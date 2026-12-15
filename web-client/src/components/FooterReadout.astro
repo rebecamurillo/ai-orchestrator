@@ -1,31 +1,27 @@
 ---
 /**
- * The footer readout (UX-DR3): what the engine is doing, what is waiting for the operator,
- * and when the figures were last taken. It is a readout, not a status bar — the update time
- * is stated so a stale screen says so rather than looking current.
- *
- * `updated` is a string because before the first poll there is no time to print; the shell
- * passes an em dash and the line still reads as a measurement that has not been taken.
+ * The readout at the rail's foot (ARCHITECTURE UI-7): what the engine is doing, what waits on
+ * the operator, and how old the figures are. Rendered with the pre-read text; `Shell.astro`'s
+ * script fills it from `$shell` through the same `readoutText`.
  */
-interface Props {
-  running: number;
-  queued: number;
-  needsYou: number;
-  updated: string;
-}
+import { emptyView, readoutText } from '../lib/shell/readout';
 
-const { running, queued, needsYou, updated } = Astro.props;
-const readout = `${running} running · ${queued} queued / ${needsYou} need you / updated ${updated}`;
+const text = readoutText(emptyView(0), 0);
 ---
 
-<footer class="readout" data-testid="footer-readout">{readout}</footer>
+<p class="readout" data-testid="footer-readout">
+  <span data-role="figures">{text.figures}</span> · <span data-role="age">{text.age}</span>
+</p>
 
 <style>
   .readout {
-    padding: var(--space-4) var(--space-8);
-    border-top: 1px solid var(--color-line);
+    padding: 0 var(--space-6);
     color: var(--color-text-tertiary);
     font-size: var(--type-meta);
     line-height: var(--type-meta-line);
+  }
+
+  [data-stale] {
+    color: var(--color-attention);
   }
 </style>

@@ -2,6 +2,7 @@
 import type { components } from '../../api/schema';
 import type { OriginTarget } from '../../stores/metric-ui';
 import { formatValue } from './format';
+import { metricsAddress } from '../run/left-address';
 
 type MetricsRunOut = components['schemas']['MetricsRunOut'];
 type ProjectSpendOut = components['schemas']['ProjectSpendOut'];
@@ -96,7 +97,7 @@ export function runRowView(run: MetricsRunOut): RunRowView {
     label: run.label,
     ownLabel: run.label_set_by_operator,
     shortId: run.id.slice(0, 8),
-    href: `/workflows/${run.id}`,
+    href: metricsAddress(run.id),
     template: `${run.template_name}@${run.template_version}`,
     harness: run.harness ?? '—',
     baseBranch: `${run.base_branch ?? '—'} → ${run.branch ?? '—'}`,

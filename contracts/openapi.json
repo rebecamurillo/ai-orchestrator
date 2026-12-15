@@ -2116,6 +2116,39 @@
       },
       "DetailRunOut": {
         "properties": {
+          "cost_partial_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Partial M"
+          },
+          "cost_partial_n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Partial N"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
           "created_at": {
             "title": "Created At",
             "type": "string"
@@ -2152,6 +2185,21 @@
           "template_version": {
             "title": "Template Version",
             "type": "integer"
+          },
+          "wall_clock_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wall Clock Seconds"
+          },
+          "workflow": {
+            "title": "Workflow",
+            "type": "integer"
           }
         },
         "required": [
@@ -2161,7 +2209,12 @@
           "round",
           "position",
           "status",
-          "created_at"
+          "created_at",
+          "workflow",
+          "wall_clock_seconds",
+          "cost_usd",
+          "cost_partial_n",
+          "cost_partial_m"
         ],
         "title": "DetailRunOut",
         "type": "object"
@@ -4513,6 +4566,9 @@
             "title": "Step",
             "type": "string"
           },
+          "totals": {
+            "$ref": "#/components/schemas/InitiativeTotalsOut"
+          },
           "updated_at": {
             "title": "Updated At",
             "type": "string"
@@ -4570,7 +4626,8 @@
           "current_step",
           "last_opened_at",
           "owners",
-          "sessions"
+          "sessions",
+          "totals"
         ],
         "title": "InitiativeDetailOut",
         "type": "object"
@@ -4588,6 +4645,202 @@
           "initiative_folder"
         ],
         "title": "InitiativeFolderIn",
+        "type": "object"
+      },
+      "InitiativeHistoryItemOut": {
+        "properties": {
+          "actor": {
+            "enum": [
+              "operator",
+              "machine",
+              "terminal",
+              "senior",
+              "chat"
+            ],
+            "title": "Actor",
+            "type": "string"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "attempt_n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt N"
+          },
+          "event": {
+            "anyOf": [
+              {
+                "enum": [
+                  "blocked",
+                  "checkpoint",
+                  "verify_failed",
+                  "budget",
+                  "timeout",
+                  "push_rejected",
+                  "protected_path",
+                  "misconfigured",
+                  "plan_stale",
+                  "internal",
+                  "dependency",
+                  "merge_conflict",
+                  "paused",
+                  "conversation"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "answer",
+                  "continue",
+                  "retry",
+                  "skip_step",
+                  "skip_story",
+                  "skip_epic",
+                  "budget_raise",
+                  "cancel",
+                  "terminal_start",
+                  "terminal_release",
+                  "terminal_resume",
+                  "start",
+                  "pause",
+                  "session_start",
+                  "session_end",
+                  "step_close"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "start",
+                  "done",
+                  "failed",
+                  "cancelled",
+                  "started_by_operator"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "redispatch",
+                  "retry_auto",
+                  "consult",
+                  "senior_answer",
+                  "senior_accept",
+                  "close_discarded"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "spec_edit",
+                "type": "string"
+              }
+            ],
+            "title": "Event"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "workflow": {
+            "title": "Workflow",
+            "type": "integer"
+          },
+          "workflow_name": {
+            "title": "Workflow Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "path",
+          "event",
+          "actor",
+          "text",
+          "attempt_n",
+          "run_id",
+          "round",
+          "workflow",
+          "workflow_name"
+        ],
+        "title": "InitiativeHistoryItemOut",
+        "type": "object"
+      },
+      "InitiativeHistoryOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InitiativeHistoryItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "total"
+        ],
+        "title": "InitiativeHistoryOut",
         "type": "object"
       },
       "InitiativeIn": {
@@ -4822,6 +5075,69 @@
           "workflow_count"
         ],
         "title": "InitiativeTagOut",
+        "type": "object"
+      },
+      "InitiativeTotalsOut": {
+        "description": "The initiative's money and counts, computed in the back end (ARCH-1).",
+        "properties": {
+          "by_workflow": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowCostOut"
+            },
+            "title": "By Workflow",
+            "type": "array"
+          },
+          "cost_partial_runs": {
+            "title": "Cost Partial Runs",
+            "type": "integer"
+          },
+          "cost_unrecorded_runs": {
+            "title": "Cost Unrecorded Runs",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "items_done": {
+            "title": "Items Done",
+            "type": "integer"
+          },
+          "items_total": {
+            "title": "Items Total",
+            "type": "integer"
+          },
+          "items_unit": {
+            "enum": [
+              "stories",
+              "steps"
+            ],
+            "title": "Items Unit",
+            "type": "string"
+          },
+          "needs_you": {
+            "title": "Needs You",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cost_usd",
+          "cost_unrecorded_runs",
+          "cost_partial_runs",
+          "by_workflow",
+          "items_done",
+          "items_total",
+          "items_unit",
+          "needs_you"
+        ],
+        "title": "InitiativeTotalsOut",
         "type": "object"
       },
       "InputDeclOut": {
@@ -10788,8 +11104,50 @@
         "title": "VersionOut",
         "type": "object"
       },
+      "WorkflowCostOut": {
+        "description": "One shown workflow's share of the initiative's cost, every round.",
+        "properties": {
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "partial_runs": {
+            "title": "Partial Runs",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "position",
+          "cost_usd",
+          "partial_runs"
+        ],
+        "title": "WorkflowCostOut",
+        "type": "object"
+      },
       "WorkflowFileOut": {
         "properties": {
+          "epic": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epic"
+          },
           "path": {
             "title": "Path",
             "type": "string"
@@ -10798,6 +11156,11 @@
             "format": "uuid",
             "title": "Run Id",
             "type": "string"
+          },
+          "working": {
+            "default": false,
+            "title": "Working",
+            "type": "boolean"
           }
         },
         "required": [
@@ -11734,6 +12097,118 @@
           }
         ],
         "summary": "Cancel an initiative",
+        "tags": [
+          "initiatives"
+        ]
+      }
+    },
+    "/api/v1/initiatives/{initiative_id}/history": {
+      "get": {
+        "description": "One page of gate-record lines. Writes nothing; derives no status (AD-8).",
+        "operationId": "read_initiative_history_api_v1_initiatives__initiative_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "initiative_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Initiative Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiativeHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request carried no valid ORCHESTRATOR_TOKEN."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No initiative has that id."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The id is not valid, `cursor` is not one this endpoint issued, or `limit` is outside its bounds."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read an initiative's history",
         "tags": [
           "initiatives"
         ]

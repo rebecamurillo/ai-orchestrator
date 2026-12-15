@@ -114,7 +114,7 @@ def spend_this_month(ports: MetricsHomePorts) -> list[ProjectSpend]:
     return spend
 
 
-def _wall_clock(run: Run, now: datetime) -> int | None:
+def wall_clock(run: Run, now: datetime) -> int | None:
     if run.started_at is None:
         return None
     return int(((run.ended_at or now) - run.started_at).total_seconds())
@@ -145,7 +145,7 @@ def project_runs(ports: MetricsHomePorts, project_id: UUID) -> list[MetricsRun]:
                 harness=_text(run.inputs.get("harness")),
                 base_branch=_text(run.inputs.get("base_branch")),
                 branch=None if record is None else record.branch,
-                wall_clock_seconds=_wall_clock(run, now),
+                wall_clock_seconds=wall_clock(run, now),
                 gateway=_money(run.gateway_spend_usd),
                 harness_spend=_money(run.harness_spend_usd),
                 latest_version=None if latest is None else latest.n,

@@ -3,11 +3,14 @@
  * a flat, compact row instead of a stacked card. Stateless and DOM-free to unit-test
  * (`renderToStaticMarkup`), the same constraint `RunCard.tsx` documents for itself.
  *
- * Signal rule identical to the card: `isAgedNeedsYou` sets `data-signal="needs-you"` on the
- * token cell and age cell only; nothing else in the row carries a signal colour.
+ * The state comes from `status`. `isAgedNeedsYou` sets `data-signal="needs-you"` on the age
+ * cell only; nothing else in the row carries a signal colour.
  */
 import type { components } from '../api/schema';
-import { ageText, isAgedNeedsYou, progressText, tokenSignal } from '../lib/board/format';
+import { ageText, isAgedNeedsYou, progressText } from '../lib/board/format';
+import { runAddress } from '../lib/run/left-address';
+import { runState } from '../lib/state-map';
+import StateBadge from './state/StateBadge';
 
 type CardOut = components['schemas']['CardOut'];
 
@@ -16,7 +19,6 @@ interface Props {
 }
 
 export default function RunListRow({ card }: Props) {
-  const signal = tokenSignal(card.token);
   const aged = isAgedNeedsYou(card.token, card.age_seconds);
   const progress = progressText(card.progress, card.kind_label);
 
@@ -24,11 +26,10 @@ export default function RunListRow({ card }: Props) {
     <a
       className="board-list-row"
       data-testid={`board-list-row-${card.id}`}
-      href={`/workflows/${card.id}`}
+      href={runAddress(card.id)}
     >
-      <span className="board-list-token" data-signal={aged ? 'needs-you' : signal}>
-        <span className="board-list-chip" aria-hidden="true" />
-        {card.token}
+      <span className="board-list-state">
+        <StateBadge shown={runState(card.status)} />
       </span>
       <span className="board-list-project">{card.project_name}</span>
       <span className="board-list-repo">{card.repository_slug}</span>

@@ -1,5 +1,14 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
+import {
+  cancelRun,
+  choice,
+  choiceCard,
+  openRunPage,
+  requestForm,
+  sendAnswer,
+} from './run-detail-page';
+
 /**
  * *Skip story* and its inline confirm in a real browser (6.4, FR-20, NFR-8, UX-DR10).
  *
@@ -16,7 +25,6 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939cd';
-const URL = `/workflows/${RUN_ID}`;
 
 const STORY_ID = '4-3';
 const VERIFY = 'epics[0].stories[2].verify';
@@ -114,26 +122,34 @@ async function mockDetail(page: Page, body: Record<string, unknown>): Promise<vo
   );
 }
 
-async function open(page: Page, body = detail()): Promise<void> {
+async function openRun(page: Page, body = detail()): Promise<void> {
   await mockDetail(page, body);
-  await page.goto(URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
+  await openRunPage(page, RUN_ID);
 }
 
 test.describe('Skip story', () => {
-  test('a verify_failed stop offers it, and clicking states what it will do', async ({ page }) => {
-    await open(page);
+  test('a verify_failed stop offers it, and clicking states what it will do (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    await openRun(page);
 
-    await expect(page.getByTestId('wf-confirm-skip_story')).toHaveCount(0);
-    await page.getByTestId('wf-signal-skip_story').click();
+    // the inline confirm became the request's card: choosing it states what it will do, and
+    // Send answer is the confirming button
+    await expect(choice(page, 'skip_story')).not.toBeChecked();
+    await expect(sendAnswer(page)).toBeDisabled();
+    await choice(page, 'skip_story').check();
 
-    await expect(page.getByTestId('wf-confirm-skip_story-line')).toHaveText(CONFIRM_LINE);
-    await expect(page.getByTestId('wf-confirm-skip_story-yes')).toBeVisible();
-    await expect(page.getByTestId('wf-confirm-skip_story-keep')).toBeVisible();
+    await expect(choiceCard(page, 'skip_story').locator('.rp-choice-causes')).toHaveText(
+      CONFIRM_LINE,
+    );
+    await expect(requestForm(page)).toContainText('After your answer:');
+    await expect(sendAnswer(page)).toBeEnabled();
   });
 
-  test('confirming posts the signal once and re-fetches', async ({ page }) => {
-    await open(page);
+  test('confirming posts the signal once and re-fetches (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    await openRun(page);
 
     const posted: Record<string, unknown>[] = [];
     await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) => {
@@ -146,16 +162,17 @@ test.describe('Skip story', () => {
     });
     await mockDetail(page, detail({ run: { status: 'running' }, alert: null }));
 
-    await page.getByTestId('wf-signal-skip_story').click();
-    await page.getByTestId('wf-confirm-skip_story-yes').click();
+    await choice(page, 'skip_story').check();
+    await sendAnswer(page).click();
 
     await expect.poll(() => posted.length).toBe(1);
     expect(posted[0].kind).toBe('skip_story');
-    await expect(page.getByTestId('wf-stop-verify_failed')).toHaveCount(0);
+    // the request replaced the stop body; it goes once the run moved on
+    await expect(requestForm(page)).toHaveCount(0);
   });
 
-  test('Keep posts nothing and puts the button back', async ({ page }) => {
-    await open(page);
+  test('Keep posts nothing and puts the button back (story 7, 2026-12-14)', async ({ page }) => {
+    await openRun(page);
 
     let calls = 0;
     await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) => {
@@ -163,16 +180,19 @@ test.describe('Skip story', () => {
       return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     });
 
-    await page.getByTestId('wf-signal-skip_story').click();
-    await page.getByTestId('wf-confirm-skip_story-keep').click();
+    // backing out of a chosen card is choosing another one; nothing posts before Send answer
+    await choice(page, 'skip_story').check();
+    await choice(page, 'retry').check();
 
-    await expect(page.getByTestId('wf-signal-skip_story')).toBeVisible();
-    await expect(page.getByTestId('wf-confirm-skip_story')).toHaveCount(0);
+    await expect(choice(page, 'skip_story')).toBeVisible();
+    await expect(choice(page, 'skip_story')).not.toBeChecked();
     expect(calls).toBe(0);
   });
 
-  test('the re-baseline park withdraws it and keeps Retry', async ({ page }) => {
-    await open(
+  test('the re-baseline park withdraws it and keeps Retry (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    await openRun(
       page,
       detail({
         alert: {
@@ -186,13 +206,18 @@ test.describe('Skip story', () => {
       }),
     );
 
-    await expect(page.getByTestId('wf-signal-skip_story')).toHaveCount(0);
-    await expect(page.getByTestId('wf-signal-retry')).toBeVisible();
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
+    // the signal buttons became the request's cards; Cancel run… sits in the header
+    await expect(choice(page, 'skip_story')).toHaveCount(0);
+    await expect(choice(page, 'retry')).toBeVisible();
+    await expect(cancelRun(page)).toBeVisible();
   });
 
-  test('a done Run names the skipped story beside the compare link', async ({ page }) => {
-    await open(
+  // Revised: story 7, 2026-12-14 (Operator answer, park 7): a done run's summary and compare
+  // links are in the state block
+  test('a done Run names the skipped story beside the compare link (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    await openRun(
       page,
       detail({
         alert: null,
@@ -212,6 +237,10 @@ test.describe('Skip story', () => {
       }),
     );
 
-    await expect(page.getByTestId('wf-cost')).toContainText(`${COMPARE} · skipped: ${STORY_ID}`);
+    const state = page.getByRole('region', { name: 'State' });
+    await expect(
+      state.getByRole('link', { name: `${COMPARE} · skipped: ${STORY_ID}` }),
+    ).toHaveAttribute('href', COMPARE);
+    await expect(state.getByTestId('wf-summary')).toContainText(`skipped: ${STORY_ID}`);
   });
 });

@@ -18,7 +18,7 @@ import {
   runOrderView,
 } from '../../lib/run/step-drawer';
 import { notRunLine } from '../../lib/run/log-state';
-import { encode } from '../../lib/step-path';
+import { stepAddress } from '../../lib/run/left-address';
 import { $originTarget } from '../../stores/metric-ui';
 import { $poll } from '../../stores/poll';
 import { $stepDrawer, closeStepDrawer, openStepDrawer } from '../../stores/step-drawer';
@@ -103,7 +103,7 @@ export default function StepDrawer({ runId }: { runId: string }) {
         <a
           className="wf-step-drawer-full"
           data-testid="wf-step-drawer-full"
-          href={`/workflows/${runId}/steps/${encode(lines.path)}`}
+          href={stepAddress(runId, lines.path)}
         >
           full page
         </a>

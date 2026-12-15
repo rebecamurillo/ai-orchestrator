@@ -1,0 +1,101 @@
+---
+/**
+ * The theme control (EXPERIENCE § 2 Theme): a segmented group Light · Dark · System, kept per
+ * browser by `src/stores/prefs.ts`. Server-rendered radios with a bundled script rather than
+ * a React island: the rail is rendered by many unit tests through `AstroContainer` without
+ * the React renderer, and an island here would make every one of them throw.
+ */
+const options = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'System' },
+] as const;
+---
+
+<fieldset class="theme" data-testid="theme-control">
+  <legend class="legend">Theme</legend>
+  <div class="options">
+    {
+      options.map((option) => (
+        <label class="option">
+          <input
+            class="radio"
+            type="radio"
+            name="theme"
+            value={option.value}
+            checked={option.value === 'system'}
+          />
+          {option.label}
+        </label>
+      ))
+    }
+  </div>
+</fieldset>
+
+<script>
+  import { bindThemeControl } from '../lib/theme-control';
+  import { startPrefs } from '../stores/prefs';
+
+  startPrefs();
+  bindThemeControl(document.querySelector<HTMLElement>('[data-testid="theme-control"]'));
+</script>
+
+<style>
+  .theme {
+    margin: auto 0 0;
+    padding: 0 var(--space-6);
+    border: 0;
+    min-width: 0;
+  }
+
+  .legend {
+    padding: 0 0 var(--space-2);
+    color: var(--color-text-tertiary);
+    font-size: var(--type-column-head);
+    letter-spacing: var(--type-column-head-tracking);
+    text-transform: var(--type-column-head-transform);
+  }
+
+  .options {
+    display: flex;
+    border: 1px solid var(--color-control);
+  }
+
+  .option {
+    flex: 1;
+    padding: var(--space-2) 0;
+    color: var(--color-text-secondary);
+    font-size: var(--type-control);
+    letter-spacing: var(--type-control-tracking);
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .option + .option {
+    border-left: 1px solid var(--color-control);
+  }
+
+  .option:has(.radio:checked) {
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+  }
+
+  .option:has(.radio:focus-visible) {
+    outline: 1px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+
+  /* visually hidden, still focusable: the label carries the focus ring */
+  .radio {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+</style>

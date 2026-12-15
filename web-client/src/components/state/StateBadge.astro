@@ -1,0 +1,12 @@
+---
+import type { Shown } from '../../lib/state-map';
+import StateBadge from './StateBadge';
+
+interface Props {
+  shown: Shown;
+  wordHidden?: boolean;
+  size?: 'row' | 'block';
+}
+---
+
+<StateBadge {...Astro.props} />

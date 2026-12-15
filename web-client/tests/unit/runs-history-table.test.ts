@@ -74,7 +74,8 @@ describe('HistoryTable', () => {
     const html = render([row()]);
 
     expect(html).toContain('epics[0].stories[3].build');
-    expect(html).toContain(`href="/workflows/${RUN_ID}#step-7"`);
+    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    expect(html).toContain(`href="/runs/${RUN_ID}#step-7"`);
   });
 
   it('reads every cell of an agent attempt', () => {

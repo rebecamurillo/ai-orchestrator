@@ -19,6 +19,8 @@ interface Props {
   calcError: ProblemDetail | null;
   onConfirm: () => void;
   opened?: boolean;
+  /** What confirming does; the panel tab keeps its own line. */
+  line?: string;
 }
 
 /** Recalculate an ended Run's metrics; the running calculation replaces the button. */
@@ -29,6 +31,7 @@ export default function RecalculateControl({
   calcError,
   onConfirm,
   opened,
+  line: confirmLine,
 }: Props) {
   if (!isEnded(status)) return null;
   const line = calcLine(calc);
@@ -51,7 +54,7 @@ export default function RecalculateControl({
         <ConfirmAction
           kind="recalculate"
           label={RECALCULATE_LABEL}
-          line={recalcConfirmLine(versions)}
+          line={confirmLine ?? recalcConfirmLine(versions)}
           confirmLabel={RECALCULATE_LABEL}
           keepLabel={KEEP_LABEL}
           disabled={false}

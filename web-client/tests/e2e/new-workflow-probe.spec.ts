@@ -182,7 +182,8 @@ test.describe('New Workflow probe-based harness gating', () => {
     await page.getByTestId('newwf-start').click();
 
     // Page navigates to run detail on success
-    await expect(page).toHaveURL(`/workflows/${RUN_ID}`, { timeout: DEBOUNCED });
+    // story 7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    await expect(page).toHaveURL(`/runs/${RUN_ID}`, { timeout: DEBOUNCED });
   });
 
   test('Start clicked with failing submit-time probe: POST /runs not called, PRE-FLIGHT shows HARNESS fail', async ({
@@ -391,7 +392,8 @@ test.describe('New Workflow probe-based harness gating', () => {
     await expect(page.getByTestId('newwf-start')).toBeEnabled({ timeout: DEBOUNCED });
 
     await page.getByTestId('newwf-start').click();
-    await expect(page).toHaveURL(`/workflows/${RUN_ID}`, { timeout: DEBOUNCED });
+    // story 7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    await expect(page).toHaveURL(`/runs/${RUN_ID}`, { timeout: DEBOUNCED });
 
     expect(probeCalls).toBe(0);
     expect(capturedHarness).toBeNull();

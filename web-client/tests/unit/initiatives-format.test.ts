@@ -9,6 +9,7 @@ import {
   footWord,
   hasRunning,
   initiativesRequestPath,
+  nothingWaitingText,
   placeItems,
   readoutText,
   statusToken,
@@ -100,4 +101,19 @@ it('initiativesRequestPath', () => {
 it('hasRunning', () => {
   expect(hasRunning([row('a', 'done')])).toBe(false);
   expect(hasRunning([row('a', 'running')])).toBe(true);
+});
+
+describe('nothingWaitingText', () => {
+  it('adds the running count when the board was read', () => {
+    expect(nothingWaitingText(3)).toBe('Nothing is waiting on you. 3 runs are running.');
+    expect(nothingWaitingText(0)).toBe('Nothing is waiting on you. 0 runs are running.');
+  });
+
+  it('says one run in the singular', () => {
+    expect(nothingWaitingText(1)).toBe('Nothing is waiting on you. 1 run is running.');
+  });
+
+  it('is the sentence alone when no board read has succeeded', () => {
+    expect(nothingWaitingText(null)).toBe('Nothing is waiting on you.');
+  });
 });

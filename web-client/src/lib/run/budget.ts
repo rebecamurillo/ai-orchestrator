@@ -11,6 +11,7 @@
  * carries a figure and a plain button cannot ask for one. `admitted_signals` still decides
  * whether the box appears at all.
  */
+import { centsToDecimal, parseCents } from '../money';
 import type { CostOut, SignalKind } from './detail';
 import type { SignalIn } from './signals';
 
@@ -32,9 +33,11 @@ export const BUDGET_HEADROOM = 10;
  * clears.
  */
 export function prefilledBudget(cost: CostOut): string {
-  const spent = Number(cost.spent_usd);
-  const base = Number.isFinite(spent) ? spent : 0;
-  return Math.ceil(base + BUDGET_HEADROOM).toFixed(2);
+  const base = parseCents(cost.spent_usd) ?? 0n;
+  const raised = base + BigInt(BUDGET_HEADROOM) * 100n;
+  const remainder = raised % 100n;
+  const ceiled = remainder > 0n ? raised + 100n - remainder : raised - remainder;
+  return centsToDecimal(ceiled);
 }
 
 /** `$4.18 / $15.00` promoted into the stop body — the same ratio `CostBlock` shows.

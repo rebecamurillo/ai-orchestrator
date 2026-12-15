@@ -284,7 +284,8 @@ test.describe('/workflows/new', () => {
     });
     await page.getByTestId('newwf-start').click();
 
-    await expect(page).toHaveURL(`/workflows/${runId}`);
+    // story 7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    await expect(page).toHaveURL(`/runs/${runId}`);
   });
 
   test('a failed clone check on the selected repository names the note', async ({ page }) => {

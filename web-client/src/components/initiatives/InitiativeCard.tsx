@@ -1,6 +1,8 @@
 /** One initiative: the whole card is a single link to its page. Nothing is derived here. */
-import { ageText, isAgedNeedsYou, tokenSignal } from '../../lib/board/format';
-import { ageSecondsSince, statusToken, type InitiativeRow } from '../../lib/initiatives/format';
+import { AGED_THRESHOLD_S, ageText } from '../../lib/board/format';
+import { ageSecondsSince, type InitiativeRow } from '../../lib/initiatives/format';
+import { initiativeState } from '../../lib/state-map';
+import StateBadge from '../state/StateBadge';
 import Tag from './Tag';
 import WorkflowFoot from './WorkflowFoot';
 
@@ -10,10 +12,9 @@ interface Props {
 }
 
 export default function InitiativeCard({ item, nowMs }: Props) {
-  const { token, word } = statusToken(item.status);
-  const signal = tokenSignal(token);
   const ageSeconds = ageSecondsSince(item.updated_at, nowMs);
   const blocked = item.status === 'waiting for her';
+  const aged = blocked && ageSeconds > AGED_THRESHOLD_S;
   return (
     <a
       className="ini-card"
@@ -23,15 +24,8 @@ export default function InitiativeCard({ item, nowMs }: Props) {
       data-left-rule={blocked ? 'needs-you' : undefined}
     >
       <span className="ini-card-head">
-        <span className="ini-card-token" data-signal={signal}>
-          <span className="ini-card-chip" />
-          {token}
-          <span className="ini-card-word">{word}</span>
-        </span>
-        <span
-          className="ini-card-age"
-          data-signal={isAgedNeedsYou(token, ageSeconds) ? 'needs-you' : undefined}
-        >
+        <StateBadge shown={initiativeState(item.status)} />
+        <span className="ini-card-age" data-signal={aged ? 'needs-you' : undefined}>
           {ageText(ageSeconds)}
         </span>
       </span>

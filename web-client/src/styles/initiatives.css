@@ -104,7 +104,7 @@
 }
 
 .ini-card[data-left-rule='needs-you'] {
-  border-left-color: var(--color-signal-needs-you);
+  border-left-color: var(--color-attention);
 }
 
 .ini-card-head {
@@ -123,11 +123,6 @@
   letter-spacing: var(--type-status-token-tracking);
 }
 
-.ini-card-word {
-  color: var(--color-text-tertiary);
-  letter-spacing: 0;
-}
-
 .ini-card-chip {
   width: 7px;
   height: 7px;
@@ -135,11 +130,11 @@
 }
 
 .ini-card-token[data-signal='run'] {
-  color: var(--color-signal-run);
+  color: var(--color-done);
 }
 
 .ini-card-token[data-signal='failed'] {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
 }
 
 .ini-card-age {
@@ -170,7 +165,7 @@
 .ini-card-line[data-signal='needs-you'],
 .ini-card-age[data-signal='needs-you'],
 .ini-column-counts [data-signal='needs-you'] {
-  color: var(--color-signal-needs-you);
+  color: var(--color-attention);
 }
 
 .ini-tag {
@@ -281,26 +276,8 @@ a.ini-tag-value {
   color: var(--color-text-tertiary);
 }
 
-.ini-table-token {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--color-text-tertiary);
-  font-size: var(--type-status-token);
-  letter-spacing: var(--type-status-token-tracking);
-}
-
-.ini-table-token[data-signal='run'] {
-  color: var(--color-signal-run);
-}
-
-.ini-table-token[data-signal='failed'] {
-  color: var(--color-signal-failed);
-}
-
-.ini-table-token[data-signal='needs-you'],
 .ini-table td[data-signal='needs-you'] {
-  color: var(--color-signal-needs-you);
+  color: var(--color-attention);
 }
 
 /* New initiative page (story 10.3) */
@@ -371,7 +348,7 @@ a.ini-tag-value {
 
 .newini-form [data-signal='needs-you'] {
   margin: var(--space-3) 0 0;
-  color: var(--color-signal-needs-you);
+  color: var(--color-attention);
 }
 
 .newini-actions {

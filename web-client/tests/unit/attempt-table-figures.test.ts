@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import AttemptsTable, { type AttemptDetail } from '../../src/components/run/AttemptsTable';
-import { metricsContext } from '../../src/components/run/MetricsTab';
+import { metricsContext } from '../../src/lib/run/metrics-glance';
 import { $catalogue, resetCatalogue } from '../../src/stores/catalogue';
 import { value } from './metrics-fixtures';
 import { detailOf, glanceOf, seedCatalogue } from './run-metrics-fixtures';

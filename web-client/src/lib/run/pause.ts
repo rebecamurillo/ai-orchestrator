@@ -17,7 +17,7 @@ export const PAUSE_CONFIRM_LINE =
 
 /** What a run with a request pending states in place of the button. */
 export const PAUSE_REQUESTED_LINE =
-  'pause requested: the run stops before the next row when the current step ends';
+  'Pause requested: the run stops before the next row when the current step ends';
 
 export function offersPause(admitted: readonly SignalKind[]): boolean {
   return admitted.includes('pause');

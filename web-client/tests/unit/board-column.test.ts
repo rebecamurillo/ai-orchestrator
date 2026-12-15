@@ -1,6 +1,6 @@
 /**
- * `BoardColumn.tsx` (4.14, SPEC CAP-14, UX-DR7): one column's header (word + count, green
- * for Running, amber for Needs you only when its count is > 0) and body (`—` when empty,
+ * `BoardColumn.tsx` (4.14, SPEC CAP-14, UX-DR7): one column's header (word + count, amber
+ * for the waiting column only when its count is > 0) and body (`—` when empty,
  * else cards, capped only when `cap` is passed).
  */
 import { createElement } from 'react';
@@ -49,11 +49,13 @@ describe('BoardColumn', () => {
     expect(markup).toContain('—');
   });
 
-  it('colours the Running header green', () => {
+  // orchestrator-ui-rebuild 1-5, 2026-12-13: only done is green (EXPERIENCE § 3) — the Running head is plain.
+  it('leaves the Running header plain', () => {
     const markup = renderToStaticMarkup(
       createElement(BoardColumn, { status: 'running', label: 'Running', cards: [card()] }),
     );
-    expect(markup).toContain('data-signal="run"');
+    expect(markup).not.toContain('data-signal');
+    expect(markup).toMatch(/<header class="board-column-head">/);
   });
 
   it('colours the Needs you header amber only when its count is > 0', () => {

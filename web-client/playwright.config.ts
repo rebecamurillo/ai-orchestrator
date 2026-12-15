@@ -62,7 +62,13 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   reporter: [['list']],
-  use: { baseURL: PREVIEW_URL, storageState: authenticatedStorageState() },
+  use: {
+    baseURL: PREVIEW_URL,
+    storageState: authenticatedStorageState(),
+    // pages default to data-theme="system" and Playwright emulates a light computer unless
+    // told otherwise; every spec's colour constants are the dark set
+    colorScheme: 'dark',
+  },
   webServer: USE_REAL_BACKEND ? [preview] : [stubBackend, preview],
   // login-lockout.spec.ts may leave the IP locked after its final test; a locked IP causes
   // login.spec.ts wrong-token assertions to see login-locked instead of login-rejected.

@@ -89,7 +89,7 @@
 
 .ini-wcell[data-left-rule='needs-you'],
 .ini-scell[data-left-rule='needs-you'] {
-  border-left-color: var(--color-signal-needs-you);
+  border-left-color: var(--color-attention);
 }
 
 .ini-wcell[data-selected='true'],
@@ -129,7 +129,7 @@
 
 .ini-wcell-line[data-signal='needs-you'],
 .ini-scell-line[data-signal='needs-you'] {
-  color: var(--color-signal-needs-you);
+  color: var(--color-attention);
 }
 
 .ini-strip-list {
@@ -217,7 +217,7 @@
 }
 
 .ini-sysline[data-signal='needs-you'] {
-  color: var(--color-signal-needs-you);
+  color: var(--color-attention);
 }
 
 .ini-composer {
@@ -403,8 +403,8 @@ button.ini-file {
 
 .ini-actions button.danger,
 .ini-plane-actions button.danger {
-  border-color: var(--color-signal-failed);
-  color: var(--color-signal-failed);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
 }
 
 .ini-plane-actions button:disabled {
@@ -416,11 +416,11 @@ button.ini-file {
   margin: var(--space-4) 0;
   padding: var(--space-4);
   background: var(--color-surface-raised);
-  border-left: 2px solid var(--color-signal-needs-you);
+  border-left: 2px solid var(--color-attention);
 }
 
 .ini-stop[data-signal='failed'] {
-  border-left-color: var(--color-signal-failed);
+  border-left-color: var(--color-danger);
 }
 
 .ini-stop-head {
@@ -456,8 +456,8 @@ button.ini-file {
 }
 
 .ini-stop-actions button.danger {
-  border-color: var(--color-signal-failed);
-  color: var(--color-signal-failed);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
 }
 
 .ini-stop-actions button:disabled {
@@ -472,13 +472,13 @@ button.ini-file {
 }
 
 .ini-sysline[data-signal='failed'] {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
 }
 
 .ini-defects {
   padding: var(--space-3) var(--space-4);
   background: var(--color-surface-raised);
-  border-left: 2px solid var(--color-signal-needs-you);
+  border-left: 2px solid var(--color-attention);
 }
 
 .ini-defects-eyebrow {

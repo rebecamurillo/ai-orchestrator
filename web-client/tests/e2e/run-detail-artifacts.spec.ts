@@ -1,23 +1,25 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 /**
- * The ARTIFACTS column in a real browser (6.3, FR-19, FR-23, UX-DR9, AC5): the tree renders,
- * opening a Markdown file shows it rendered with an Edit control, Edit turns it into the
- * textarea with the exact hint, *Save* posts the `PUT` and the tree's own mtime updates, and
- * a list file opens read-only with the planned line and no Edit control at all.
+ * The run's files in a real browser (6.3, FR-19, FR-23, UX-DR9, AC5), on F1 since
+ * orchestrator-ui-rebuild 4-4, 2026-12-15 (the old Files tab, `wf-file-viewer` and
+ * `wf-artifacts-edit` are deleted): the Files tab lists the spec folder's files in F1, a
+ * Markdown file opens rendered in the left pane's reader with "⋯" › Edit while the run waits on
+ * you, Edit shows the textarea with the exact hint, *Save* sends the `PUT` and the reader shows
+ * the new text, a list file opens read-only with the planned line and no Edit at all.
  *
  * `GET /api/runs/{id}/detail`, `GET /api/runs/{id}/files` (tree and one-file reads) and
  * `PUT /api/runs/{id}/files` are mocked with `page.route()`, the same way `run-detail-
  * answer.spec.ts` mocks the signal endpoints: there is no engine here to write a real
  * worktree, and the ACs are about what the screen does with a given response.
  *
- * What is *not* here is the markup shape and the pure derivations: `tests/unit/components/
- * run-artifacts.test.ts` and `tests/unit/lib/run-artifacts.test.ts` assert those without a
- * browser.
+ * What is *not* here is the markup shape and the pure derivations: `tests/unit/files-tree.test.tsx`,
+ * `tests/unit/file-reader.test.tsx`, `tests/unit/components/run-artifacts.test.ts` and
+ * `tests/unit/lib/run-artifacts.test.ts` assert those without a browser.
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939dd';
-const PAGE_URL = `/workflows/${RUN_ID}`;
+const PAGE_URL = `/runs/${RUN_ID}`;
 
 const SPEC_FOLDER = 'specs/gates';
 const SPEC_FILE = `${SPEC_FOLDER}/SPEC.md`;
@@ -88,6 +90,14 @@ function detail(overrides: Record<string, unknown> = {}): Record<string, unknown
     gate_record: [],
     admitted_signals: ['answer', 'skip_story', 'skip_epic', 'cancel'],
     summary: null,
+    // orchestrator-ui-rebuild 4-4, 2026-12-15: F1 lists the files of a run in an initiative
+    initiative: {
+      id: '0193a000-0000-7000-8000-0000000000f1',
+      slug: 'gates',
+      position: 1,
+      step: null,
+      workflow_count: 1,
+    },
     ...overrides,
     run: run((overrides.run as Record<string, unknown>) ?? {}),
   };
@@ -186,32 +196,58 @@ async function open(page: Page): Promise<void> {
   await mockDetail(page, detail());
   await mockFiles(page, 0);
   await page.goto(PAGE_URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
-  await expect(page.getByText('FILES · BY EPIC AND STORY')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Files', exact: true }).click();
+  await expect(page.getByRole('tree', { name: 'Files' })).toBeVisible();
 }
 
-test.describe('the ARTIFACTS column', () => {
-  test('lists the spec folder’s own tree', async ({ page }) => {
+const fileLink = (page: Page, name: string) =>
+  page.getByRole('tree', { name: 'Files' }).getByRole('link', { name, exact: true });
+
+const reader = (page: Page) => page.getByTestId('rp-file-view');
+
+async function openEdit(page: Page): Promise<void> {
+  await reader(page).getByRole('button', { name: '⋯' }).click();
+  await reader(page).getByRole('menuitem', { name: 'Edit' }).click();
+}
+
+// Revised: orchestrator-ui-rebuild 4-4, 2026-12-15 — each test asserts its behaviour on F1 and
+// the left pane's reader in place of the deleted Files tab.
+test.describe('the run files on F1 (orchestrator-ui-rebuild 4-4, 2026-12-15)', () => {
+  test.use({ viewport: { width: 1440, height: 860 } });
+
+  test('lists the spec folder’s own files', async ({ page }) => {
     await open(page);
 
-    await expect(page.getByTestId(`artifacts-file-${SPEC_FILE}`)).toBeVisible();
-    await expect(page.getByTestId(`artifacts-file-${STORIES_FILE}`)).toBeVisible();
+    await expect(fileLink(page, 'SPEC')).toHaveAttribute(
+      'href',
+      `/runs/${RUN_ID}/files/${SPEC_FILE}`,
+    );
+    await expect(fileLink(page, 'stories.yaml')).toHaveAttribute(
+      'href',
+      `/runs/${RUN_ID}/files/${STORIES_FILE}`,
+    );
   });
 
-  test('opens a Markdown file rendered, with an Edit control', async ({ page }) => {
+  test('opens a Markdown file rendered in the left pane, with Edit behind "⋯"', async ({
+    page,
+  }) => {
     await open(page);
 
-    await page.getByTestId(`artifacts-file-${SPEC_FILE}`).click();
+    await fileLink(page, 'SPEC').click();
 
-    await expect(page.getByTestId('wf-file-viewer')).toContainText('Gates spec');
-    await expect(page.getByTestId('wf-artifacts-edit')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/runs/${RUN_ID}/files/${SPEC_FILE}$`));
+    await expect(reader(page).getByTestId('file-reader')).toContainText('Gates spec');
+    await reader(page).getByRole('button', { name: '⋯' }).click();
+    await expect(reader(page).getByRole('menuitem', { name: 'Edit' })).toBeVisible();
   });
 
-  test('Edit turns the viewer into the textarea with the exact hint', async ({ page }) => {
+  test('Edit turns the reader into the textarea with the exact hint', async ({ page }) => {
     await open(page);
-    await page.getByTestId(`artifacts-file-${SPEC_FILE}`).click();
+    await fileLink(page, 'SPEC').click();
+    await expect(reader(page).getByTestId('file-reader')).toContainText('Gates spec');
 
-    await page.getByTestId('wf-artifacts-edit').click();
+    await openEdit(page);
 
     await expect(page.getByTestId('wf-editor')).toHaveValue(SPEC_CONTENT);
     await expect(page.getByTestId('wf-editor-hint')).toHaveText(
@@ -219,10 +255,11 @@ test.describe('the ARTIFACTS column', () => {
     );
   });
 
-  test('Save posts the PUT and the tree’s own mtime updates', async ({ page }) => {
+  test('Save sends the PUT and the reader shows the new text', async ({ page }) => {
     await open(page);
-    await page.getByTestId(`artifacts-file-${SPEC_FILE}`).click();
-    await page.getByTestId('wf-artifacts-edit').click();
+    await fileLink(page, 'SPEC').click();
+    await expect(reader(page).getByTestId('file-reader')).toContainText('Gates spec');
+    await openEdit(page);
 
     await page.getByTestId('wf-editor').fill(NEW_CONTENT);
 
@@ -242,21 +279,25 @@ test.describe('the ARTIFACTS column', () => {
     expect(putBody!.path).toBe(SPEC_FILE);
     expect(putBody!.content).toBe(NEW_CONTENT);
     await expect(page.getByTestId('wf-editor')).toHaveCount(0);
-    await expect(page.getByTestId('wf-file-viewer')).toBeVisible();
+    await expect(reader(page).getByTestId('file-reader')).toContainText('edited by the operator.');
   });
 
-  test('stories.yaml opens read-only with the planned line, no Edit control', async ({ page }) => {
+  test('stories.yaml opens read-only with the planned line, no Edit behind "⋯"', async ({
+    page,
+  }) => {
     await open(page);
 
-    await page.getByTestId(`artifacts-file-${STORIES_FILE}`).click();
+    await fileLink(page, 'stories.yaml').click();
 
     await expect(page.getByTestId('artifacts-readonly')).toHaveText(
       `planned at ${PLAN_REF} — start a new run to change the list`,
     );
-    await expect(page.getByTestId('wf-artifacts-edit')).toHaveCount(0);
+    await reader(page).getByRole('button', { name: '⋯' }).click();
+    await expect(reader(page).getByRole('menuitem', { name: 'Edit' })).toHaveCount(0);
+    await expect(reader(page).getByRole('menu')).toHaveText('No action on this file.');
   });
 
-  test('a slow response for an earlier selection never overwrites a newer one (the staleness guard)', async ({
+  test('a slow response for an earlier file never overwrites a newer one (the staleness guard)', async ({
     page,
   }) => {
     await open(page);
@@ -279,15 +320,8 @@ test.describe('the ARTIFACTS column', () => {
       },
     );
 
-    // operator revision 2026-09-18: story 1-6 made a file row open an `ArtifactModal` over the
-    // panel, whose backdrop covers the tree, so the second selection is made after closing the
-    // first rather than straight over it. The guard is the same one and still this file's
-    // subject — the earlier selection's slow response must not land on the later one — and it
-    // now lives in the modal's own `[runId, path]` effect cleanup rather than in the panel.
-    await page.getByTestId(`artifacts-file-${SPEC_FILE}`).click();
-    await expect(page.getByTestId('wf-artifact-modal')).toBeVisible();
-    await page.getByRole('button', { name: 'Close' }).click();
-    await page.getByTestId(`artifacts-file-${STORIES_FILE}`).click();
+    await fileLink(page, 'SPEC').click();
+    await fileLink(page, 'stories.yaml').click();
 
     await expect(page.getByTestId('artifacts-readonly')).toHaveText(
       `planned at ${PLAN_REF} — start a new run to change the list`,
@@ -297,6 +331,6 @@ test.describe('the ARTIFACTS column', () => {
     await expect(page.getByTestId('artifacts-readonly')).toHaveText(
       `planned at ${PLAN_REF} — start a new run to change the list`,
     );
-    await expect(page.getByTestId('wf-artifacts-edit')).toHaveCount(0);
+    await expect(reader(page).getByTestId('file-reader')).not.toContainText('Gates spec');
   });
 });

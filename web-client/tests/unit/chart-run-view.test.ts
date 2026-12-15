@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import RunCharts from '../../src/components/charts/RunCharts';
-import MetricsTab from '../../src/components/run/MetricsTab';
+import Breakdowns from '../../src/components/metrics-page/Breakdowns';
 import MetricsFlatTable from '../../src/components/run/MetricsFlatTable';
 import { resetCatalogue, $catalogue } from '../../src/stores/catalogue';
 import { initMetricsTab, setView } from '../../src/stores/metrics-tab';
-import type { TargetContext } from '../../src/lib/run/metrics-glance';
-import { metricsContext } from '../../src/components/run/MetricsTab';
+import { metricsContext, type TargetContext } from '../../src/lib/run/metrics-glance';
+import type { RunMetricsState } from '../../src/stores/run-metrics';
 import { entry, value } from './metrics-fixtures';
 import { detailOf, glanceOf, seedCatalogue } from './run-metrics-fixtures';
 
@@ -51,16 +51,17 @@ const extra = () =>
     entry(id, { label: `label of ${id}` }),
   );
 
-function mountTab(over: Partial<Parameters<typeof MetricsTab>[0]> = {}) {
-  const base: Parameters<typeof MetricsTab>[0] = {
+// orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1) — the
+// tab's toggles and charts are the page's Breakdowns
+function mountTab(over: { glance?: RunMetricsState } = {}) {
+  const base = {
     detail: detailOf('done'),
     glance: glanceOf({
       metrics: { items: items(), latest: 1, run_id: '1', values_so_far: false, version: 1 },
     }),
-    onSelectVersion: vi.fn(),
-    onRetryMetrics: vi.fn(),
   };
-  const ui = (p: typeof base) => createElement(MetricsTab, p);
+  const ui = (p: typeof base) =>
+    createElement(Breakdowns, { ...p, ctx: metricsContext(p.detail, p.glance, false) });
   const out = render(ui({ ...base, ...over }));
   return {
     ...out,

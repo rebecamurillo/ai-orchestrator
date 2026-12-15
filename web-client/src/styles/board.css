@@ -46,12 +46,8 @@
   text-transform: var(--type-column-head-transform);
 }
 
-.board-column-head[data-signal='run'] {
-  color: var(--color-signal-run);
-}
-
 .board-column-head[data-signal='needs-you'] {
-  color: var(--color-signal-needs-you);
+  color: var(--color-attention);
 }
 
 .board-column-body {
@@ -97,11 +93,11 @@
 }
 
 .run-card[data-left-rule='needs-you'] {
-  border-left-color: var(--color-signal-needs-you);
+  border-left-color: var(--color-attention);
 }
 
 .run-card[data-left-rule='failed'] {
-  border-left-color: var(--color-signal-failed);
+  border-left-color: var(--color-danger);
 }
 
 .run-card-head {
@@ -109,33 +105,6 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-}
-
-.run-card-token {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--color-text-tertiary);
-  font-size: var(--type-status-token);
-  letter-spacing: var(--type-status-token-tracking);
-}
-
-.run-card-token[data-signal='run'] {
-  color: var(--color-signal-run);
-}
-
-.run-card-token[data-signal='needs-you'] {
-  color: var(--color-signal-needs-you);
-}
-
-.run-card-token[data-signal='failed'] {
-  color: var(--color-signal-failed);
-}
-
-.run-card-chip {
-  width: 7px;
-  height: 7px;
-  background: currentColor;
 }
 
 .run-card-type {
@@ -167,7 +136,7 @@
 }
 
 .run-card-age[data-signal='needs-you'] {
-  color: var(--color-signal-needs-you);
+  color: var(--color-attention);
 }
 
 .board-empty {
@@ -310,33 +279,8 @@
   text-decoration: none;
 }
 
-.board-list-token {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--color-text-tertiary);
-  font-size: var(--type-status-token);
-  letter-spacing: var(--type-status-token-tracking);
-  min-width: 3.5rem;
-  flex-shrink: 0;
-}
-
-.board-list-token[data-signal='run'] {
-  color: var(--color-signal-run);
-}
-
-.board-list-token[data-signal='needs-you'] {
-  color: var(--color-signal-needs-you);
-}
-
-.board-list-token[data-signal='failed'] {
-  color: var(--color-signal-failed);
-}
-
-.board-list-chip {
-  width: 7px;
-  height: 7px;
-  background: currentColor;
+.board-list-state {
+  min-width: 7.5rem;
   flex-shrink: 0;
 }
 
@@ -357,5 +301,5 @@
 }
 
 .board-list-age[data-signal='needs-you'] {
-  color: var(--color-signal-needs-you);
+  color: var(--color-attention);
 }

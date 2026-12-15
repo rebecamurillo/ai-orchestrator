@@ -1,18 +1,25 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 
 import { runDetail, RUN_ID, withSteps } from '../fixtures/run-detail';
 import { twoEpicGraph, twoEpicSteps } from '../fixtures/run-graph';
 import { agentDrawer, shellDrawer, type StepDrawerOut } from '../fixtures/step-drawer';
 import type { components } from '../../src/api/schema';
+import { mockStepView, openStepView, stepTab, stepViewUrl } from './step-view-group';
 
 type LogPageOut = components['schemas']['LogPageOut'];
+type StepDetailOut = components['schemas']['StepDetailOut'];
+type AttemptDetailOut = components['schemas']['AttemptDetailOut'];
 
 /**
  * Epic 2 (Run page review) across its stories, in a browser: the drawer's sections and its
  * close path (CAP-2), the log in words for every state (CAP-4), *download raw* on the step page,
  * and `no file yet` in the files tree (CAP-1). Every read is a `page.route` mock.
+ *
+ * Story 7 (2026-12-14): the drawer opened from the old page's Steps table is the step view in
+ * the run page's left pane (`/runs/{id}/steps/{path}`): its head, Files read / written,
+ * Result, Attempts and Log tabs carry what the drawer's sections showed; its run order is the
+ * Attempts section, and closing returns focus to the opening row (Operator answer, park 7).
  */
-const BASE_URL = `/workflows/${RUN_ID}`;
 const ATTEMPT_ID = 'att-2';
 
 function logPage(overrides: Partial<LogPageOut> = {}): LogPageOut {
@@ -51,37 +58,146 @@ async function mockRun(
   return requested;
 }
 
-async function openFromRow(page: Page): Promise<void> {
-  await page.goto(BASE_URL);
-  await page.getByRole('button', { name: 'STEPS' }).click();
-  await page.locator('button.wf-step-open').first().click();
-  await expect(page.getByTestId('wf-step-drawer')).toBeVisible();
+const BUILD = 'epics[0].stories[0].build';
+
+function attemptOut(n: number, overrides: Partial<AttemptDetailOut> = {}): AttemptDetailOut {
+  return {
+    id: `att-${n}`,
+    n,
+    status: 'done',
+    token: 'DON',
+    command: null,
+    cost_provisional: false,
+    cost_usd: null,
+    dispatch_prompt: null,
+    retry_prompt: null,
+    ended_at: null,
+    exit_code: null,
+    harness: 'claude',
+    model: 'sonnet',
+    result: null,
+    seconds: null,
+    session_id: null,
+    started_at: null,
+    tokens_in: null,
+    tokens_out: null,
+    ...overrides,
+  };
+}
+
+/** The step read behind the drawer's header: the same step and attempts, newest first. */
+function stepOut(drawer: StepDrawerOut, attempts: AttemptDetailOut[]): StepDetailOut {
+  const h = drawer.header;
+  return {
+    seq: h.seq,
+    path: h.path,
+    label: h.label,
+    kind: h.kind,
+    gate: h.gate,
+    status: h.status,
+    token: h.token,
+    reason: drawer.log.state === 'not_run' ? drawer.log.reason : null,
+    with_resolved: {},
+    attempts,
+  };
+}
+
+/** The agent step of `agentDrawer()`: attempt 2 running at $1.25 after attempt 1 failed. */
+const agentAttempts = (): AttemptDetailOut[] => [
+  attemptOut(2, { status: 'running', token: 'RUN', cost_usd: '1.25' }),
+  attemptOut(1, { status: 'error', token: 'ERR' }),
+];
+
+/** The shell step of `shellDrawer()`: one attempt, 2m 5s, exit 0. */
+const shellAttempts = (overrides: Partial<AttemptDetailOut> = {}): AttemptDetailOut[] => [
+  attemptOut(1, {
+    id: ATTEMPT_ID,
+    command: 'make verify',
+    harness: null,
+    model: null,
+    started_at: '2026-11-23T10:00:00Z',
+    ended_at: '2026-11-23T10:02:05Z',
+    seconds: 125,
+    exit_code: 0,
+    ...overrides,
+  }),
+];
+
+/** Opens the step view of the drawer's step on `/runs/{id}` (story 7, 2026-12-14). */
+async function openStep(
+  page: Page,
+  drawer: StepDrawerOut,
+  attempts: AttemptDetailOut[],
+  log: LogPageOut = logPage({ lines: ['> git fetch origin', 'fetched'] }),
+) {
+  const requested = await mockStepView(page, RUN_ID, twoEpicGraph(), {
+    detail: runDetail(withSteps(twoEpicSteps())),
+    step: (path) => (path === drawer.header.path ? stepOut(drawer, attempts) : null),
+    drawer: () => drawer,
+    log,
+  });
+  const view = await openStepView(page, RUN_ID, drawer.header.path);
+  return { view, requested };
+}
+
+/** Opens the first Steps row's step in the step view; returns the row's opener. */
+async function openFromStepsRow(page: Page): Promise<Locator> {
+  await page.getByRole('tab', { name: 'Steps', exact: true }).click();
+  const opener = page.locator('button.rp-steps-open').first();
+  await opener.click();
+  await expect(page.getByTestId('rp-step-view')).toBeVisible();
+  return opener;
 }
 
 test.describe('step drawer sections (CAP-2)', () => {
-  test('shows header, files read and files written of an agent step, and links the full page', async ({
+  test('shows header, files read and files written of an agent step, and links the full page (story 7, 2026-12-14)', async ({
     page,
   }) => {
-    await mockRun(page, () => agentDrawer());
-    await openFromRow(page);
+    const drawer = agentDrawer();
+    const { view, requested } = await openStep(page, drawer, agentAttempts());
 
-    const drawer = page.getByTestId('wf-step-drawer');
-    await expect(drawer.getByRole('heading', { name: 'build' })).toBeFocused();
-    await expect(drawer.getByText('2 attempts · $1.25')).toBeVisible();
-    await expect(drawer.getByText('FILES READ')).toBeVisible();
-    await expect(drawer.getByText('src/b.ts', { exact: true })).toBeVisible();
-    await expect(drawer.getByText('FILES WRITTEN')).toBeVisible();
-    await expect(drawer.getByText('src/a.ts +3 −1')).toBeVisible();
-    await expect(page.getByTestId('wf-step-drawer-full')).toHaveAttribute(
-      'href',
-      `${BASE_URL}/steps/epics.0.stories.0.build`,
+    // the drawer's header: the step's name, its attempt count, and the selected attempt's cost
+    await expect(view.locator('.rp-left-name')).toHaveText('build');
+    await expect(view.getByText('sonnet · attempt 2 of 2')).toBeVisible();
+    // the Attempts section lists them in run order (Operator answer, park 7)
+    const attempts = (await stepTab(view, 'Attempts')).locator(
+      'tbody tr[data-testid^="rp-attempt-"]',
     );
+    await expect(attempts).toHaveCount(2);
+    await expect(view.getByTestId('rp-attempt-2').getByRole('button')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(view.getByTestId('rp-attempt-2')).toContainText('$1.25');
+
+    const files = await stepTab(view, 'Files read / written');
+    await expect(files.getByRole('heading', { name: 'Files read' })).toBeVisible();
+    await expect(files.getByText('src/b.ts', { exact: true })).toBeVisible();
+    await expect(files.getByRole('heading', { name: 'Files written' })).toBeVisible();
+    await expect(files.getByText('src/a.ts +3 −1')).toBeVisible();
+    expect(requested).toContain(`${drawer.header.seq}/2`);
+
+    // the full page is the step view's own address, shown with its copy link
+    await expect(page).toHaveURL(
+      new RegExp(`${stepViewUrl(RUN_ID, BUILD).replace(/[.%[\]]/g, '\\$&')}$`),
+    );
+    await expect(view.locator('.rp-left-addr code')).toHaveText(stepViewUrl(RUN_ID, BUILD));
+    await expect(view.getByRole('button', { name: 'copy link' })).toBeVisible();
+
+    // the drawer's focus rule, restored (Operator answer, park 7): the view opened from a row
+    // gives focus back to that row when it closes
+    await view.getByRole('button', { name: '‹ Diagram' }).click();
+    const opener = await openFromStepsRow(page);
+    await page.getByTestId('rp-step-view').getByRole('button', { name: '‹ Diagram' }).click();
+    await expect(page.getByTestId('rp-step-view')).toHaveCount(0);
+    await expect(opener).toBeFocused();
   });
 
-  test('says files read are not recorded and refs updated for a deterministic step', async ({
+  test('says files read are not recorded and refs updated for a deterministic step (story 7, 2026-12-14)', async ({
     page,
   }) => {
-    await mockRun(page, () =>
+    const { view } = await openStep(
+      page,
       shellDrawer({
         files_written: {
           state: 'refs',
@@ -90,21 +206,32 @@ test.describe('step drawer sections (CAP-2)', () => {
           refs: ['main aaa1111 → bbb2222'],
         },
       }),
+      shellAttempts(),
     );
-    await openFromRow(page);
 
-    const drawer = page.getByTestId('wf-step-drawer');
+    const files = await stepTab(view, 'Files read / written');
     await expect(
-      drawer.getByText(
+      files.getByText(
         'deterministic step · files read are not recorded; the command is in the log',
       ),
     ).toBeVisible();
-    await expect(drawer.getByText('no file · refs updated: main aaa1111 → bbb2222')).toBeVisible();
-    await expect(drawer.getByText('2m · exit 0')).toBeVisible();
+    await expect(files.getByText('no file · refs updated: main aaa1111 → bbb2222')).toBeVisible();
+    // the header's `2m · exit 0`: the attempt's 125 s and exit in Attempts; a shell step has no
+    // Result tab (Operator answer, park 7), its command and exit lead its Log
+    const row = (await stepTab(view, 'Attempts')).getByTestId('rp-attempt-1');
+    await expect(row).toContainText('125s');
+    await expect(row.locator('td').nth(4)).toHaveText('0');
+    await expect(view.getByRole('tab', { name: 'Result', exact: true })).toHaveCount(0);
+    await expect((await stepTab(view, 'Log')).locator('.rp-step-line').first()).toHaveText(
+      'make verify exit 0',
+    );
   });
 
-  test('shows the commit line before the files of a commit step', async ({ page }) => {
-    await mockRun(page, () =>
+  test('shows the commit line before the files of a commit step (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    const { view } = await openStep(
+      page,
       shellDrawer({
         files_written: {
           state: 'commit',
@@ -113,42 +240,59 @@ test.describe('step drawer sections (CAP-2)', () => {
           files: [{ path: 'src/a.ts', added: null, removed: null }],
         },
       }),
+      shellAttempts(),
     );
-    await openFromRow(page);
 
-    const drawer = page.getByTestId('wf-step-drawer');
-    await expect(
-      drawer.getByText('commit abcdef1 · story 1: ship it (orchestrator)'),
-    ).toBeVisible();
-    await expect(drawer.getByText('src/a.ts binary')).toBeVisible();
+    const files = await stepTab(view, 'Files read / written');
+    await expect(files.locator('.rp-step-line')).toHaveText([
+      'deterministic step · files read are not recorded; the command is in the log',
+      'commit abcdef1 · story 1: ship it (orchestrator)',
+      'src/a.ts binary',
+    ]);
   });
 
-  test('a run-order row reloads the drawer on its seq with n = 0', async ({ page }) => {
-    const requested = await mockRun(page, (seq) => (seq === 14 ? shellDrawer() : agentDrawer()));
-    await openFromRow(page);
+  // Revised: story 7, 2026-12-14 (Operator answer, park 7): the drawer's run order is the step
+  // view's Attempts section; selecting an attempt loads it, and the drawer read follows (seq, n)
+  test('a run-order row reloads the drawer on its seq with n = 0 (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    const drawer = agentDrawer();
+    const { view, requested } = await openStep(page, drawer, agentAttempts());
 
-    const order = page.getByTestId('wf-step-drawer-order');
-    await expect(order.getByRole('button', { name: /build/ })).toHaveAttribute(
-      'aria-current',
-      'step',
+    const panel = await stepTab(view, 'Attempts');
+    await expect(panel.locator('tbody tr[data-testid^="rp-attempt-"]')).toHaveText([
+      /attempt 1/,
+      /attempt 2/,
+    ]);
+    await expect(panel.getByTestId('rp-attempt-2').getByRole('button')).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
-    await order.getByRole('button', { name: /verify/ }).click();
+    await panel.getByTestId('rp-attempt-1').getByRole('button').click();
 
-    await expect(
-      page.getByTestId('wf-step-drawer').getByRole('heading', { name: 'verify' }),
-    ).toBeVisible();
-    expect(requested).toContain('14/0');
+    await expect(view.getByText('sonnet · attempt 1 of 2')).toBeVisible();
+    await expect.poll(() => requested).toContain(`${drawer.header.seq}/1`);
   });
 
-  test('close returns focus to the row that opened the drawer', async ({ page }) => {
-    await mockRun(page, () => agentDrawer());
-    await openFromRow(page);
+  // Revised: story 7, 2026-12-14 (Operator answer, park 7): the step view opened from a Steps
+  // row gives focus back to that row when it closes
+  test('close returns focus to the row that opened the drawer (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    const drawer = agentDrawer();
+    await mockStepView(page, RUN_ID, twoEpicGraph(), {
+      detail: runDetail(withSteps(twoEpicSteps())),
+      step: () => stepOut(drawer, agentAttempts()),
+      drawer: () => drawer,
+      log: logPage({ lines: ['fetched'] }),
+    });
+    await page.goto(`/runs/${RUN_ID}`);
+    const opener = await openFromStepsRow(page);
 
-    await page.getByTestId('wf-step-drawer').getByRole('button', { name: 'close' }).click();
+    await page.getByTestId('rp-step-view').getByRole('button', { name: '‹ Diagram' }).click();
 
-    await expect(page.getByTestId('wf-step-drawer')).toHaveCount(0);
-    await expect(page.locator('button.wf-step-open').first()).toBeFocused();
-    await expect(page.locator('tr.wf-step-selected')).toHaveCount(0);
+    await expect(page.getByTestId('rp-step-view')).toHaveCount(0);
+    await expect(opener).toBeFocused();
   });
 });
 
@@ -163,54 +307,67 @@ test.describe('logs in words (CAP-4)', () => {
       log: { attempt_id: ATTEMPT_ID, reason: null, removed_at: null, state: 'text' },
     });
 
-  test('text: the lines and download raw', async ({ page }) => {
-    await mockRun(page, finished);
-    await openFromRow(page);
+  // the attempt the drawer's `finished()` header describes: exit 1 after 42 s
+  const finishedAttempts = (): AttemptDetailOut[] =>
+    shellAttempts({ exit_code: 1, ended_at: '2026-11-23T10:00:42Z', seconds: 42 });
 
-    const log = page.getByTestId('wf-step-drawer-log');
-    await expect(log.getByText('LOG · ATTEMPT 1')).toBeVisible();
-    await expect(log.getByText('> git fetch origin')).toBeVisible();
-    await expect(log.getByRole('link', { name: 'download raw' })).toHaveAttribute(
-      'href',
-      `/api/v1/runs/${RUN_ID}/attempts/${ATTEMPT_ID}/log?download=true`,
+  /** The step view's Log tab: the drawer's `LOG · ATTEMPT n` section. */
+  async function openLog(page: Page, log: LogPageOut) {
+    const { view } = await openStep(page, finished(), finishedAttempts(), log);
+    await expect(view.getByRole('tab', { name: 'Log', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
     );
-  });
+    return { view, log: view.getByRole('tabpanel') };
+  }
 
-  test('no output with no reason: the words line and download raw', async ({ page }) => {
-    await mockRun(page, finished, logPage({ state: 'no_output' }));
-    await openFromRow(page);
+  // the proxy's own address (`/api/…`, AD-1) where the drawer named the backend's `/api/v1/…`
+  const download = `/api/runs/${RUN_ID}/attempts/${ATTEMPT_ID}/log?download=true`;
 
-    const log = page.getByTestId('wf-step-drawer-log');
-    await expect(log.getByText('no output · the command ran and printed nothing')).toBeVisible();
-    await expect(log.getByRole('link', { name: 'download raw' })).toBeVisible();
-  });
-
-  test('no output with a reason: the reason and no download raw', async ({ page }) => {
-    await mockRun(
+  test('text: the lines and download raw (story 7, 2026-12-14)', async ({ page }) => {
+    const { view, log } = await openLog(
       page,
-      finished,
+      logPage({ lines: ['> git fetch origin', 'fetched'] }),
+    );
+
+    await expect(view.getByText('attempt 1 of 1')).toBeVisible();
+    await expect(log.getByRole('log').getByText('> git fetch origin')).toBeVisible();
+    await expect(log.getByRole('link', { name: 'download raw' })).toHaveAttribute('href', download);
+  });
+
+  test('no output with no reason: the words line and download raw (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    const { log } = await openLog(page, logPage({ state: 'no_output' }));
+
+    await expect(log.getByText('no output · the command ran and printed nothing')).toBeVisible();
+    await expect(log.getByRole('link', { name: 'download raw' })).toHaveAttribute('href', download);
+  });
+
+  test('no output with a reason: the reason and no download raw (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    const { log } = await openLog(
+      page,
       logPage({ state: 'no_output', reason: 'no log was recorded for this attempt' }),
     );
-    await openFromRow(page);
 
-    const log = page.getByTestId('wf-step-drawer-log');
     await expect(log.getByText('no output · no log was recorded for this attempt')).toBeVisible();
     await expect(log.getByRole('link', { name: 'download raw' })).toHaveCount(0);
   });
 
-  test('removed by the sweep: the date, exit and duration that were recorded', async ({ page }) => {
-    await mockRun(
+  test('removed by the sweep: the date, exit and duration that were recorded (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    const { log } = await openLog(
       page,
-      finished,
       logPage({
         state: 'removed',
         removed_at: '2026-11-29T03:00:00Z',
         lines: ['log no longer on disk'],
       }),
     );
-    await openFromRow(page);
 
-    const log = page.getByTestId('wf-step-drawer-log');
     await expect(
       log.getByText(
         'log removed by the retention sweep on 2026-11-29 · exit 1 · 42s were recorded',
@@ -219,8 +376,11 @@ test.describe('logs in words (CAP-4)', () => {
     await expect(log.getByRole('link', { name: 'download raw' })).toHaveCount(0);
   });
 
-  test('a skipped row: not run and its reason, with no log viewer', async ({ page }) => {
-    await mockRun(page, () =>
+  test('a skipped row: not run and its reason, with no log viewer (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    const { view } = await openStep(
+      page,
       shellDrawer({
         attempts: [],
         header: {
@@ -238,16 +398,20 @@ test.describe('logs in words (CAP-4)', () => {
           state: 'not_run',
         },
       }),
+      [],
     );
-    await openFromRow(page);
 
-    const log = page.getByTestId('wf-step-drawer-log');
+    // the step read carries the reason the drawer's log section gave
+    const log = await stepTab(view, 'Log');
     await expect(log.getByText('not run · skipped · no command')).toBeVisible();
-    await expect(log.getByTestId('wf-log-lines')).toHaveCount(0);
+    await expect(view.getByRole('log')).toHaveCount(0);
   });
 
-  test('the step page offers download raw when the log exists', async ({ page }) => {
+  test('the step page offers download raw when the log exists (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
     const attemptId = 'aaaaaaaa-0000-7000-a000-000000000001';
+    await mockRun(page, () => agentDrawer());
     await page.route(`**/api/runs/${RUN_ID}/steps/**`, (route: Route) =>
       route.fulfill({
         json: {
@@ -290,21 +454,40 @@ test.describe('logs in words (CAP-4)', () => {
     await page.route(`**/api/runs/${RUN_ID}/attempts/*/log**`, (route: Route) =>
       route.fulfill({ json: logPage({ lines: ['built'] }) }),
     );
-    await page.goto(`${BASE_URL}/steps/stories.0.build`);
-    await expect(page.getByTestId('step-detail')).toBeVisible();
+    // the step page is the step view at `/runs/{id}/steps/{path}`; its link is the proxy's
+    await page.goto(stepViewUrl(RUN_ID, 'stories[0].build'));
+    const view = page.getByTestId('rp-step-view');
+    await expect(view).toBeVisible();
 
-    await expect(page.getByText('built', { exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'download raw' })).toHaveAttribute(
+    await expect(view.getByText('built', { exact: true })).toBeVisible();
+    await expect(view.getByRole('link', { name: 'download raw' })).toHaveAttribute(
       'href',
-      `/api/v1/runs/${RUN_ID}/attempts/${attemptId}/log?download=true`,
+      `/api/runs/${RUN_ID}/attempts/${attemptId}/log?download=true`,
     );
   });
 });
 
+// Revised: orchestrator-ui-rebuild 4-4, 2026-12-15 — the old tab's `no file yet` row is gone
+// with it; F1 lists the started story's file under its epic and nothing for a story with none.
 test.describe('files by epic and story (CAP-1)', () => {
-  test('a story not started reads no file yet', async ({ page }) => {
+  test('F1 lists the started story’s file and no entry for the not-started story (orchestrator-ui-rebuild 4-4, 2026-12-15)', async ({
+    page,
+  }) => {
     const folder = 'specs/epic-1-models';
     await mockRun(page, () => agentDrawer());
+    await page.route(`**/api/runs/${RUN_ID}/detail**`, (route: Route) =>
+      route.fulfill({
+        json: runDetail(withSteps(twoEpicSteps()), {
+          initiative: {
+            id: '0193a000-0000-7000-8000-0000000000f1',
+            slug: 'models',
+            position: 1,
+            step: null,
+            workflow_count: 1,
+          },
+        }),
+      }),
+    );
     await page.route(`**/api/runs/${RUN_ID}/files-by-epic`, (route: Route) =>
       route.fulfill({
         json: {
@@ -329,17 +512,28 @@ test.describe('files by epic and story (CAP-1)', () => {
         },
       }),
     );
-    await page.goto(BASE_URL);
+    await page.route(`**/api/runs/${RUN_ID}/files`, (route: Route) =>
+      route.fulfill({
+        json: {
+          root: 'specs',
+          entries: [`${folder}/SPEC.md`, `${folder}/stories/1-model-list.md`].map((path) => ({
+            path,
+            kind: 'file',
+            size: 1,
+            mtime: 0,
+            changed: false,
+          })),
+        },
+      }),
+    );
+    await page.goto(`/runs/${RUN_ID}`);
+    await page.getByRole('tab', { name: 'Files', exact: true }).click();
 
-    const panel = page.getByTestId('wf-artifacts');
-    await expect(panel.getByText('FILES · BY EPIC AND STORY')).toBeVisible();
-    // the anchor holds the story's label; its file, `no file yet` and `changed:` are siblings
-    const notStarted = panel.locator('#files-story-0-2').locator('xpath=..');
-    const started = panel.locator('#files-story-0-1').locator('xpath=..');
-    await expect(panel.locator('#files-story-0-2')).toHaveText('story 2 · model form');
-    await expect(notStarted).toContainText('no file yet');
-    await expect(started).not.toContainText('no file yet');
-    await expect(started).not.toContainText('changed:');
-    await expect(panel.getByText('no file yet')).toHaveCount(1);
+    const epic = page
+      .getByRole('tree', { name: 'Files' })
+      .getByRole('group', { name: 'Epic 1 · models' });
+    await expect(epic.getByRole('link')).toHaveText(['SPEC', '1 model list']);
+    await expect(epic.getByText('model form')).toHaveCount(0);
+    await expect(epic.getByRole('button', { name: /2 files$/ })).toBeVisible();
   });
 });

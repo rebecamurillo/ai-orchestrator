@@ -18,7 +18,8 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939ce';
-const URL = `/workflows/${RUN_ID}`;
+const URL = `/runs/${RUN_ID}`;
+const PARK_SEQ = 4;
 
 const STORY_ID = '4-1';
 const BUILD = 'epics[0].stories[0].build';
@@ -50,6 +51,7 @@ function run(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     worktree_path: null,
     worktrees: [],
     accepted_paths: [],
+    park_seq: PARK_SEQ,
     ...overrides,
   };
 }
@@ -140,8 +142,15 @@ async function mockDetail(page: Page, body: Record<string, unknown>): Promise<vo
 async function open(page: Page, body = detail()): Promise<void> {
   await mockDetail(page, body);
   await page.goto(URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
+  await expect(page.getByTestId('run-page')).toBeVisible();
 }
+
+// story 7, 2026-12-14: the stop zone's boxes are the request in Now (`#request`): one card per
+// admitted signal, the figure or file list under the chosen card, one "Send answer"; every
+// body carries the stop it answers (story 4).
+const request = (page: Page) => page.locator('#request');
+const card = (page: Page, name: RegExp) => request(page).getByRole('radio', { name });
+const send = (page: Page) => request(page).getByRole('button', { name: 'Send answer' });
 
 function collect(page: Page, answer: Record<string, unknown>): Record<string, unknown>[] {
   const posted: Record<string, unknown>[] = [];
@@ -156,34 +165,44 @@ function collect(page: Page, answer: Record<string, unknown>): Record<string, un
   return posted;
 }
 
-test.describe('Raise budget', () => {
+test.describe('Raise budget (story 7, 2026-12-14)', () => {
   test('the budget stop shows the cost and a field that already clears the spend', async ({
     page,
   }) => {
     await open(page);
 
-    await expect(page.getByTestId('wf-stop-budget')).toContainText('budget $41.20 / $40.00');
-    await expect(page.getByTestId('wf-budget-cost')).toContainText('$41.20 / $40.00');
-    await expect(page.getByTestId('wf-budget-raise-input')).toHaveValue('52.00');
+    await expect(request(page).getByRole('region', { name: 'Why the run stopped' })).toContainText(
+      'budget $41.20 / $40.00',
+    );
+    await card(page, /^Raise budget/).check();
+    await expect(request(page)).toContainText('spent / budget: $41.20 / $40.00');
+    await expect(request(page).getByRole('spinbutton', { name: 'new budget' })).toHaveValue(
+      '52.00',
+    );
   });
 
   test('it offers no skip, because AD-13 admits none on this park', async ({ page }) => {
     await open(page);
 
-    await expect(page.getByTestId('wf-signal-skip_story')).toHaveCount(0);
-    await expect(page.getByTestId('wf-signal-skip_epic')).toHaveCount(0);
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
+    await expect(card(page, /^Skip story/)).toHaveCount(0);
+    await expect(card(page, /^Skip epic/)).toHaveCount(0);
+    await expect(card(page, /^Stop the run/)).toBeVisible();
   });
 
   test('raising posts the figure that was typed', async ({ page }) => {
     await open(page);
     const posted = collect(page, run({ status: 'running' }));
 
-    await page.getByTestId('wf-budget-raise-input').fill('75.50');
-    await page.getByTestId('wf-budget-raise').click();
+    await card(page, /^Raise budget/).check();
+    await request(page).getByRole('spinbutton', { name: 'new budget' }).fill('75.50');
+    await send(page).click();
 
     await expect.poll(() => posted.length).toBe(1);
-    expect(posted[0]).toEqual({ kind: 'budget_raise', payload: { budget_usd: '75.50' } });
+    expect(posted[0]).toEqual({
+      kind: 'budget_raise',
+      payload: { budget_usd: '75.50' },
+      stop: PARK_SEQ,
+    });
   });
 
   test("a refused raise shows the server's own sentence and leaves the stop up", async ({
@@ -203,53 +222,69 @@ test.describe('Raise budget', () => {
       }),
     );
 
-    await page.getByTestId('wf-budget-raise-input').fill('30');
-    await page.getByTestId('wf-budget-raise').click();
+    await card(page, /^Raise budget/).check();
+    await request(page).getByRole('spinbutton', { name: 'new budget' }).fill('30');
+    await send(page).click();
 
-    await expect(page.getByTestId('wf-budget-error')).toHaveText(
-      'new budget must exceed spend $41.20',
+    await expect(request(page).getByRole('alert')).toHaveText(
+      'The answer was not recorded: new budget must exceed spend $41.20. The run still waits on you.',
     );
-    await expect(page.getByTestId('wf-stop-budget')).toBeVisible();
+    await expect(card(page, /^Raise budget/)).toBeChecked();
+    await expect(request(page).getByRole('spinbutton', { name: 'new budget' })).toHaveValue('30');
   });
 });
 
-test.describe('Accept a protected-path change', () => {
+test.describe('Accept a protected-path change (story 7, 2026-12-14)', () => {
   test('every file the park recorded is listed with its mark and a diff link', async ({ page }) => {
     await open(page, protectedPathDetail());
 
-    await expect(page.getByTestId(`wf-accept-file-${TEST_FILE}`)).toContainText('~');
-    await expect(page.getByTestId(`wf-accept-file-${AGENTS}`)).toContainText('+');
-    await expect(page.getByTestId(`wf-accept-diff-${AGENTS}`)).toHaveAttribute(
+    // the diff link is the run page's file view of the diff (story 6)
+    const reading = request(page).getByRole('region', { name: 'To answer, read' });
+    await expect(reading.getByRole('link', { name: TEST_FILE })).toHaveAttribute(
       'href',
-      `/api/runs/${RUN_ID}/files?path=AGENTS.md&diff=1`,
+      `/runs/${RUN_ID}/files/tests/api/test_runs.py?diff=1`,
     );
+    await expect(reading.getByRole('link', { name: AGENTS })).toHaveAttribute(
+      'href',
+      `/runs/${RUN_ID}/files/AGENTS.md?diff=1`,
+    );
+    await card(page, /^Accept changes/).check();
+    const accepted = request(page).getByRole('list', { name: 'Files accepted' });
+    await expect(accepted.getByRole('listitem')).toHaveText([`~ ${TEST_FILE}`, `+ ${AGENTS}`]);
   });
 
   test('the line names what accepting does before the button that does it', async ({ page }) => {
     await open(page, protectedPathDetail());
 
-    await expect(page.getByTestId('wf-accept-line')).toHaveText(ACCEPT_LINE);
+    await expect(
+      request(page)
+        .locator('.rp-choice-card')
+        .filter({ has: page.getByRole('radio', { name: /^Accept changes/ }) })
+        .locator('.rp-choice-causes'),
+    ).toHaveText(`${ACCEPT_LINE}.`);
   });
 
   test('accepting posts continue with exactly the files the park recorded', async ({ page }) => {
     await open(page, protectedPathDetail());
     const posted = collect(page, run({ status: 'running' }));
 
-    await page.getByTestId('wf-accept').click();
+    await card(page, /^Accept changes/).check();
+    await send(page).click();
 
     await expect.poll(() => posted.length).toBe(1);
     expect(posted[0]).toEqual({
       kind: 'continue',
       payload: { files: [TEST_FILE, AGENTS] },
+      stop: PARK_SEQ,
     });
   });
 
   test('the plain Continue button is gone, and the other actions are not', async ({ page }) => {
     await open(page, protectedPathDetail());
 
-    await expect(page.getByTestId('wf-signal-continue')).toHaveCount(0);
-    await expect(page.getByTestId('wf-signal-retry')).toBeVisible();
-    await expect(page.getByTestId('wf-signal-skip_story')).toBeVisible();
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
+    await expect(card(page, /^Continue/)).toHaveCount(0);
+    await expect(card(page, /^Retry the step/)).toBeVisible();
+    await expect(card(page, /^Skip story/)).toBeVisible();
+    await expect(card(page, /^Stop the run/)).toBeVisible();
   });
 });

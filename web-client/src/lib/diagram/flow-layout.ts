@@ -113,7 +113,7 @@ const RETRY_MARKER = {
   type: 'arrowclosed',
   width: 12,
   height: 12,
-  color: 'var(--color-signal-failed)',
+  color: 'var(--color-danger)',
 } as const;
 
 /** The box dagre is handed for one card — one width per rank, so the ranks line up. */
