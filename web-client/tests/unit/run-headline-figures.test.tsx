@@ -9,15 +9,20 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { components } from '../../src/api/schema';
+import HeadlineBoxes from '../../src/components/metrics-page/HeadlineBoxes';
+import MetricsFigures from '../../src/components/metrics-page/MetricsFigures';
 import HeadlineFigures from '../../src/components/run-page/HeadlineFigures';
 import { compareMoney } from '../../src/lib/money';
 import {
+  harnessDiffers,
   headlineFigures,
   metricsHref,
   progressFigure,
   waitingCount,
 } from '../../src/lib/run/headline-figures';
+import { $catalogue, resetCatalogue } from '../../src/stores/catalogue';
 import { RUN_ID, runDetail } from '../fixtures/run-detail';
+import { entry } from './metrics-fixtures';
 
 type MetricValueOut = components['schemas']['MetricValueOut'];
 type StepRowOut = components['schemas']['StepRowOut'];
@@ -197,5 +202,77 @@ describe('headline figures', () => {
     render(createElement(HeadlineFigures, { runId: RUN_ID, detail: withProgress, items: null }));
     expect(screen.getByTestId('figure-progress').textContent).toContain('3 of 5');
     expect(screen.getByTestId('figure-waiting').textContent).toContain('2');
+  });
+  // orchestrator-ui-rebuild 5-1, 2026-12-15 (AC6): the metrics page takes its figures from
+  // the same module as the run page
+  it('metrics page headline uses the same source', () => {
+    const detail = runDetail([], {
+      cost: {
+        spent_usd: '99.99',
+        budget_usd: '15.00',
+        tokens_in: 0,
+        tokens_out: 0,
+        wall_clock_seconds: 99_999,
+        active_seconds: 0,
+        provisional: false,
+        trace_url: null,
+      },
+    });
+    const noGateway = [value('time.wall', { value_num: '3720' })];
+    render(createElement(MetricsFigures, { detail, items: noGateway }));
+    expect(screen.getByTestId('figure-cost').textContent).toContain('not recorded');
+    expect(screen.getByTestId('figure-cost').textContent).not.toContain('99.99');
+    cleanup();
+
+    const items = [value('cost.gateway', { value_num: '12.345000' }), ...noGateway];
+    const figures = headlineFigures(items, detail.run.budget_usd);
+    render(createElement(MetricsFigures, { detail, items }));
+    const cost = screen.getByTestId('figure-cost').textContent ?? '';
+    expect(cost).toContain(figures.cost.text);
+    expect(cost).toContain('$12.35');
+    expect(cost).not.toContain('99.99');
+    expect(cost).toContain(figures.budgetText!);
+    expect(screen.getByTestId('figure-duration').textContent).toContain(figures.duration);
+    expect(screen.getByTestId('figure-duration').textContent).toContain('1h 02m');
+    cleanup();
+
+    $catalogue.set({
+      status: 'ready',
+      entries: { 'cost.gateway': entry('cost.gateway'), 'cost.harness': entry('cost.harness') },
+    });
+    const ctx = {
+      runLabel: 'r',
+      versions: [],
+      selected: null,
+      latest: null,
+      items,
+      subscription: false,
+    };
+    render(createElement(HeadlineBoxes, { status: 'done', items, ctx }));
+    expect(screen.queryByText('differs · why?')).toBeNull();
+    expect(harnessDiffers(items)).toBe(false);
+    expect(harnessDiffers([...items, value('cost.harness', { missing: 'not reported' })])).toBe(
+      false,
+    );
+    expect(harnessDiffers([...items, value('cost.harness', { value_num: '12.35' })])).toBe(false);
+    expect(harnessDiffers([...items, value('cost.harness', { value_num: '12.36' })])).toBe(true);
+    resetCatalogue();
+  });
+
+  // orchestrator-ui-rebuild 5-1, 2026-12-15 (AC8): the 2-1 AC11 rule on the metrics page header
+  it('metrics page partial gateway figure', () => {
+    const items = [
+      value('cost.gateway', {
+        value_num: '12.500000',
+        missing: 'partial',
+        partial_n: 3,
+        partial_m: 4,
+      }),
+    ];
+    render(createElement(MetricsFigures, { detail: runDetail([]), items }));
+    const cost = screen.getByTestId('figure-cost').textContent ?? '';
+    expect(cost).toContain('$12.50');
+    expect(cost).toContain('3 of 4 attempts');
+    expect(cost).not.toContain('not recorded');
   });
 });

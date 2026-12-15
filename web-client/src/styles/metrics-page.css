@@ -1,0 +1,173 @@
+/* The run metrics page (EXPERIENCE § 7): header, review grid and the four headline boxes. */
+.mp-page {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.mp-titlerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+
+.mp-title {
+  margin: 0;
+  font-size: var(--type-detail-title);
+  line-height: var(--type-detail-title-line);
+  letter-spacing: var(--type-detail-title-tracking);
+}
+
+.mp-calc-line,
+.mp-sub {
+  font-size: var(--type-meta);
+  color: var(--color-text-tertiary);
+}
+
+.mp-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-left: auto;
+}
+
+.mp-more {
+  position: relative;
+}
+
+.mp-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: var(--space-6);
+  min-width: 280px;
+  padding: var(--space-6);
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface-raised);
+}
+
+.mp-menu-item {
+  display: grid;
+  gap: var(--space-2);
+  justify-self: start;
+}
+
+.mp-menu-label {
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.mp-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-8);
+  margin-bottom: var(--space-6);
+}
+
+.mp-section-head h2 {
+  margin: 0;
+  font-size: var(--type-surface-title);
+  letter-spacing: var(--type-surface-title-tracking);
+  text-transform: var(--type-surface-title-transform);
+}
+
+.mp-notice {
+  margin: 0;
+  padding: var(--space-6) var(--space-8);
+  border: 1px solid var(--color-line);
+  font-size: var(--type-body);
+  line-height: var(--type-body-line);
+  color: var(--color-text-secondary);
+}
+
+.mp-review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--space-4) var(--space-12);
+}
+
+.mp-review-row,
+.mp-box-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-6);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line);
+  font-size: var(--type-row-body);
+}
+
+.mp-review-value {
+  min-width: 48px;
+}
+
+.mp-evidence {
+  margin-left: auto;
+  font-size: var(--type-meta);
+}
+
+/* two columns when both fit at 360 px, else one; never three */
+.mp-boxes {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(360px, calc((100% - var(--space-8)) / 2))), 1fr)
+  );
+  gap: var(--space-8);
+}
+
+.mp-box {
+  min-width: 0;
+  padding: var(--space-6) var(--space-8);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  overflow-x: auto;
+}
+
+.mp-box-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: var(--space-4);
+}
+
+.mp-box-head h3 {
+  margin: 0;
+  font-size: var(--type-row-title);
+  line-height: var(--type-row-title-line);
+}
+
+.mp-box-head a {
+  font-size: var(--type-meta);
+}
+
+.mp-box-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.mp-box-value {
+  margin-left: auto;
+}
+
+.mp-box-note {
+  margin: 0;
+  font-size: var(--type-row-body);
+  color: var(--color-text-secondary);
+}
+
+.mp-differs summary {
+  cursor: pointer;
+  font-size: var(--type-micro);
+  color: var(--color-text-secondary);
+}
+
+.mp-differs p {
+  margin: var(--space-2) 0 0;
+  font-size: var(--type-micro);
+  color: var(--color-text-secondary);
+}

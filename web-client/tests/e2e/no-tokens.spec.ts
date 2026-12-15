@@ -259,3 +259,31 @@ test('files view', async ({ page }) => {
     expect(await tokensOnPage(page), `${status} · ${stepStatus} · initiative files`).toBeNull();
   }
 });
+
+// orchestrator-ui-rebuild 5-1, 2026-12-15 (AC7)
+test('metrics page', async ({ page }) => {
+  for (const status of RUN_STATUSES) {
+    await page.unrouteAll();
+    const detail = runDetail(steps(), {
+      run: { id: KNOWN, status, park_seq: status === 'needs_you' ? 1 : undefined },
+    });
+    const version = {
+      n: 1,
+      calculated_at: '2026-12-06T16:20:00Z',
+      entry_point: ['at_attempt_end'],
+      methods_changed: [],
+    };
+    const metrics = { items: [], latest: 1, run_id: KNOWN, values_so_far: false, version: 1 };
+    await page.route(`**/api/runs/${KNOWN}/detail**`, json(detail));
+    await page.route(`**/api/runs/${KNOWN}/metrics/versions**`, json({ items: [version] }));
+    await page.route(`**/api/runs/${KNOWN}/metrics`, json(metrics));
+    await page.route(`**/api/runs/${KNOWN}/metrics?**`, json(metrics));
+    await page.route(`**/api/runs/${KNOWN}/analysis**`, json({ items: [], step_entries: [] }));
+    await page.route('**/api/metrics/catalogue', json({ items: [] }));
+
+    await page.goto(`${PREVIEW_URL}/runs/${KNOWN}/metrics`);
+    await expect(page.getByRole('heading', { level: 1, name: /^Metrics · / })).toBeVisible();
+
+    expect(await tokensOnPage(page), `${status} · metrics page`).toBeNull();
+  }
+});

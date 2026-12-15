@@ -62,6 +62,15 @@ export function headlineFigures(
   };
 }
 
+/** True only when both run-scope cost figures are reported and differ at cent precision. */
+export function harnessDiffers(items: readonly MetricValueOut[]): boolean {
+  const gateway = runValue(items, 'cost.gateway')?.value_num;
+  const harness = runValue(items, 'cost.harness')?.value_num;
+  if (gateway == null || harness == null) return false;
+  const order = compareMoney(gateway, harness);
+  return order !== null && order !== 0;
+}
+
 /** Where each figure and "All metrics ›" lead until epic 5 moves the metrics page. */
 export function metricsHref(runId: string): string {
   return `/runs/${runId}?tab=metrics`;
