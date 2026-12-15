@@ -93,3 +93,19 @@ it('swaps the open drawer to the next value and closes on Escape or close', () =
   fireEvent.click(screen.getByRole('button', { name: 'close' }));
   expect(screen.queryByTestId('origin-drawer')).toBeNull();
 });
+
+it('a page word replaces the missing word on screen; a present value ignores it (5-2, 2026-12-15)', () => {
+  const missing = target({
+    value: value({ value_num: null, missing: 'n/a — tier 2 not declared' }),
+  });
+  const markup = renderToStaticMarkup(
+    createElement(ValueCell, { target: missing, word: 'not declared' }),
+  );
+  expect(markup).toContain('<span class="metric-missing">not declared</span>');
+  expect(markup).not.toMatch(/tier/i);
+  const present = renderToStaticMarkup(
+    createElement(ValueCell, { target: target(), word: 'not declared' }),
+  );
+  expect(present).not.toContain('not declared');
+  expect(present).toContain('$15.35');
+});

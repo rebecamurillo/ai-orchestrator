@@ -11,6 +11,7 @@ import {
   reviewLine,
   reviewSignals,
 } from '../../lib/run/metrics-page';
+import { pageMissing } from '../../lib/run/metrics-depth';
 import { $catalogue } from '../../stores/catalogue';
 import HintControl from '../metrics/HintControl';
 import MissingWord from '../metrics/MissingWord';
@@ -57,6 +58,7 @@ export default function ReviewBlock({ runId, status, items, analyses, ctx }: Pro
               ) : (
                 <ValueCell
                   target={targetOf(value as StaticCell, entry.id, null, analyses, runId, ctx)}
+                  word={pageMissing(value, ctx.selected ?? ctx.latest)}
                 />
               )}
             </span>

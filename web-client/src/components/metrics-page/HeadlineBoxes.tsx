@@ -16,6 +16,7 @@ import {
   changeLine,
   type MetricBox,
 } from '../../lib/run/metrics-page';
+import { pageMissing } from '../../lib/run/metrics-depth';
 import { $catalogue, methodOf } from '../../stores/catalogue';
 import HintControl from '../metrics/HintControl';
 import MissingWord from '../metrics/MissingWord';
@@ -101,7 +102,10 @@ export default function HeadlineBoxes({ status, items, ctx }: Props) {
                   {value === null ? (
                     <MissingWord word={NOT_RECORDED} />
                   ) : (
-                    <ValueCell target={targetFor(value, ctx)} />
+                    <ValueCell
+                      target={targetFor(value, ctx)}
+                      word={pageMissing(value, ctx.selected ?? ctx.latest)}
+                    />
                   )}
                 </span>
               </div>

@@ -1,7 +1,7 @@
 /**
  * The run metrics page (orchestrator-ui-rebuild epic 5; EXPERIENCE § 7): header with ⋯, the four
- * figures, "To review in the change" and the four headline boxes, then today's METRICS tab as
- * the interim lower level at `#all-metrics`. Reads detail without `opened=true` — only the run
+ * figures, "To review in the change" and the four headline boxes, then the lower level at
+ * `#all-metrics`. Reads detail without `opened=true` — only the run
  * page records a visit (ARCHITECTURE.md § 5) — and re-reads on the one `$poll` loop (UI-7).
  */
 import { useEffect, useRef, useState } from 'react';
@@ -11,14 +11,16 @@ import { api } from '../api/client';
 import FailedFetch from '../components/FailedFetch';
 import HeadlineBoxes from '../components/metrics-page/HeadlineBoxes';
 import MetricsPageHeader from '../components/metrics-page/MetricsPageHeader';
+import MetricsDepth from '../components/metrics-page/MetricsDepth';
 import ReviewBlock from '../components/metrics-page/ReviewBlock';
 import OriginDrawer from '../components/metrics/OriginDrawer';
-import MetricsTab, { metricsContext } from '../components/run/MetricsTab';
+import { metricsContext } from '../components/run/MetricsTab';
 import { detailRequestPath, type RunDetailOut } from '../lib/run/detail';
 import { isEnded, recalcRequested } from '../lib/run/metrics-glance';
+import { allMetricsLink, runMetricIds } from '../lib/run/metrics-depth';
 import { calcHeadLine } from '../lib/run/metrics-page';
 import { parseMetricsQuery, settledVersion } from '../lib/run/metrics-tab';
-import { loadCatalogue } from '../stores/catalogue';
+import { $catalogue, loadCatalogue } from '../stores/catalogue';
 import { initMetricsTab, setView } from '../stores/metrics-tab';
 import { $poll, configurePolling, forceTick, stopPolling } from '../stores/poll';
 import { $runAnalysis, loadRunAnalysis } from '../stores/run-analysis';
@@ -51,6 +53,11 @@ export default function RunMetricsPage({ runId }: Props) {
   const pollTick = useStore($poll);
   const glance = useStore($runMetrics);
   const analysis = useStore($runAnalysis);
+  const { entries } = useStore($catalogue);
+  const [failedAt, setFailedAt] = useState<{ metrics: Date | null; analysis: Date | null }>({
+    metrics: null,
+    analysis: null,
+  });
   const mountedTickRef = useRef(pollTick);
   const seqRef = useRef(0);
   const lastStatusRef = useRef<string | null>(null);
@@ -121,6 +128,16 @@ export default function RunMetricsPage({ runId }: Props) {
     }
   }, [status, version]);
 
+  useEffect(() => {
+    const at = glance.status === 'failed' ? new Date() : null;
+    setFailedAt((held) => ({ ...held, metrics: at }));
+  }, [glance.status, glance.failed]);
+
+  useEffect(() => {
+    const at = analysis.status === 'failed' ? new Date() : null;
+    setFailedAt((held) => ({ ...held, analysis: at }));
+  }, [analysis.status, analysis.failed]);
+
   async function recalculate(): Promise<void> {
     await startCalculation(runId);
     forceTick();
@@ -147,7 +164,9 @@ export default function RunMetricsPage({ runId }: Props) {
   const items = metrics?.items ?? [];
   const shown = metrics === null ? null : (glance.selected ?? metrics.latest);
   const ctx = metricsContext(detail, glance, false);
-  const analyses = analysis.runId === runId && analysis.version === version ? analysis.items : [];
+  const current = analysis.runId === runId && analysis.version === version;
+  const analyses = current ? analysis.items : [];
+  const stepEntries = current ? (analysis.stepEntries ?? []) : [];
 
   return (
     <div className="mp-page" data-testid="metrics-page">
@@ -189,12 +208,19 @@ export default function RunMetricsPage({ runId }: Props) {
         ctx={ctx}
       />
       <HeadlineBoxes status={detail.run.status} items={items} ctx={ctx} />
+      <p className="mp-all-link">
+        <a href={`#${ALL_METRICS}`}>{allMetricsLink(runMetricIds(entries, stepEntries).length)}</a>
+      </p>
       <section id={ALL_METRICS} className="mp-all" aria-label="All metrics" tabIndex={-1}>
-        <MetricsTab
+        <MetricsDepth
           detail={detail}
           glance={glance}
-          onSelectVersion={(n) => void selectVersion(runId, n)}
+          analysis={analysis}
+          failedAt={failedAt}
           onRetryMetrics={() => void loadRunMetrics(runId)}
+          onRetryAnalysis={() => {
+            if (version !== null) void loadRunAnalysis(runId, version);
+          }}
         />
       </section>
       <OriginDrawer />
