@@ -1,0 +1,111 @@
+/**
+ * The files tree F1 (epic 4). Hand-scoped under `.ft-`; tokens only, no inline styles.
+ */
+
+.ft {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.ft-filters,
+.ft-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+}
+
+.ft-filters {
+  flex-direction: column;
+}
+
+.ft-chip {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--type-control);
+  letter-spacing: var(--type-control-tracking);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ft-chip[aria-pressed='true'] {
+  color: var(--color-text);
+}
+
+.ft-section-head {
+  margin: var(--space-5) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-surface-title);
+  letter-spacing: var(--type-surface-title-tracking);
+  text-transform: var(--type-surface-title-transform);
+}
+
+.ft-group {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.ft-group-toggle,
+.ft-fold-toggle,
+.ft-read-again {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ft-group-toggle {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-3) 0;
+  font-size: var(--type-row-title);
+  line-height: var(--type-row-title-line);
+  text-align: left;
+}
+
+.ft-group-count {
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+}
+
+.ft-files {
+  margin: 0;
+  padding: 0 0 var(--space-3) var(--space-5);
+  list-style: none;
+}
+
+.ft-file a {
+  color: var(--color-text-secondary);
+  font-size: var(--type-body);
+  line-height: var(--type-body-line);
+  text-decoration: none;
+}
+
+.ft-file a:hover,
+.ft-file a:focus-visible {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.ft-fold-toggle {
+  color: var(--color-text-tertiary);
+  font-size: var(--type-body);
+}
+
+.ft-failed {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-5);
+  color: var(--color-text);
+  font-size: var(--type-body);
+}
+
+.ft-read-again {
+  color: var(--color-accent);
+}
