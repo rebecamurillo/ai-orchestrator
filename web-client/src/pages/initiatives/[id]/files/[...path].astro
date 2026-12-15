@@ -1,0 +1,52 @@
+---
+/**
+ * An initiative's workspace in files mode (EXPERIENCE § 6.1; ARCHITECTURE.md UI-3, ARCH-5):
+ * `/initiatives/{id}/files` is the list, `/initiatives/{id}/files/{path}` one file. The path is
+ * read off the still-encoded pathname, not `Astro.params`: the refusal of `..`, absolute paths
+ * and glob characters applies after URL-decoding, and a refused path still mounts the workspace,
+ * whose reader says so.
+ */
+import Shell from '../../../../layouts/Shell.astro';
+import Workspace from '../../../../islands/Workspace';
+import { backend } from '../../../../api/server';
+import { initiativeFileOf } from '../../../../lib/files/address';
+import { isRunId } from '../../../../lib/run/run-header';
+
+export const prerender = false;
+
+const { id } = Astro.params;
+let missing: string | null = null;
+
+if (!isRunId(id)) {
+  missing = 'This address does not name an initiative.';
+} else {
+  try {
+    const { response } = await backend().GET('/api/v1/initiatives/{initiative_id}', {
+      params: { path: { initiative_id: id } },
+    });
+    if (response.status === 404) missing = `No initiative ${id} on this instance.`;
+  } catch {
+    missing = null;
+  }
+}
+
+if (missing !== null) Astro.response.status = 404;
+const initialFiles = initiativeFileOf(Astro.url.pathname, id ?? '');
+---
+
+<Shell active="initiatives" title="Files">
+  {
+    missing !== null ? (
+      <p class="rp-missing" data-testid="initiative-missing">
+        {missing}
+      </p>
+    ) : (
+      <Workspace
+        client:load
+        initiativeId={id as string}
+        initialWorkflow={null}
+        initialFiles={initialFiles}
+      />
+    )
+  }
+</Shell>

@@ -8,6 +8,7 @@ import type { components } from '../../api/schema';
 import { calculatedAt } from '../metrics/format';
 import { fileAddress } from '../run/file-path';
 import { shortRunId } from '../run/run-header';
+import { initiativeFileAddress } from './address';
 import { below, byRank, epicName, isWorking, planningName, type NamedFile } from './names';
 
 type InitiativeDetailOut = components['schemas']['InitiativeDetailOut'];
@@ -243,8 +244,7 @@ export function applyFilters(groups: FilesGroup[], filter: FilesFilter): FilesGr
 
 export function fileHref(scope: FilesScope, path: string): string {
   if (scope.kind === 'run') return fileAddress(scope.runId, path);
-  const rest = path.split('/').map(encodeURIComponent).join('/');
-  return `/initiatives/${scope.initiativeId}/files/${rest}`;
+  return initiativeFileAddress(scope.initiativeId, path);
 }
 
 export function filesReadFailedText(code: number | null, at: Date): string {

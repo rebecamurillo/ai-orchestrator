@@ -2,8 +2,8 @@
 /**
  * The file view in the left pane (orchestrator-ui-rebuild 2-6, AC4 AC5 AC9 AC10; ARCHITECTURE.md
  * § 3 T-3): a refused address reads nothing; `diff=1` is asked only for a protected hit of the
- * current stop; Rendered · Source; Edit while the run waits on you; the freed-worktree sentence
- * and the failed read with Read again.
+ * current stop; Rendered · Source; Edit behind "⋯" while the run waits on you; the freed-worktree
+ * sentence and the failed read with Read again; "Whole initiative ›" (4-3).
  */
 import { createElement } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -80,6 +80,18 @@ async function mount(view: LeftView, detail: RunDetailOut = runDetail([])) {
 }
 
 const fileCalls = () => GET.mock.calls.filter(([p]) => p === FILES);
+
+function openEdit(): void {
+  fireEvent.click(screen.getByRole('button', { name: '⋯' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+}
+
+function expectNoEdit(): void {
+  fireEvent.click(screen.getByRole('button', { name: '⋯' }));
+  expect(screen.getByRole('menu')).toBeTruthy();
+  expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+}
 
 beforeEach(() => {
   GET.mockReset();
@@ -174,11 +186,12 @@ describe('FileView', () => {
     );
   });
 
+  // orchestrator-ui-rebuild 4-3, 2026-12-15: Edit moved behind "⋯" (EXPERIENCE § 6.4)
   it('offers Edit while the run waits on you and saves through PUT', async () => {
     GET.mockResolvedValue(fileReply(SPEC, '# Login'));
     PUT.mockResolvedValue({ data: { path: SPEC, sha: 'abc' }, response: { status: 200 } });
     await mount({ kind: 'file', path: SPEC, diff: false }, blockedStop());
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    openEdit();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '# Login v2' } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -190,6 +203,7 @@ describe('FileView', () => {
     expect(screen.getByRole('heading', { name: 'Login v2' })).toBeTruthy();
   });
 
+  // orchestrator-ui-rebuild 4-3, 2026-12-15: Edit moved behind "⋯"
   it('a refused save shows the API text verbatim and keeps the editor', async () => {
     GET.mockResolvedValue(fileReply(SPEC, '# Login'));
     PUT.mockResolvedValue({
@@ -197,7 +211,7 @@ describe('FileView', () => {
       response: { status: 409 },
     });
     await mount({ kind: 'file', path: SPEC, diff: false }, blockedStop());
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    openEdit();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     });
@@ -206,17 +220,19 @@ describe('FileView', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
+  // orchestrator-ui-rebuild 4-3, 2026-12-15: the "⋯" menu holds no Edit where Edit was absent
   it('offers no Edit on a run not waiting on you, and the read-only line on a list file', async () => {
     GET.mockResolvedValue(fileReply(SPEC, '# Login'));
     await mount({ kind: 'file', path: SPEC, diff: false }, runDetail([]));
-    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expectNoEdit();
     cleanup();
     GET.mockResolvedValue(fileReply('docs/initiative/stories.yaml', 'a: 1'));
     await mount({ kind: 'file', path: 'docs/initiative/stories.yaml', diff: false }, blockedStop());
-    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expectNoEdit();
     expect(screen.getByText(/start a new run to change the list/)).toBeTruthy();
   });
 
+  // orchestrator-ui-rebuild 4-3, 2026-12-15: the reader's testid is `file-reader`
   it('a 404 on a run ended more than 7 days ago shows the freed-worktree sentence', async () => {
     GET.mockResolvedValue({ response: { status: 404 } });
     const detail = ended(8);
@@ -226,7 +242,7 @@ describe('FileView', () => {
       `This file is no longer kept on the instance: run ${RUN_ID} ended on ${day} and its working copy was freed after 7 days. The committed version is on branch epics/4.`,
     );
     expect(screen.queryByRole('button', { name: 'Read again' })).toBeNull();
-    expect(screen.queryByTestId('wf-file-viewer')).toBeNull();
+    expect(screen.queryByTestId('file-reader')).toBeNull();
   });
 
   it('a 404 on a recent run, or another refusal, says the file could not be read', async () => {
@@ -261,5 +277,19 @@ describe('FileView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'download' }));
     expect(URL.createObjectURL).toHaveBeenCalled();
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  });
+  // orchestrator-ui-rebuild 4-3, 2026-12-15 (AC3): run scope switches to the initiative scope
+  it('a run in an initiative offers "Whole initiative ›" keeping the file; a run in none does not', async () => {
+    GET.mockResolvedValue(fileReply(SPEC, '# Login'));
+    const inInitiative = runDetail([], {
+      initiative: { id: 'ini-7', slug: 'familio', position: 2, workflow_count: 2 },
+    } as never);
+    await mount({ kind: 'file', path: SPEC, diff: false }, inInitiative);
+    expect(screen.getByRole('link', { name: 'Whole initiative ›' }).getAttribute('href')).toBe(
+      `/initiatives/ini-7/files/${SPEC}`,
+    );
+    cleanup();
+    await mount({ kind: 'file', path: SPEC, diff: false }, runDetail([]));
+    expect(screen.queryByRole('link', { name: 'Whole initiative ›' })).toBeNull();
   });
 });

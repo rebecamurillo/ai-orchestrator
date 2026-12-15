@@ -1,10 +1,9 @@
 /**
- * The initiative workspace (orchestrator-ui-rebuild epic 3; EXPERIENCE § 5): header, state block
- * and totals from `GET /initiatives/{id}` (the only read sent with `opened=true`, until one answer
- * lands — ARCHITECTURE.md § 5 "Opened marks"), the current workflow's run, then the map, the run
- * bar and the run body of the run the bar names. This island owns the loop's timer (UI-7).
+ * The initiative workspace (EXPERIENCE § 5, § 6.1): header, state block and totals from `GET
+ * /initiatives/{id}` (the only read sent with `opened=true`, until one answer lands — § 5 "Opened
+ * marks"), then map, run bar and run body, or the files mode on a files address. Owns UI-7's timer.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { useStore } from '@nanostores/react';
 
 import { api } from '../api/client';
@@ -17,6 +16,7 @@ import useHistoryCount from '../components/workspace/useHistoryCount';
 import useMainRun from '../components/workspace/useMainRun';
 import useMapRun from '../components/workspace/useMapRun';
 import WorkspaceHeader from '../components/workspace/WorkspaceHeader';
+import WorkspaceFiles from '../components/workspace/WorkspaceFiles';
 import WorkspaceMain from '../components/workspace/WorkspaceMain';
 import WorkspaceMap, { type WorkspaceView } from '../components/workspace/WorkspaceMap';
 import WorkspaceModals, {
@@ -27,8 +27,10 @@ import WorkspaceModals, {
 import WorkspaceStateBlock from '../components/workspace/WorkspaceStateBlock';
 import { forceParkSeq, forceTarget } from '../lib/initiative/actions';
 import {
+  currentRunId,
   defaultSelection,
   pollFast,
+  runMoving,
   type InitiativeDetail,
   type Selection,
 } from '../lib/initiative/page';
@@ -53,18 +55,12 @@ type ProblemDetail = components['schemas']['ProblemDetail'];
 interface Props {
   initiativeId: string;
   initialWorkflow: number | null;
+  initialFiles?: ComponentProps<typeof WorkspaceFiles>['file'] | null;
 }
 
 type Phase = { kind: 'loading' } | { kind: 'ready' } | { kind: 'error'; status: number | null };
 
-const runMoving = (run: RunDetailOut | null): boolean =>
-  run !== null && (run.run.status === 'running' || run.run.status === 'queued');
-
-function currentRunId(d: InitiativeDetail): string | null {
-  return d.workflows.find((w) => w.position === d.current_position)?.run_id ?? null;
-}
-
-export default function Workspace({ initiativeId, initialWorkflow }: Props) {
+export default function Workspace({ initiativeId, initialWorkflow, initialFiles = null }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [detail, setDetail] = useState<InitiativeDetail | null>(null);
   const [run, setRun] = useState<RunDetailOut | null>(null);
@@ -258,34 +254,38 @@ export default function Workspace({ initiativeId, initialWorkflow }: Props) {
         </p>
       ) : null}
       <TotalsLine detail={d} now={new Date()} />
-      <div className="ws-body">
-        <WorkspaceMap
-          detail={d}
-          groups={groups}
-          selection={selection}
-          view={view}
-          epics={mapRun ? epicRows(mapRun.stories, mapRun.status, mapRun.epics) : []}
-          historyTotal={historyTotal}
-          onSelectWorkflow={select}
-          onSelectStep={select}
-          onForce={openForce}
-          onOpen={setView}
-        />
-        <div className="ws-maincol">
-          <RunBar key={selection.position} view={bar} onOpenRun={openRun} />
-          <WorkspaceMain
+      {initialFiles ? (
+        <WorkspaceFiles detail={d} file={initialFiles} />
+      ) : (
+        <div className="ws-body">
+          <WorkspaceMap
             detail={d}
+            groups={groups}
             selection={selection}
             view={view}
-            runId={bar.run?.id ?? null}
-            notStarted={notStartedSentence(d, selection.position)}
-            newer={view.kind === 'run' ? null : main.newer}
-            onOpenNewer={main.openNewer}
-            onOpenRun={openRun}
-            reopen={summaryReopen}
+            epics={mapRun ? epicRows(mapRun.stories, mapRun.status, mapRun.epics) : []}
+            historyTotal={historyTotal}
+            onSelectWorkflow={select}
+            onSelectStep={select}
+            onForce={openForce}
+            onOpen={setView}
           />
+          <div className="ws-maincol">
+            <RunBar key={selection.position} view={bar} onOpenRun={openRun} />
+            <WorkspaceMain
+              detail={d}
+              selection={selection}
+              view={view}
+              runId={bar.run?.id ?? null}
+              notStarted={notStartedSentence(d, selection.position)}
+              newer={view.kind === 'run' ? null : main.newer}
+              onOpenNewer={main.openNewer}
+              onOpenRun={openRun}
+              reopen={summaryReopen}
+            />
+          </div>
         </div>
-      </div>
+      )}
       <WorkspaceModals
         detail={d}
         modal={modal}

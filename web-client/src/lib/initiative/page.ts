@@ -4,6 +4,7 @@
  */
 import type { components } from '../../api/schema';
 import { statusToken } from '../initiatives/format';
+import type { RunDetailOut } from '../run/detail';
 
 export type InitiativeDetail = components['schemas']['InitiativeDetailOut'];
 export type DetailWorkflow = components['schemas']['DetailWorkflowOut'];
@@ -118,4 +119,11 @@ export function notStartedLines(
     );
   }
   return lines;
+}
+
+export const runMoving = (run: RunDetailOut | null): boolean =>
+  run !== null && (run.run.status === 'running' || run.run.status === 'queued');
+
+export function currentRunId(d: InitiativeDetail): string | null {
+  return d.workflows.find((w) => w.position === d.current_position)?.run_id ?? null;
 }
