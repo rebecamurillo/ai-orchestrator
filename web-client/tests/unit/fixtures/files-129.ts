@@ -60,13 +60,8 @@ export const EPICS = [
   { title: 'reports', slug: 'epic-4-reports', stories: ['monthly', 'yearly', 'export', 'share'] },
 ];
 
-const EPIC_FILES = [
-  'SPEC.md',
-  'spec-gate-result.md',
-  'RETROSPECTIVE.md',
-  'project-context.md',
-  'stories.yaml',
-];
+/** What `files-by-epic` lists per epic (`EPIC_FILES` on the back end); project-context.md comes from the tree. */
+const BY_EPIC_FILES = ['SPEC.md', 'stories.yaml', 'spec-gate-result.md', 'RETROSPECTIVE.md'];
 const WORKING_STAGES = ['01-plan.md', '02-implement.md', '03-review.md', '04-verify.log'];
 
 const slugOf = (title: string) => title.replace(/ /g, '-');
@@ -87,17 +82,31 @@ export function planningPaths(): string[] {
   ];
 }
 
-export function buildPaths(): string[] {
-  const out: string[] = [];
+/**
+ * The Build files in the order the back end lists `workflows[].files` (`auto_files`, owner
+ * option 1, 2026-12-15): per epic its story files, its `files-by-epic` files, then its
+ * project-context.md and `.auto/` working files from the run's tree, by path.
+ */
+export function buildFiles(): { path: string; epic: number; working: boolean }[] {
+  const out: { path: string; epic: number; working: boolean }[] = [];
   EPICS.forEach((epic, e) => {
     const folder = epicFolder(e);
-    out.push(...EPIC_FILES.map((f) => `${folder}/${f}`), `${folder}/stories/.auto/retro.md`);
-    epic.stories.forEach((_, s) => {
-      out.push(storyFile(e, s));
-      out.push(...WORKING_STAGES.map((w) => `${folder}/stories/.auto/${e + 1}.${s + 1}-${w}`));
-    });
+    const stories = epic.stories.map((_, s) => storyFile(e, s));
+    const fromTree = [
+      `${folder}/project-context.md`,
+      `${folder}/stories/.auto/retro.md`,
+      ...epic.stories.flatMap((_, s) =>
+        WORKING_STAGES.map((w) => `${folder}/stories/.auto/${e + 1}.${s + 1}-${w}`),
+      ),
+    ].sort();
+    for (const path of [...stories, ...BY_EPIC_FILES.map((f) => `${folder}/${f}`), ...fromTree])
+      out.push({ path, epic: e, working: path.split('/').includes('.auto') });
   });
   return out;
+}
+
+export function buildPaths(): string[] {
+  return buildFiles().map((f) => f.path);
 }
 
 export function allPaths(): string[] {
@@ -131,7 +140,7 @@ export function files129Detail(over: Partial<Detail> = {}): Detail {
       workflow('build', 2, {
         type: 'auto',
         run_id: BUILD_RUN_ID,
-        files: buildPaths().map((path) => ({ path, run_id: BUILD_RUN_ID })),
+        files: buildFiles().map((f) => ({ ...f, run_id: BUILD_RUN_ID })),
       } as never),
     ],
     ...over,
@@ -145,7 +154,7 @@ export function files129ByEpic(): RunFilesByEpicOut {
       index: e,
       title: epic.title,
       folder: epicFolder(e),
-      files: EPIC_FILES.map((f) => `${epicFolder(e)}/${f}`),
+      files: BY_EPIC_FILES.map((f) => `${epicFolder(e)}/${f}`),
       stories: epic.stories.map((title, s) => ({
         id: `${e + 1}.${s + 1}`,
         title,

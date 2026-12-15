@@ -251,8 +251,11 @@ def test_ac6_a_running_build_run_reads_progress_spend_and_budget() -> None:
     workflow = initiative_detail(world.ports, initiative.id).workflows[1]
 
     assert workflow.line.endswith("$1.50 / $20.00")
+    # Revised for the owner's option 1, 2026-12-15 (epic 4 story 1, park 10): the epic's
+    # `stories.yaml` is now listed after its story file.
     assert [(f.path, f.run_id) for f in workflow.files] == [
-        ("specs/snake/stories/1-one.md", build.id)
+        ("specs/snake/stories/1-one.md", build.id),
+        ("specs/snake/stories.yaml", build.id),
     ]
 
 

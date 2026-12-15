@@ -129,6 +129,10 @@ class HubRef:
 class WorkflowFile:
     path: str
     run_id: UUID
+    #: The `files_by_epic` index of the epic whose folder holds the file.
+    epic: int | None = None
+    #: An agent working file: a path with a `.auto` segment.
+    working: bool = False
 
 
 @dataclass(frozen=True)

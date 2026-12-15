@@ -47,10 +47,12 @@ class HubRefOut(BaseModel):
 class WorkflowFileOut(BaseModel):
     path: str
     run_id: UUID
+    epic: int | None = None
+    working: bool = False
 
     @classmethod
     def of(cls, file: WorkflowFile) -> WorkflowFileOut:
-        return cls(path=file.path, run_id=file.run_id)
+        return cls(path=file.path, run_id=file.run_id, epic=file.epic, working=file.working)
 
 
 class SessionEntryOut(BaseModel):

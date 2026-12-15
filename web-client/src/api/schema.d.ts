@@ -5323,6 +5323,8 @@ export interface components {
         };
         /** WorkflowFileOut */
         WorkflowFileOut: {
+            /** Epic */
+            epic?: number | null;
             /** Path */
             path: string;
             /**
@@ -5330,6 +5332,11 @@ export interface components {
              * Format: uuid
              */
             run_id: string;
+            /**
+             * Working
+             * @default false
+             */
+            working: boolean;
         };
         /** WorkflowFootOut */
         WorkflowFootOut: {

@@ -121,7 +121,10 @@ describe('initiativeTree', () => {
   it('a path under no epic folder is grouped by its first segment, after the epics', () => {
     const d = files129Detail();
     const build = d.workflows[1]!;
-    build.files = [...build.files, { path: `${FOLDER}/hand-off/notes.md`, run_id: BUILD_RUN_ID }];
+    build.files = [
+      ...build.files,
+      { path: `${FOLDER}/hand-off/notes.md`, run_id: BUILD_RUN_ID, working: false },
+    ];
     const groups = initiativeTree(d, byEpic);
     expect(groups.at(-1)).toMatchObject({ label: 'hand-off', count: 1 });
   });

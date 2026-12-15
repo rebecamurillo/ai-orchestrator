@@ -38,7 +38,16 @@ function build(
       workflow('build', 2, {
         type: 'auto',
         run_id: 'run-b',
-        files: [{ path: 'specs/epic-1/stories/1-1-model-list.md', run_id: 'run-b' }],
+        // orchestrator-ui-rebuild 4-1, 2026-12-15 (owner option 1): `WorkflowFileOut.working` is
+        // now always served, so the literal carries it; nothing this test asserts changes.
+        files: [
+          {
+            path: 'specs/epic-1/stories/1-1-model-list.md',
+            run_id: 'run-b',
+            epic: 0,
+            working: false,
+          },
+        ],
         ...buildOver,
       }),
     ],

@@ -126,7 +126,9 @@ def test_a_workflow_maps_its_line_and_files() -> None:
     out = DetailWorkflowOut.of(workflow).model_dump(mode="json")
 
     assert out["line"] == "Run done"
-    assert out["files"] == [{"path": "s.md", "run_id": str(ID)}]
+    # Revised for the owner's option 1, 2026-12-15 (epic 4 story 1, park 10): a workflow file
+    # also carries its epic index and whether it is an agent working file.
+    assert out["files"] == [{"path": "s.md", "run_id": str(ID), "epic": None, "working": False}]
 
 
 def test_the_refs_and_a_session_entry_map_field_for_field() -> None:
@@ -135,9 +137,21 @@ def test_the_refs_and_a_session_entry_map_field_for_field() -> None:
         "name": "Acme",
     }
     assert HubRefOut.of(HubRef(ID, "hub")).model_dump(mode="json") == {"id": str(ID), "slug": "hub"}
+    # Revised for the owner's option 1, 2026-12-15 (epic 4 story 1, park 10): `epic` and
+    # `working` map field for field too.
     assert WorkflowFileOut.of(WorkflowFile("s.md", ID)).model_dump(mode="json") == {
         "path": "s.md",
         "run_id": str(ID),
+        "epic": None,
+        "working": False,
+    }
+    assert WorkflowFileOut.of(WorkflowFile("e/.auto/a.md", ID, epic=2, working=True)).model_dump(
+        mode="json"
+    ) == {
+        "path": "e/.auto/a.md",
+        "run_id": str(ID),
+        "epic": 2,
+        "working": True,
     }
     assert SessionEntryOut.of(SessionEntry("spec", "ux", "session", ID, 2, "open")).model_dump(
         mode="json"

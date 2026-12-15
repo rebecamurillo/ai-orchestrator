@@ -11137,6 +11137,17 @@
       },
       "WorkflowFileOut": {
         "properties": {
+          "epic": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epic"
+          },
           "path": {
             "title": "Path",
             "type": "string"
@@ -11145,6 +11156,11 @@
             "format": "uuid",
             "title": "Run Id",
             "type": "string"
+          },
+          "working": {
+            "default": false,
+            "title": "Working",
+            "type": "boolean"
           }
         },
         "required": [
