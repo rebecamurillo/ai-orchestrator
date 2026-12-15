@@ -9,6 +9,7 @@ import { useStore } from '@nanostores/react';
 import { bindRunKeys, nextPanes } from '../../lib/run/keys';
 import { $answerRequest } from '../../stores/answer-focus';
 import { $filesRequest } from '../../stores/files-focus';
+import { openFilesSearch } from '../../stores/files-search';
 import { $leftRequest } from '../../stores/left-view';
 import { $panes, setPanes, startPrefs } from '../../stores/prefs';
 import KeysHelp from './KeysHelp';
@@ -102,6 +103,7 @@ export default function RunPanes({ left, leftName, panel }: Props) {
         both: () => setPanes('both'),
         help: () => setHelpOpen(true),
         escape: () => setHelpOpen(false),
+        search: () => openFilesSearch(),
       }),
     [],
   );

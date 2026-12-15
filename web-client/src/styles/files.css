@@ -109,3 +109,39 @@
 .ft-read-again {
   color: var(--color-accent);
 }
+
+.ft-search {
+  width: 100%;
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--color-line);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--type-body);
+}
+
+.ft-search::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+/* colour signals state only: the hit is an underline in the link's own colour */
+.ft-hit {
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.ft-foot {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-body);
+}
+
+.ft-clear {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+}

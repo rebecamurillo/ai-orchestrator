@@ -9,5 +9,10 @@ export const $filesRequest = atom(0);
 
 export function focusFiles(path: string): void {
   $filesFocus.set(path);
+  requestFilesTab();
+}
+
+/** Opens the run panel's Files tab without moving its focus. */
+export function requestFilesTab(): void {
   $filesRequest.set($filesRequest.get() + 1);
 }

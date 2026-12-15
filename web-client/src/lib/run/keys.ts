@@ -6,7 +6,7 @@
  */
 import type { Panes } from '../../stores/prefs';
 
-export type KeyAction = 'left' | 'right' | 'both' | 'help' | 'escape';
+export type KeyAction = 'left' | 'right' | 'both' | 'help' | 'escape' | 'search';
 
 export interface KeyInput {
   key: string;
@@ -45,6 +45,7 @@ const ACTIONS: Record<string, KeyAction> = {
   ']': 'right',
   '\\': 'both',
   '?': 'help',
+  '/': 'search',
   Escape: 'escape',
 };
 

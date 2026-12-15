@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import type { NamedFile } from '../../lib/files/names';
+import { highlight } from '../../lib/files/search';
 import { fileHref, type FilesGroup as Group, type FilesScope } from '../../lib/files/tree';
 
 interface Props {
@@ -8,15 +9,28 @@ interface Props {
   scope: FilesScope;
   open: boolean;
   onToggle: () => void;
+  /** The normalised search text; while non-empty a Mockups fold holding a match opens. */
+  query: string;
 }
 
 /** One group of the files tree: its toggle and count, its files, the Mockups and working-file folds. */
-export default function FilesGroup({ group, scope, open, onToggle }: Props) {
+export default function FilesGroup({ group, scope, open, onToggle, query }: Props) {
   const [showWorking, setShowWorking] = useState(false);
   const [showMockups, setShowMockups] = useState(false);
+  const mockupsOpen = showMockups || (query !== '' && group.mockups.length > 0);
   const link = (file: NamedFile) => (
     <li key={file.path} className="ft-file">
-      <a href={fileHref(scope, file.path)}>{file.name}</a>
+      <a href={fileHref(scope, file.path)}>
+        {highlight(file.name, query).map((piece, i) =>
+          piece.hit ? (
+            <mark key={i} className="ft-hit">
+              {piece.text}
+            </mark>
+          ) : (
+            piece.text
+          ),
+        )}
+      </a>
     </li>
   );
   const n = group.working.length;
@@ -35,12 +49,12 @@ export default function FilesGroup({ group, scope, open, onToggle }: Props) {
               <button
                 type="button"
                 className="ft-fold-toggle"
-                aria-expanded={showMockups}
-                onClick={() => setShowMockups(!showMockups)}
+                aria-expanded={mockupsOpen}
+                onClick={() => setShowMockups(!mockupsOpen)}
               >
                 Mockups ({group.mockups.length})
               </button>
-              {showMockups ? <ul className="ft-files">{group.mockups.map(link)}</ul> : null}
+              {mockupsOpen ? <ul className="ft-files">{group.mockups.map(link)}</ul> : null}
             </li>
           ) : null}
           {group.files.slice(group.mockupsAt).map(link)}

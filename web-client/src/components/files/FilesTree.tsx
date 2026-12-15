@@ -3,9 +3,12 @@
  * F1). Groups open on demand, the current epic open by default; a failed read replaces the
  * tree, never an empty list.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import '../../styles/files.css';
+import { normaliseQuery, searchGroups } from '../../lib/files/search';
+import { bindRunKeys } from '../../lib/run/keys';
+import { openFilesSearch, takePendingSearch } from '../../stores/files-search';
 import {
   applyFilters,
   currentEpicKey,
@@ -17,6 +20,7 @@ import {
 } from '../../lib/files/tree';
 import FilesFilters from './FilesFilters';
 import FilesGroup from './FilesGroup';
+import FilesSearch, { FilesSearchFoot } from './FilesSearch';
 import { useFilesSource } from './useFilesSource';
 
 interface Props {
@@ -29,6 +33,10 @@ export default function FilesTree({ scope, initiativeId }: Props) {
   const { groups, failed, reload } = useFilesSource(scope);
   const [open, setOpen] = useState<Set<string> | null>(null);
   const [filter, setFilter] = useState<FilesFilter>({ workflow: 'all', kinds: [] });
+  const [query, setQuery] = useState('');
+  const rootRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const loaded = groups !== null && open !== null && !failed;
 
   useEffect(() => {
     if (groups && open === null) {
@@ -36,6 +44,17 @@ export default function FilesTree({ scope, initiativeId }: Props) {
       setOpen(new Set(current ? [current] : []));
     }
   }, [groups, open]);
+
+  // the run page binds `/` once for the whole page; elsewhere the tree binds its own
+  useEffect(() => {
+    if (!loaded || rootRef.current?.closest('.rp-panes')) return undefined;
+    return bindRunKeys({ search: () => openFilesSearch() });
+  }, [loaded]);
+
+  // a `/` that met a failed read is spent: a later Read again must not take focus for it
+  useEffect(() => {
+    if (failed) takePendingSearch();
+  }, [failed]);
 
   if (failed) {
     return (
@@ -56,8 +75,17 @@ export default function FilesTree({ scope, initiativeId }: Props) {
     setOpen(next);
   }
 
+  function clear(): void {
+    setQuery('');
+    searchRef.current?.focus();
+  }
+
+  const q = normaliseQuery(query);
+  const found = searchGroups(applyFilters(groups, filter), q);
+
   return (
-    <div className="ft">
+    <div className="ft" ref={rootRef}>
+      <FilesSearch scope={scope} value={query} onChange={setQuery} inputRef={searchRef} />
       <FilesFilters
         scope={scope}
         chips={workflowChips(groups)}
@@ -66,7 +94,7 @@ export default function FilesTree({ scope, initiativeId }: Props) {
         initiativeId={initiativeId}
       />
       <div role="tree" aria-label="Files" className="ft-tree">
-        {sections(applyFilters(groups, filter)).map((section) => (
+        {sections(found.groups).map((section) => (
           <section key={section.key} className="ft-section">
             {section.heading ? <h3 className="ft-section-head">{section.heading}</h3> : null}
             {section.groups.map((group) => (
@@ -74,13 +102,20 @@ export default function FilesTree({ scope, initiativeId }: Props) {
                 key={group.key}
                 group={group}
                 scope={scope}
-                open={open.has(group.key)}
+                open={q !== '' || open.has(group.key)}
+                query={q}
                 onToggle={() => toggle(group.key)}
               />
             ))}
           </section>
         ))}
       </div>
+      <FilesSearchFoot
+        query={query}
+        shown={found.shown}
+        groups={found.groups.length}
+        onClear={clear}
+      />
     </div>
   );
 }
