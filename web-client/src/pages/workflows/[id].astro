@@ -1,7 +1,8 @@
 ---
 /**
  * The beta.7 run address (ARCHITECTURE.md UI-4): a permanent 308 to `/runs/{id}` with the old
- * `tab` meanings mapped. A non-UUID id is redirected too; `/runs/{x}` answers its 404.
+ * `tab` meanings mapped; `tab=metrics` → `/runs/{id}/metrics`. A non-UUID id is redirected too;
+ * `/runs/{x}` answers its 404.
  * `/workflows/new` is a static route and keeps priority over this one.
  */
 import { redirect, runRedirect } from '../../lib/run/old-address';

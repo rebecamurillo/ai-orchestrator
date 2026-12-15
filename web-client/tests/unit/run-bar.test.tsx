@@ -85,8 +85,9 @@ describe('RunBar', () => {
 
   it('metrics and Open run page link the run', () => {
     render(createElement(RunBar, { view: buildView(), onOpenRun: vi.fn() }));
+    // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
     expect(screen.getByRole('link', { name: 'metrics ›' }).getAttribute('href')).toBe(
-      `/runs/${RUN_C}?tab=metrics`,
+      `/runs/${RUN_C}/metrics`,
     );
     expect(screen.getByTestId('ws-open-run').getAttribute('href')).toBe(`/runs/${RUN_C}`);
     expect(screen.getByTestId('ws-open-run').textContent).toBe('Open run page ↗');
@@ -136,7 +137,8 @@ describe('RunBar', () => {
       },
       toCome: false,
       earlier: [{ id: RUN_B, short: '0193a000', round: 1, shown: null, cost: 'not recorded' }],
-      metricsHref: `/runs/${RUN_A}?tab=metrics`,
+      // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+      metricsHref: `/runs/${RUN_A}/metrics`,
       pageHref: `/runs/${RUN_A}`,
     };
     render(createElement(RunBar, { view, onOpenRun: vi.fn() }));

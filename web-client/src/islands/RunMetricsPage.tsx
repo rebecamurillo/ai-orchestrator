@@ -14,11 +14,10 @@ import MetricsPageHeader from '../components/metrics-page/MetricsPageHeader';
 import MetricsDepth from '../components/metrics-page/MetricsDepth';
 import ReviewBlock from '../components/metrics-page/ReviewBlock';
 import OriginDrawer from '../components/metrics/OriginDrawer';
-import { metricsContext } from '../components/run/MetricsTab';
 import { detailRequestPath, type RunDetailOut } from '../lib/run/detail';
-import { isEnded, recalcRequested } from '../lib/run/metrics-glance';
+import { isEnded, metricsContext, recalcRequested } from '../lib/run/metrics-glance';
 import { allMetricsLink, runMetricIds } from '../lib/run/metrics-depth';
-import { calcHeadLine } from '../lib/run/metrics-page';
+import { calcHeadLine, missingVersionLine } from '../lib/run/metrics-page';
 import { parseMetricsQuery, settledVersion } from '../lib/run/metrics-tab';
 import { $catalogue, loadCatalogue } from '../stores/catalogue';
 import { initMetricsTab, setView } from '../stores/metrics-tab';
@@ -49,6 +48,9 @@ export default function RunMetricsPage({ runId }: Props) {
   // the server renders this island too, where there is no address to read
   const [opened] = useState(
     () => typeof window !== 'undefined' && recalcRequested(window.location.search),
+  );
+  const [askedV] = useState(() =>
+    typeof window === 'undefined' ? null : parseMetricsQuery(window.location.search).v,
   );
   const pollTick = useStore($poll);
   const glance = useStore($runMetrics);
@@ -114,6 +116,13 @@ export default function RunMetricsPage({ runId }: Props) {
     if (settledVersion(glance.selected, glance.versions) === glance.selected) return;
     void selectVersion(runId, Math.max(...glance.versions.map((v) => v.n)));
   }, [glance.selected, glance.versions]);
+
+  // with no version to settle on, a `?v=` would 404 on every tick: read the run's own values
+  useEffect(() => {
+    if (glance.selected === null || glance.versions.length > 0) return;
+    if (glance.failed?.path !== `/api/runs/${runId}/metrics`) return;
+    void selectVersion(runId, 0);
+  }, [glance.selected, glance.versions, glance.failed]);
 
   useEffect(() => {
     if (glance.metrics !== null) setReadAt(new Date());
@@ -191,6 +200,7 @@ export default function RunMetricsPage({ runId }: Props) {
           onSelectVersion: (n) => void selectVersion(runId, n),
           onExport: exportCharts,
         }}
+        notice={missingVersionLine(askedV, glance.versions, glance.status === 'ready')}
       />
       {failed !== null ? (
         <FailedFetch

@@ -98,6 +98,16 @@ export function recalcPageLine(versions: readonly ResultVersionOut[]): string {
   return `runs the calculation again; writes result version ${nextVersion(versions)}; earlier versions stay`;
 }
 
+/** The line naming an arrival `v` the run has no calculation for, once the read is in. */
+export function missingVersionLine(
+  asked: number | null,
+  versions: readonly { n: number }[],
+  ready: boolean,
+): string | null {
+  if (!ready || asked === null || versions.some((v) => v.n === asked)) return null;
+  return `calculation ${asked} does not exist`;
+}
+
 export function metricsTitle(detail: RunDetailOut): string {
   return `Metrics · ${detail.header.meta.template} run ${shortRunId(detail.run.id)}`;
 }

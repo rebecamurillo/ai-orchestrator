@@ -91,8 +91,8 @@ describe('compareQuery, removeRun, setVersion, hrefs', () => {
 
   it('builds the add-runs and recalculate links', () => {
     expect(addRunsHref(PROJECT, [A, B])).toBe(`/metrics?project=${PROJECT}&select=${A},${B}`);
-    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
-    expect(recalcHref(A)).toBe(`/runs/${A}?tab=metrics&recalculate=1`);
+    // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+    expect(recalcHref(A)).toBe(`/runs/${A}/metrics?recalculate=1`);
   });
 });
 
@@ -103,8 +103,8 @@ describe('headerView', () => {
       id: A,
       token: 'DON',
       shortId: A.slice(0, 8),
-      // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
-      href: `/runs/${A}`,
+      // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+      href: `/runs/${A}/metrics`,
       label: `label a`,
       ownLabel: true,
       template: 'story@3',

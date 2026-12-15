@@ -32,8 +32,9 @@ describe('openingTab with a step fragment', () => {
       expect(
         openingTab({ stored: 'history', status: 'needs_you', queryTab: null, stepFragment }),
       ).toBe('now');
+      // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
       expect(openingTab({ stored: 'now', status: 'done', queryTab: 'metrics', stepFragment })).toBe(
-        'metrics',
+        'now',
       );
       expect(
         openingTab({ stored: 'history', status: 'running', queryTab: null, stepFragment }),

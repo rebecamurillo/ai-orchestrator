@@ -9,6 +9,10 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  *
  * The stub backend holds no Run and no `/metrics/*` route, so every read is answered with
  * `page.route()` from fixtures this spec owns (the `static-signals.spec.ts` precedent).
+ *
+ * orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1): asserted on `/runs/{id}/metrics` —
+ * the Code health and Reports from workflow steps boxes, the Findings block and How these were
+ * measured — never by tier name (BR-10, story 5-2).
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939cd';
@@ -285,42 +289,40 @@ async function mockRun(page: Page): Promise<RunBackend> {
   return backend;
 }
 
-const RUN_URL = `/runs/${RUN_ID}?tab=metrics`;
-/** Tier 2 and step-produced rows are not headline metrics: they show under ALL METRICS. */
-async function openAll(page: Page): Promise<void> {
-  await page.goto(RUN_URL);
-  await page.getByRole('button', { name: 'ALL METRICS' }).click();
-}
-
-const row = (page: Page, scope: string, metricId: string) =>
-  page.getByTestId(`static-row-${scope}-${metricId}`).first();
+// orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1): every run metric is on the page, no ALL METRICS needed
+const RUN_URL = `/runs/${RUN_ID}/metrics`;
+const cells = (page: Page, metricId: string) =>
+  page.getByTestId(`mp-q-row-${metricId}`).locator('td');
+const rowOf = (page: Page, metricId: string) => page.getByTestId(`mp-q-row-${metricId}`);
 
 // ---------------------------------------------------------------- tests
 
-test.describe('/runs/[id] Metrics tab — Tier 2 and Tier 3 (epic 6 story 4) (story 7, 2026-12-14)', () => {
-  test('a Tier 2 total one of two repositories ran reads partial · 1 of 2 repositories', async ({
+// orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+test.describe('/runs/[id]/metrics — opt-in signals and workflow-step reports (epic 6 story 4) (story 7, 2026-12-14)', () => {
+  test('an opt-in total one of two repositories ran reads partial · 1 of 2 repositories', async ({
     page,
   }) => {
     await mockRun(page);
-    await openAll(page);
+    await page.goto(RUN_URL);
 
-    const table = page.getByTestId('static-signals-table');
-    await expect(table.locator('tr.tier')).toContainText(['TIER 2 · OPT-IN']);
-
-    const total = row(page, 'run', LINT);
+    await expect(
+      page.getByRole('region', { name: 'Code health' }).getByTestId(`mp-q-row-${LINT}`),
+    ).toBeVisible();
+    const total = cells(page, LINT).nth(0);
     await expect(total).toContainText('1');
     await expect(total).toContainText('partial · 1 of 2 repositories');
-    await expect(row(page, '.', LINT)).toContainText('n/a — tier 2 not declared');
-    await expect(row(page, APP, LINT)).not.toContainText('partial');
+    await expect(cells(page, LINT).nth(1)).toHaveText('not declared');
+    await expect(cells(page, LINT).nth(2)).not.toContainText('partial');
+    expect(await page.evaluate(() => document.body.textContent ?? '')).not.toMatch(/tier\s*\d/i);
   });
 
   test('new security findings read possible by severity, and the total is partial', async ({
     page,
   }) => {
     await mockRun(page);
-    await openAll(page);
+    await page.goto(RUN_URL);
 
-    const security = row(page, 'run', SECURITY);
+    const security = cells(page, SECURITY).nth(0);
     await expect(security).toContainText('3 possible high');
     await expect(security).toContainText('0 possible medium');
     await expect(security).toContainText('0 possible low');
@@ -328,20 +330,32 @@ test.describe('/runs/[id] Metrics tab — Tier 2 and Tier 3 (epic 6 story 4) (st
     await expect(security).toContainText('partial · 1 of 2 repositories');
   });
 
-  test('a finding count opens the new findings with CWE in the drawer and the SARIF download', async ({
+  test('a finding count links its list and SARIF, and opens the new findings with CWE in the drawer', async ({
     page,
   }) => {
     const backend = await mockRun(page);
-    await openAll(page);
+    await page.goto(RUN_URL);
 
-    await row(page, 'run', SECURITY).locator('.metric-value-cell').first().click();
-
-    const findings = page.getByTestId('origin-drawer').getByTestId('findings-opengrep');
-    await expect(findings.getByRole('listitem')).toHaveText([
+    const listed = [
       'r.xss-a · src/view.py:4 · high · CWE-79',
       'r.xss-b · src/view.py:9 · high · CWE-79',
       'r.sqli · src/view.py:12 · high · CWE-89',
-    ]);
+    ];
+    const app = cells(page, SECURITY).nth(2);
+    await expect(app.getByRole('link', { name: 'SARIF ↓' })).toHaveAttribute(
+      'href',
+      `/api/runs/${RUN_ID}/analysis/${APP_ANALYSIS}/sarif/opengrep`,
+    );
+    // the page's Findings block reads the SARIF file itself (static-signals.spec.ts covers it)
+    await expect(app.getByRole('link', { name: 'list ›' })).toHaveAttribute(
+      'href',
+      '#findings-opengrep-repos-app',
+    );
+    await expect(page.locator('#findings-opengrep-repos-app')).toBeVisible();
+
+    await cells(page, SECURITY).nth(0).locator('.metric-value-cell').first().click();
+    const findings = page.getByTestId('origin-drawer').getByTestId('findings-opengrep');
+    await expect(findings.getByRole('listitem')).toHaveText(listed);
     await expect(findings.getByRole('link', { name: `SARIF · opengrep · ${APP}` })).toHaveAttribute(
       'href',
       `/api/runs/${RUN_ID}/analysis/${APP_ANALYSIS}/sarif/opengrep`,
@@ -349,25 +363,25 @@ test.describe('/runs/[id] Metrics tab — Tier 2 and Tier 3 (epic 6 story 4) (st
     expect(backend.findingsUrls.length).toBeGreaterThan(0);
   });
 
-  test('the footer names the opengrep rule pack the Tier 2 repository declared', async ({
+  test('How these were measured names the opengrep rule pack the opted-in repository declared', async ({
     page,
   }) => {
     await mockRun(page);
-    await openAll(page);
+    await page.goto(RUN_URL);
 
-    await expect(page.getByTestId('static-foot')).toContainText('rule packs: opengrep abcdef12');
+    await expect(page.getByTestId('mp-measured')).toContainText('rule pack: abcdef12');
   });
 
   test('the test-first line counts readable stories and its hint holds the three limits', async ({
     page,
   }) => {
     await mockRun(page);
-    await openAll(page);
+    await page.goto(RUN_URL);
 
-    await expect(page.getByTestId('static-signals-table').locator('tr.tier')).toContainText([
-      'TIER 3 · FROM WORKFLOW STEPS',
-    ]);
-    const line = row(page, 'run', FIRST);
+    const line = rowOf(page, FIRST);
+    await expect(
+      page.getByRole('region', { name: 'Tests' }).getByTestId(`mp-q-row-${FIRST}`),
+    ).toBeVisible();
     await expect(line).toContainText(
       'test-first order · method followed, not quality · 6 of 8 stories readable from the logs',
     );
@@ -381,9 +395,11 @@ test.describe('/runs/[id] Metrics tab — Tier 2 and Tier 3 (epic 6 story 4) (st
 
   test('a step-produced metric reads by its catalogue label with each count', async ({ page }) => {
     await mockRun(page);
-    await openAll(page);
+    await page.goto(RUN_URL);
 
-    const step = row(page, 'run', HELDOUT);
+    const step = page
+      .getByRole('region', { name: 'Reports from workflow steps' })
+      .getByTestId(`mp-q-row-${HELDOUT}`);
     await expect(step).toContainText('held-out tests');
     await expect(step).toContainText('passed 18');
     await expect(step).toContainText('failed 2');

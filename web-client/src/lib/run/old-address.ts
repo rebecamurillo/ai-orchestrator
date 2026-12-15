@@ -1,18 +1,18 @@
 /**
  * The beta.7 run addresses and what they still mean (ARCHITECTURE.md UI-4, BR-21, P-2): the one
- * module allowed to name `/workflows/{id}`. The redirects are permanent — the back end itself
+ * module allowed to name `/workflows/{id}`, and the one mapping `/workflows/{id}?tab=metrics` and
+ * `/runs/{id}?tab=metrics` to the metrics page. The redirects are permanent — the back end itself
  * still writes `/workflows/{id}` links (`notify/format.py`, `chat_message.py`).
  *
  * The fragment (`#step-{seq}`) never reaches the server; the browser keeps it across a 3xx whose
  * `Location` has none (RFC 9110 § 10.2.2).
  */
-import { runAddress } from './left-address';
+import { metricsAddress, runAddress } from './left-address';
 
-export const TAB_MEANING: Record<string, 'steps' | 'history' | 'now' | 'metrics'> = {
+export const TAB_MEANING: Record<string, 'steps' | 'history' | 'now'> = {
   steps: 'steps',
   gate: 'history',
   session: 'now',
-  metrics: 'metrics',
 };
 
 export function newSearch(search: string): string {
@@ -27,7 +27,20 @@ export function newSearch(search: string): string {
   return text === '' ? '' : `?${text}`;
 }
 
+export function isMetricsSearch(search: string): boolean {
+  return new URLSearchParams(search).get('tab') === 'metrics';
+}
+
+/** The metrics page with `tab` dropped and every other parameter kept in order. */
+export function metricsRedirect(id: string, search: string): string {
+  const q = new URLSearchParams(search);
+  q.delete('tab');
+  const text = q.toString();
+  return metricsAddress(id) + (text === '' ? '' : `?${text}`);
+}
+
 export function runRedirect(id: string, search: string): string {
+  if (isMetricsSearch(search)) return metricsRedirect(id, search);
   return runAddress(id) + newSearch(search);
 }
 

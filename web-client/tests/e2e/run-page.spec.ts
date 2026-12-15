@@ -77,8 +77,9 @@ test('a known run renders the frame: header, state block and four figures', asyn
   await expect(frame.getByRole('listitem')).toHaveCount(4);
   await expect(frame.getByTestId('figure-cost')).toContainText('$1,234.56');
   await expect(frame.getByTestId('figure-cost')).toContainText('of $1,000.00 budget');
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
   await expect(frame.getByRole('link', { name: 'All metrics ›' })).toHaveAttribute(
     'href',
-    `/runs/${KNOWN}?tab=metrics`,
+    `/runs/${KNOWN}/metrics`,
   );
 });

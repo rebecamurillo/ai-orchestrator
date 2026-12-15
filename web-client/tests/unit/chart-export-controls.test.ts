@@ -4,11 +4,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import RunCharts from '../../src/components/charts/RunCharts';
-import MetricsTab from '../../src/components/run/MetricsTab';
+import Breakdowns from '../../src/components/metrics-page/Breakdowns';
 import * as exporter from '../../src/lib/charts/export';
 import { $catalogue, resetCatalogue } from '../../src/stores/catalogue';
 import { initMetricsTab, setView } from '../../src/stores/metrics-tab';
-import { metricsContext } from '../../src/components/run/MetricsTab';
+import { metricsContext } from '../../src/lib/run/metrics-glance';
 import { entry, value } from './metrics-fixtures';
 import { detailOf, glanceOf, seedCatalogue } from './run-metrics-fixtures';
 
@@ -156,17 +156,19 @@ describe('PNG controls (story 6 AC8)', () => {
   });
 });
 
-describe('MetricsTab passes the Run to the export', () => {
+// orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1) — the
+// tab's charts are the page's Breakdowns
+describe('Breakdowns passes the Run to the export', () => {
   it('names the file from the project and the Run label', () => {
     initMetricsTab('1', { view: 'chart', set: 'headline' });
+    const glance = glanceOf({
+      metrics: { items: items(), latest: 1, run_id: '1', values_so_far: true, version: 1 },
+    });
     render(
-      createElement(MetricsTab, {
+      createElement(Breakdowns, {
         detail: detailOf('done'),
-        glance: glanceOf({
-          metrics: { items: items(), latest: 1, run_id: '1', values_so_far: true, version: 1 },
-        }),
-        onSelectVersion: vi.fn(),
-        onRetryMetrics: vi.fn(),
+        glance,
+        ctx: metricsContext(detailOf('done'), glance, false),
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'PNG cost by role' }));

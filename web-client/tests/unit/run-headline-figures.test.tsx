@@ -123,10 +123,11 @@ describe('headline figures', () => {
     expect(cost.textContent).toContain('of $15.00 budget');
     expect(cost.textContent).toContain('measured at the gateway');
     expect(screen.getByTestId('figure-duration').textContent).toContain('1h 02m');
+    // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
     expect(screen.getByRole('link', { name: 'All metrics ›' }).getAttribute('href')).toBe(
-      `/runs/${RUN_ID}?tab=metrics`,
+      `/runs/${RUN_ID}/metrics`,
     );
-    expect(metricsHref(RUN_ID)).toBe(`/runs/${RUN_ID}?tab=metrics`);
+    expect(metricsHref(RUN_ID)).toBe(`/runs/${RUN_ID}/metrics`);
 
     cleanup();
     render(createElement(HeadlineFigures, { runId: RUN_ID, detail, items: [] }));

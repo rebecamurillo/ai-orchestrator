@@ -20,9 +20,11 @@ interface Props {
   /** "calculation n · {date}", or "values so far · updated n s ago" during the run. */
   line: string;
   menu: MoreMenuProps;
+  /** "calculation {v} does not exist" when the address asked for one the run lacks. */
+  notice?: string | null;
 }
 
-export default function MetricsPageHeader({ detail, items, line, menu }: Props) {
+export default function MetricsPageHeader({ detail, items, line, menu, notice = null }: Props) {
   const parts = crumb(detail);
   return (
     <header className="rp-head mp-head" data-testid="mp-head">
@@ -53,6 +55,11 @@ export default function MetricsPageHeader({ detail, items, line, menu }: Props) 
           <MoreMenu {...menu} />
         </span>
       </div>
+      {notice !== null ? (
+        <p className="mp-notice" role="status" data-testid="mp-missing-version">
+          {notice}
+        </p>
+      ) : null}
       <MetricsFigures detail={detail} items={items} />
     </header>
   );

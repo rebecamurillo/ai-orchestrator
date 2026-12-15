@@ -9,6 +9,7 @@ import type { InitiativeDetail, Selection } from '../initiative/page';
 import { runsOf, type RunRef, type WorkflowRuns } from '../initiative/workflow-runs';
 import { formatMoney } from '../money';
 import { storiesByEpic } from '../run/detail';
+import { metricsAddress } from '../run/left-address';
 import { shortRunId } from '../run/run-header';
 import {
   STATE_WORDS,
@@ -212,7 +213,7 @@ export function runBarView(
     run: id === null ? null : barRun(detail, id),
     toCome: id === null,
     earlier: (group?.earlier ?? []).map((ref) => earlierRun(detail, ref)),
-    metricsHref: id === null ? null : `/runs/${id}?tab=metrics`,
+    metricsHref: id === null ? null : metricsAddress(id),
     pageHref: id === null ? null : `/runs/${id}`,
   };
 }

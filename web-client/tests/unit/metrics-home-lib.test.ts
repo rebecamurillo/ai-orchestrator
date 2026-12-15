@@ -105,8 +105,8 @@ describe('runRowView', () => {
       select: 'box',
       token: 'DON',
       shortId: 'abcdef12',
-      // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
-      href: '/runs/abcdef12-0000-7000-8000-000000000001',
+      // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+      href: '/runs/abcdef12-0000-7000-8000-000000000001/metrics',
       template: 'story@3',
       harness: 'claude',
       baseBranch: 'main → feat/x',

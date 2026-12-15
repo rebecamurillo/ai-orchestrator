@@ -1,20 +1,19 @@
 /**
- * The run panel (EXPERIENCE § 4.2): tabs Now · Steps · History · Files · Metrics. The opening
+ * The run panel (EXPERIENCE § 4.2): tabs Now · Steps · History · Files. The opening
  * tab is computed once, from the first detail, by `openingTab` (UI-5) — a poll never
  * re-selects it, except that a `#step-{seq}` address opens Steps for that visit without storing
  * it (UI-4). Files is F1 at run scope; a tab click on it clears the diagram's *Files* focus,
- * a node's *Files* keeps it. Metrics mounts today's tab content until epic 5 replaces it (UI-9).
+ * a node's *Files* keeps it. Metrics live on their own page (UI-9).
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import RunFiles from '../files/RunFiles';
 import HistoryTab from './HistoryTab';
-import PanelMetrics from './PanelMetrics';
 import StepsTab from './StepsTab';
 import { stepFragment } from '../../lib/run/anchor';
 import type { RunDetailOut } from '../../lib/run/detail';
 import { rovingIndex } from '../../lib/run/keys';
-import { openingTab, PANEL_VIEWS, storesTab, type PanelView } from '../../lib/run/panel-tab';
+import { openingTab, PANEL_VIEWS, type PanelView } from '../../lib/run/panel-tab';
 import type { ReadFailure } from '../../lib/run/read-failed';
 import { $answerRequest } from '../../stores/answer-focus';
 import { loadCatalogue } from '../../stores/catalogue';
@@ -86,7 +85,7 @@ export default function RunPanel({
     if (next !== view) setFragment(null);
     if (next === 'files') $filesFocus.set(null);
     setView(next);
-    if (storesTab(next)) setPanelTab(next);
+    setPanelTab(next);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
@@ -143,7 +142,6 @@ export default function RunPanel({
           <HistoryTab detail={detail} failure={failure} onReadAgain={onReadAgain} />
         ) : null}
         {view === 'files' ? <RunFiles runId={runId} detail={detail} /> : null}
-        {view === 'metrics' ? <PanelMetrics runId={runId} detail={detail} /> : null}
       </div>
     </div>
   );

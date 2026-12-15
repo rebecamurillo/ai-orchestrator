@@ -9,6 +9,10 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  *
  * The stub backend holds no Run and no `/metrics/*` route, so every read is answered with
  * `page.route()` from fixtures this spec owns (the `run-detail-metrics.spec.ts` precedent).
+ *
+ * orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1): the run-page tests assert the same
+ * signals on `/runs/{id}/metrics` — question boxes in place of the tier heads (BR-10, story
+ * 5-2), How these were measured in place of the footer, the findings list on the page.
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939ab';
@@ -291,9 +295,10 @@ async function mockRun(page: Page): Promise<RunBackend> {
   return backend;
 }
 
-const RUN_URL = `/runs/${RUN_ID}?tab=metrics`;
-const row = (page: Page, scope: string, metricId: string) =>
-  page.getByTestId(`static-row-${scope}-${metricId}`).first();
+// orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+const RUN_URL = `/runs/${RUN_ID}/metrics`;
+const cells = (page: Page, metricId: string) =>
+  page.getByTestId(`mp-q-row-${metricId}`).locator('td');
 
 // ---------------------------------------------------------------- the comparison
 
@@ -396,97 +401,88 @@ const FLAG = '≠ tool versions differ: jscpd 4.0.5 (Run 1) vs 4.0.6 (Run 2)';
 
 // ---------------------------------------------------------------- tests
 
-test.describe('/runs/[id] Metrics tab — static signals on the change (epic 5 story 5) (story 7, 2026-12-14)', () => {
-  test('a version with two analyses shows the Run row and one row per repository', async ({
+// orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+test.describe('/runs/[id]/metrics — static signals on the change (epic 5 story 5) (story 7, 2026-12-14)', () => {
+  test('a version with two analyses shows the run column and one column per repository', async ({
     page,
   }) => {
     const backend = await mockRun(page);
     await page.goto(RUN_URL);
 
-    const block = page.getByTestId('static-signals');
-    await expect(
-      block.getByRole('heading', { name: 'STATIC SIGNALS ON THE CHANGE' }),
-    ).toBeVisible();
-    await expect(block).toContainText('findings are possible, leads to review · no single score');
+    const box = page.getByRole('region', { name: 'Code health' });
+    await expect(box.getByTestId(/^mp-q-col-/)).toHaveText(['all repositories', '.', APP]);
     expect(backend.analysisUrls.some((u) => u.includes('v=2'))).toBe(true);
 
-    const scopes = block.getByTestId(/^static-scope-/);
-    // two tiers, each with the Run row then the repositories in the order the API gave them
-    await expect(scopes).toHaveCount(6);
-    await expect(scopes.nth(0)).toHaveAttribute('data-testid', 'static-scope-run');
-    await expect(scopes.nth(0)).toContainText('all repositories');
-    await expect(scopes.nth(1)).toHaveAttribute('data-testid', 'static-scope-.');
-    await expect(scopes.nth(1)).toContainText(
+    const measured = page.getByTestId('mp-measured');
+    await expect(measured).toContainText(
       'TypeScript · base aaaaaaa (merge base with main) → head bbbbbbb · head holds no commits outside this Run',
     );
-    await expect(scopes.nth(2)).toHaveAttribute('data-testid', `static-scope-${APP}`);
-    await expect(scopes.nth(2)).toContainText(
+    await expect(measured).toContainText(
       'base aaaaaaa (merge base with main) → head ccccccc · head holds 2 commits this Run did not make',
     );
   });
 
-  test('raw and per-100 columns: 40 production lines read raw only, duplication small change', async ({
-    page,
-  }) => {
+  test('raw and per-100 side by side in each column', async ({ page }) => {
     await mockRun(page);
     await page.goto(RUN_URL);
 
-    const table = page.getByTestId('static-signals-table');
-    await expect(table.locator('thead').getByRole('columnheader')).toHaveText([
-      'signal',
-      'raw',
-      'per 100 prod. lines',
-    ]);
-
-    const escapes = row(page, 'run', 'code.type_escapes_added').getByRole('cell');
+    const escapes = cells(page, 'code.type_escapes_added');
+    await expect(escapes.nth(0)).toContainText('3');
+    await expect(escapes.nth(0)).toContainText('per 100');
     await expect(escapes.nth(1)).toContainText('3');
-    await expect(escapes.nth(2)).toHaveText('raw only');
-    await expect(row(page, 'run', 'code.duplication_added').getByRole('cell').nth(1)).toContainText(
-      'small change',
-    );
+    await expect(escapes.nth(2)).toContainText('3');
+    await expect(cells(page, 'code.duplication_added').nth(0)).toContainText('12');
   });
 
-  test('tier heads: 1A offline, 1B with the lookup date, 2 and 3 read n/a', async ({ page }) => {
+  test('question heads in place of the tier heads, every signal in its box', async ({ page }) => {
     await mockRun(page);
     await page.goto(RUN_URL);
 
-    const heads = page.getByTestId('static-signals-table').locator('tr.tier');
-    await expect(heads).toHaveText([
-      'TIER 1A · OFFLINE',
-      `TIER 1B · LOOKUPS ${LOOKUP_DATE}`,
-      'TIER 2 · OPT-IN',
-      'TIER 3 · FROM WORKFLOW STEPS',
-    ]);
-    // Tier 1b holds the dependency, duplication and complexity rows, never a Tier 1a one
-    await expect(page.getByTestId('static-row-run-code.duplication_added')).toHaveCount(1);
-    await expect(page.getByTestId('static-row-run-code.lines_added')).toHaveCount(1);
+    for (const title of ['Tests', 'Code health', 'Dependencies', 'Reports from workflow steps']) {
+      await expect(page.getByRole('heading', { level: 3, name: title, exact: true })).toBeVisible();
+    }
+    await expect(page.getByTestId('mp-q-row-code.duplication_added')).toHaveCount(1);
+    await expect(page.getByTestId('mp-q-row-code.lines_added')).toHaveCount(1);
+    expect(await page.evaluate(() => document.body.textContent ?? '')).not.toMatch(/tier\s*\d/i);
   });
 
-  test('the footer prints tools, versions, rule packs and lookup dates without a hint', async ({
+  test('How these were measured prints tools, versions, rule pack and lookup dates', async ({
     page,
   }) => {
     await mockRun(page);
     await page.goto(RUN_URL);
 
-    const foot = page.getByTestId('static-foot');
-    await expect(foot).toBeVisible();
-    await expect(foot).toContainText(
+    const measured = page.getByTestId('mp-measured');
+    await expect(measured).toBeVisible();
+    await expect(measured).toContainText(
       'tools: gitleaks 8.21.2 · jscpd 4.0.5 · lizard 1.17.13 · osv-scanner 2.0.2',
     );
-    await expect(foot).toContainText('rule packs: n/a — Tier 1 runs no rule pack');
-    await expect(foot).toContainText(`vulnerability database ${LOOKUP_DATE}`);
-    await expect(foot).toContainText(`registry lookup ${LOOKUP_DATE}`);
-    await expect(foot).toContainText('declaration orchestrator-analysis.yaml absent');
+    await expect(measured).toContainText('rule pack: none — no opengrep run');
+    await expect(measured).toContainText(`vulnerability database ${LOOKUP_DATE}`);
+    await expect(measured).toContainText(`registry lookup ${LOOKUP_DATE}`);
+    await expect(measured).toContainText('declaration orchestrator-analysis.yaml absent');
   });
 
-  test('a finding count opens its list in the origin drawer with the SARIF download', async ({
+  test('a finding count links its list and SARIF, and opens its list in the origin drawer', async ({
     page,
   }) => {
     const backend = await mockRun(page);
     await page.goto(RUN_URL);
 
-    await row(page, '.', 'code.possible_secrets').locator('.metric-value-cell').click();
+    const secrets = cells(page, 'code.possible_secrets').nth(1);
+    await expect(secrets.getByRole('link', { name: 'list ›' })).toHaveAttribute(
+      'href',
+      '#findings-gitleaks-root',
+    );
+    await expect(secrets.getByRole('link', { name: 'SARIF ↓' })).toHaveAttribute(
+      'href',
+      `/api/runs/${RUN_ID}/analysis/${HUB_ANALYSIS}/sarif/gitleaks`,
+    );
+    await expect(page.locator('#findings-gitleaks-root').getByRole('listitem')).toHaveText([
+      'generic-api-key · src/config.ts:3',
+    ]);
 
+    await secrets.locator('.metric-value-cell').click();
     const drawer = page.getByTestId('origin-drawer');
     const findings = drawer.getByTestId('findings-gitleaks');
     await expect(findings.getByRole('listitem')).toHaveText(['generic-api-key · src/config.ts:3']);
@@ -495,19 +491,24 @@ test.describe('/runs/[id] Metrics tab — static signals on the change (epic 5 s
       'href',
       `/api/runs/${RUN_ID}/analysis/${HUB_ANALYSIS}/sarif/gitleaks`,
     );
-    expect(backend.sarifUrls).toEqual([
+    expect(backend.sarifUrls).toContainEqual(
       expect.stringContaining(`/analysis/${HUB_ANALYSIS}/sarif/gitleaks`),
-    ]);
+    );
   });
 
-  test('a version holding no analysis reads the not-run line', async ({ page }) => {
+  test('a version holding no analysis reads its missing words and no findings', async ({
+    page,
+  }) => {
     await mockRun(page);
-    await page.goto(`${RUN_URL}&v=1`);
+    await page.goto(`${RUN_URL}?v=1`);
 
-    const block = page.getByTestId('static-signals');
-    await expect(block).toContainText('not run in v1 · RECALCULATE METRICS runs it');
-    await expect(block.getByTestId('static-signals-table')).toHaveCount(0);
-    await expect(block.getByTestId('static-foot')).toHaveCount(0);
+    await expect(page.getByTestId('mp-head')).toContainText('calculation 1 ·');
+    const box = page.getByRole('region', { name: 'Code health' });
+    await expect(box.getByTestId(/^mp-q-col-/)).toHaveText(['all repositories']);
+    await expect(cells(page, 'code.possible_secrets').nth(0)).toHaveText('not recorded');
+    await expect(page.getByRole('link', { name: 'list ›' })).toHaveCount(0);
+    await expect(page.getByText('no SARIF report in this calculation')).toBeVisible();
+    await expect(page.getByTestId('mp-measured')).toContainText('calculation 1 of 2');
   });
 });
 
@@ -543,7 +544,8 @@ test.describe('/metrics/compare — static signals (epic 5 story 5)', () => {
     await expect(empty).toContainText('not run');
     await expect(empty.getByRole('link', { name: 'recalculate' })).toHaveAttribute(
       'href',
-      `/runs/${RUN_C}?tab=metrics&recalculate=1`,
+      // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+      `/runs/${RUN_C}/metrics?recalculate=1`,
     );
   });
 

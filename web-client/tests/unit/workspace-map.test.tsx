@@ -375,7 +375,8 @@ describe('the run bar view', () => {
       partial: 'partial · 2 of 5 attempts',
       duration: '—',
     });
-    expect(bar.metricsHref).toBe('/runs/r1?tab=metrics');
+    // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+    expect(bar.metricsHref).toBe('/runs/r1/metrics');
     expect(bar.pageHref).toBe('/runs/r1');
     expect(bar.earlier).toEqual([
       { id: 'r0', short: 'r0', round: 0, shown: 'done', cost: 'not recorded' },

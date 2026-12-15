@@ -3,16 +3,19 @@
  * The run page (orchestrator-ui-rebuild epic 2; ARCHITECTURE.md UI-3). An id that is not a
  * UUID, or a UUID with no run behind it, answers a real 404 before the island mounts; any
  * other failure of the existence read still mounts the island, which names its own failed
- * read. Every beta.7 run address answers 308 to here (`lib/run/old-address.ts`, UI-4).
+ * read. Every beta.7 run address answers 308 to here, and `?tab=metrics` answers 308 to the
+ * metrics page, which answers its own 404 (`lib/run/old-address.ts`, UI-4).
  */
 import Shell from '../../layouts/Shell.astro';
 import RunPage from '../../islands/RunPage';
 import { backend } from '../../api/server';
+import { isMetricsSearch, metricsRedirect, redirect } from '../../lib/run/old-address';
 import { isRunId } from '../../lib/run/run-header';
 
 export const prerender = false;
 
 const { id } = Astro.params;
+if (isMetricsSearch(Astro.url.search)) return redirect(metricsRedirect(id!, Astro.url.search));
 let missing: string | null = null;
 
 if (!isRunId(id)) {

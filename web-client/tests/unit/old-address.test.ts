@@ -19,19 +19,20 @@ describe('newSearch', () => {
     expect(newSearch('?tab=steps')).toBe('?tab=steps');
     expect(newSearch('?tab=gate')).toBe('?tab=history');
     expect(newSearch('?tab=session')).toBe('?tab=now');
+    // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
     expect(TAB_MEANING).toEqual({
       steps: 'steps',
       gate: 'history',
       session: 'now',
-      metrics: 'metrics',
     });
   });
 
-  it('keeps tab=metrics with view, metrics, v and recalculate untouched', () => {
-    expect(newSearch('?tab=metrics&view=chart&metrics=all&v=2')).toBe(
-      '?tab=metrics&view=chart&metrics=all&v=2',
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+  it('sends tab=metrics with view, metrics, v and recalculate to the metrics page', () => {
+    expect(runRedirect(ID, '?tab=metrics&view=chart&metrics=all&v=2')).toBe(
+      `/runs/${ID}/metrics?view=chart&metrics=all&v=2`,
     );
-    expect(newSearch('?tab=metrics&recalculate=1')).toBe('?tab=metrics&recalculate=1');
+    expect(runRedirect(ID, '?tab=metrics&recalculate=1')).toBe(`/runs/${ID}/metrics?recalculate=1`);
   });
 
   it('drops an unknown tab and keeps every other parameter in order', () => {

@@ -9,6 +9,7 @@ import type { components } from '../../api/schema';
 import { formatValue } from '../metrics/format';
 import { compareMoney, formatMoney, parseCents } from '../money';
 import type { RunDetailOut } from './detail';
+import { metricsAddress } from './left-address';
 import { runValue } from './metrics-glance';
 
 type MetricValueOut = components['schemas']['MetricValueOut'];
@@ -71,9 +72,9 @@ export function harnessDiffers(items: readonly MetricValueOut[]): boolean {
   return order !== null && order !== 0;
 }
 
-/** Where each figure and "All metrics ›" lead until epic 5 moves the metrics page. */
+/** Where each figure and "All metrics ›" lead. */
 export function metricsHref(runId: string): string {
-  return `/runs/${runId}?tab=metrics`;
+  return metricsAddress(runId);
 }
 
 /** Stories done while the summary carries progress, else steps done of all steps. */

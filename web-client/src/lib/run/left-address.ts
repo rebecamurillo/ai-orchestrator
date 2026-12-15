@@ -19,6 +19,10 @@ export function runAddress(runId: string): string {
   return `/runs/${runId}`;
 }
 
+export function metricsAddress(runId: string): string {
+  return `${runAddress(runId)}/metrics`;
+}
+
 export function stepAddress(runId: string, path: string): string {
   return `/runs/${runId}/steps/${encodeURIComponent(path)}`;
 }

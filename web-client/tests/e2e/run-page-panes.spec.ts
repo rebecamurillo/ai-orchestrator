@@ -140,3 +140,10 @@ test.describe('at 390 px', () => {
     expect(await stored(page)).toBeNull();
   });
 });
+
+// orchestrator-ui-rebuild 5-3, 2026-12-15 (AC4): metrics on their own page, AC-2.2
+test('the run panel has exactly Now · Steps · History · Files', async ({ page }) => {
+  await open(page);
+  const tabs = page.getByRole('tablist', { name: 'Run panel' }).getByRole('tab');
+  await expect(tabs).toHaveText(['Now', 'Steps', 'History', 'Files']);
+});

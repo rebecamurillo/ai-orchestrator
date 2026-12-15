@@ -5,10 +5,10 @@
  */
 import type { RunDetailOut } from '../../lib/run/detail';
 import { DEPTH_HEAD } from '../../lib/run/metrics-depth';
+import { metricsContext } from '../../lib/run/metrics-glance';
 import { changeLine } from '../../lib/run/metrics-page';
 import type { RunAnalysisState } from '../../stores/run-analysis';
 import type { RunMetricsState } from '../../stores/run-metrics';
-import { metricsContext } from '../run/MetricsTab';
 import ReadFailed from '../run-page/ReadFailed';
 import Breakdowns from './Breakdowns';
 import ChangeByQuestion, { ChangeHead } from './ChangeByQuestion';

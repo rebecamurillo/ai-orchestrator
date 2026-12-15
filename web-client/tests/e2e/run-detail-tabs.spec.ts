@@ -139,12 +139,12 @@ test.describe('/runs/[id] (Run page) — the tabbed region (story 7, 2026-12-14)
 
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
     // the session's command lives in Now now; with no session there is none, and no tab for it
+    // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1): no Metrics tab
     await expect(page.getByRole('tablist', { name: 'Run panel' }).getByRole('tab')).toHaveText([
       'Now',
       'Steps',
       'History',
       'Files',
-      'Metrics',
     ]);
     await expect(tab(page, 'Now')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#now')).toBeVisible();

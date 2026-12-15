@@ -228,7 +228,8 @@ describe('Now — done and waiting', () => {
     await mount(props(detail));
     expect(now().textContent).toContain('Run done. Pull request #42 opened on orchestrator.');
     const link = screen.getByRole('link', { name: 'To review in the change ›' });
-    expect(link.getAttribute('href')).toBe(`/runs/${RUN_ID}?tab=metrics`);
+    // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+    expect(link.getAttribute('href')).toBe(`/runs/${RUN_ID}/metrics`);
     expect(now().querySelector('pre')!.textContent).toBe('pushed\nopened #42');
     expect(GET).not.toHaveBeenCalled();
   });

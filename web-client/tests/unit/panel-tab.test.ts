@@ -2,8 +2,9 @@
 /**
  * The panel's opening tab (orchestrator-ui-rebuild 2-2, AC4, AC6; ARCHITECTURE.md UI-5 and
  * § 13): Now while the run waits on you, without writing storage; the stored tab otherwise;
- * Now for empty storage; `?tab=metrics` opens Metrics; Now, Steps, History and Files are stored
- * (Files since orchestrator-ui-rebuild 4-4), Metrics never.
+ * Now for empty storage; Now, Steps, History and Files are stored (Files since
+ * orchestrator-ui-rebuild 4-4). Since 5-3 (2026-12-15) there is no Metrics tab: `?tab=metrics`
+ * answers 308 to the metrics page, and the panel falls back to the stored tab.
  */
 import { createElement } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -13,7 +14,7 @@ const { GET } = vi.hoisted(() => ({ GET: vi.fn() }));
 vi.mock('../../src/api/client', () => ({ api: { GET, POST: vi.fn() } }));
 
 import RunPanel from '../../src/components/run-page/RunPanel';
-import { openingTab, PANEL_VIEWS, storesTab } from '../../src/lib/run/panel-tab';
+import { openingTab, PANEL_VIEWS } from '../../src/lib/run/panel-tab';
 import { $panelTab, loadPrefs, PANEL_TAB_KEY, startPrefs } from '../../src/stores/prefs';
 import { runDetail } from '../fixtures/run-detail';
 
@@ -68,8 +69,9 @@ describe('openingTab', () => {
     expect(openingTab({ stored: $panelTab.get(), status: 'running', queryTab: null })).toBe('now');
   });
 
-  it('opens Metrics for ?tab=metrics unless the run waits on you, and ignores other values', () => {
-    expect(openingTab({ stored: 'steps', status: 'done', queryTab: 'metrics' })).toBe('metrics');
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+  it('falls back to the stored tab for ?tab=metrics unless the run waits on you, and ignores other values', () => {
+    expect(openingTab({ stored: 'steps', status: 'done', queryTab: 'metrics' })).toBe('steps');
     expect(openingTab({ stored: 'steps', status: 'needs_you', queryTab: 'metrics' })).toBe('now');
     expect(openingTab({ stored: 'steps', status: 'done', queryTab: 'gate' })).toBe('steps');
   });
@@ -103,22 +105,20 @@ describe('openingTab', () => {
   });
 });
 
-describe('storesTab and PANEL_VIEWS', () => {
+describe('PANEL_VIEWS', () => {
   // Revised: orchestrator-ui-rebuild 4-4, 2026-12-15 — the Files tab is F1 and is stored (AC5).
-  it('stores Now, Steps, History and Files only', () => {
-    expect(PANEL_VIEWS.map((entry) => entry.view).filter(storesTab)).toEqual([
-      'now',
-      'steps',
-      'history',
-      'files',
-    ]);
-    expect(storesTab('files')).toBe(true);
-    expect(storesTab('metrics')).toBe(false);
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1): every panel view is stored
+  it('every panel view is stored', () => {
+    expect(PANEL_VIEWS.map((entry) => entry.view)).toEqual(['now', 'steps', 'history', 'files']);
+    for (const { view } of PANEL_VIEWS) {
+      localStorage.setItem(PANEL_TAB_KEY, view);
+      loadPrefs();
+      expect($panelTab.get()).toBe(view);
+    }
   });
 
   // orchestrator-ui-rebuild 4-4, 2026-12-15 (AC5)
   it('files tab is stored', () => {
-    expect(storesTab('files')).toBe(true);
     localStorage.setItem(PANEL_TAB_KEY, 'files');
     loadPrefs();
     expect($panelTab.get()).toBe('files');
@@ -139,13 +139,8 @@ describe('storesTab and PANEL_VIEWS', () => {
     expect(screen.getByRole('tab', { name: 'Files' }).getAttribute('aria-selected')).toBe('true');
   });
 
-  it('labels the five tabs in display order, in sentence case', () => {
-    expect(PANEL_VIEWS.map((entry) => entry.label)).toEqual([
-      'Now',
-      'Steps',
-      'History',
-      'Files',
-      'Metrics',
-    ]);
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+  it('labels the four tabs in display order, in sentence case', () => {
+    expect(PANEL_VIEWS.map((entry) => entry.label)).toEqual(['Now', 'Steps', 'History', 'Files']);
   });
 });

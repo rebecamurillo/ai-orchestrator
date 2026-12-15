@@ -590,9 +590,10 @@ test.describe('/metrics/compare TABLE — headers, remove, blind, export (epic 4
       '+$0.66 vs gateway',
     );
     await expect(page.getByTestId(`compare-diff-size-${RUN_C}`)).toContainText('not run');
+    // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
     await expect(page.getByTestId(`compare-diff-size-${RUN_C}`).getByRole('link')).toHaveAttribute(
       'href',
-      `/runs/${RUN_C}?tab=metrics&recalculate=1`,
+      `/runs/${RUN_C}/metrics?recalculate=1`,
     );
   });
 

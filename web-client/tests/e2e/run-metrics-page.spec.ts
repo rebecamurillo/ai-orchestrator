@@ -2,6 +2,8 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { runDetail } from '../fixtures/run-detail';
 import { PREVIEW_URL } from './config';
+import { KNOWN, mockRun } from './redirect-fixture';
+import { SPEC_STOP, rewriteDetail } from './workspace-fixtures';
 
 /**
  * The run metrics page one level down (orchestrator-ui-rebuild 5-2, 2026-12-15; AC5): on a
@@ -212,4 +214,33 @@ test('"All n run metrics ›" moves to the lower level, headed by the four quest
     await expect(page.getByRole('heading', { level: 3, name: title, exact: true })).toBeVisible();
   }
   expect(await page.evaluate(() => document.body.textContent ?? '')).not.toMatch(/tier\s*\d/i);
+});
+
+// orchestrator-ui-rebuild 5-3, 2026-12-15 (AC1): every metrics link opens the page
+test('every entry opens the metrics page', async ({ page }) => {
+  await mockRun(page, 'done', [1]);
+  await page.route(`**/api/runs/${KNOWN}/analysis**`, json({ items: [], step_entries: [] }));
+  await page.route(`**/api/runs/${KNOWN}/session`, (route) => route.fulfill({ status: 404 }));
+  const target = `/runs/${KNOWN}/metrics`;
+  const heading = page.getByRole('heading', { level: 1, name: /^Metrics · / });
+
+  await page.goto(`${PREVIEW_URL}/runs/${KNOWN}`);
+  await page.getByTestId('figure-cost').getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`${target}$`));
+  await expect(heading).toBeVisible();
+
+  await page.goBack();
+  await page.getByRole('link', { name: 'All metrics ›' }).click();
+  await expect(page).toHaveURL(new RegExp(`${target}$`));
+  await expect(heading).toBeVisible();
+
+  await rewriteDetail(page, SPEC_STOP, (d) => {
+    Object.assign(d.workflows[0]!, { run_id: KNOWN, status: 'done' });
+  });
+  await page.goto(`${PREVIEW_URL}/initiatives/${SPEC_STOP}`);
+  const bar = page.getByTestId('ws-runbar').getByRole('link', { name: 'metrics ›' });
+  await expect(bar).toHaveAttribute('href', target);
+  await bar.click();
+  await expect(page).toHaveURL(new RegExp(`${target}$`));
+  await expect(heading).toBeVisible();
 });
