@@ -4,13 +4,15 @@ import type { components } from '../../src/api/schema';
 import { twoEpicGraph, twoEpicSteps } from '../fixtures/run-graph';
 import { runDetail } from '../fixtures/run-detail';
 import { PREVIEW_URL } from './config';
-import { SPEC_STOP, rewriteDetail, routeRun } from './workspace-fixtures';
+import { SPEC_STOP, json as jsonAt, rewriteDetail, routeRun } from './workspace-fixtures';
 
 /**
  * No three-letter status token on the run page (orchestrator-ui-rebuild 2-2, AC7; root
  * § Conventions): every run status, and every step status in the steps and the graph, drawn
  * through the state component — on Now, then Steps, then History. The initiative workspace
- * holds the same body under its map and run bar (3-4, AC7).
+ * holds the same body under its map and run bar (3-4, AC7). The files view — F1 in the run
+ * panel, a file open in the left pane, the initiative files address — shows none either (4-4,
+ * AC6).
  */
 
 type RunStatus = components['schemas']['RunSummaryOut']['status'];
@@ -153,5 +155,107 @@ test('initiative workspace', async ({ page }) => {
     expect(await tokensOnPage(page), `${status} · History`).toBeNull();
 
     await main.getByRole('tab', { name: 'Now' }).click();
+  }
+});
+
+const FOLDER = 'initiatives/familio-dessin-v2';
+const STORY = `${FOLDER}/epic-1-draw/stories/1.2-canvas.md`;
+
+function storyText(status: string): string {
+  return ['---', `status: ${status}`, 'size: M', '---', '# Canvas', '', 'the canvas'].join('\n');
+}
+
+// orchestrator-ui-rebuild 4-4, 2026-12-15 (AC6)
+test('files view', async ({ page }) => {
+  for (const [i, [stepStatus]] of STEP_STATUSES.entries()) {
+    const status = RUN_STATUSES[i % RUN_STATUSES.length]!;
+    await page.unrouteAll();
+    await rewriteDetail(page, SPEC_STOP, (d) => {
+      d.runs = [
+        {
+          id: KNOWN,
+          position: 1,
+          round: 1,
+          workflow: 2,
+          created_at: '2026-12-01T10:00:00Z',
+          status,
+          template_name: 'initiative-hub-epic',
+          template_version: 1,
+          cost_usd: null,
+          cost_partial_m: null,
+          cost_partial_n: null,
+          wall_clock_seconds: null,
+        },
+      ];
+      const build = d.workflows.find((w) => w.workflow === 'build')!;
+      Object.assign(build, {
+        run_id: KNOWN,
+        files: [{ path: STORY, run_id: KNOWN, working: false, epic: 0 }],
+      });
+    });
+    await routeRun(
+      page,
+      KNOWN,
+      () =>
+        runDetail(steps(), {
+          run: { id: KNOWN, status, park_seq: status === 'needs_you' ? 1 : undefined },
+          alert:
+            status === 'needs_you'
+              ? { token: 'BLK', reason: 'which channel?', park_kind: 'blocked', attribution: null }
+              : null,
+          admitted_signals: status === 'needs_you' ? ['answer', 'cancel'] : ['cancel'],
+          initiative: {
+            id: SPEC_STOP,
+            slug: 'familio-dessin-v2',
+            position: 2,
+            step: null,
+            workflow_count: 2,
+          },
+        }),
+      null,
+      () => graph(status),
+    );
+    await page.route(
+      `**/api/runs/${KNOWN}/files-by-epic`,
+      jsonAt({
+        epics: [
+          {
+            index: 0,
+            title: 'draw',
+            folder: `${FOLDER}/epic-1-draw`,
+            files: [],
+            stories: [
+              { id: '1.2', title: 'canvas', started: true, story_file: STORY, changed: [] },
+            ],
+          },
+        ],
+      }),
+    );
+    await page.route(
+      `**/api/runs/${KNOWN}/files`,
+      jsonAt({
+        root: FOLDER,
+        entries: [{ path: STORY, kind: 'file', size: 1, mtime: 0, changed: false }],
+      }),
+    );
+    await page.route(
+      `**/api/runs/${KNOWN}/files?**`,
+      jsonAt({ path: STORY, content: storyText(stepStatus), size: 1, mtime: 0 }),
+    );
+
+    await page.goto(`${PREVIEW_URL}/runs/${KNOWN}/files/${STORY}`);
+    await expect(page.getByTestId('rp-file-view').getByTestId('file-reader')).toContainText(
+      'the canvas',
+    );
+    await page.getByRole('tab', { name: 'Files', exact: true }).click();
+    await expect(page.getByRole('tree', { name: 'Files' })).toBeVisible();
+    expect(await tokensOnPage(page), `${status} · ${stepStatus} · run files`).toBeNull();
+
+    await page.goto(`${PREVIEW_URL}/initiatives/${SPEC_STOP}/files/${STORY}`);
+    await expect(page.getByTestId('initiative-file-view').getByTestId('file-reader')).toContainText(
+      'the canvas',
+    );
+    await expect(page.getByRole('tree', { name: 'Files' })).toBeVisible();
+    expect(await tokensOnPage(page), `${status} · ${stepStatus} · initiative files`).toBeNull();
   }
 });

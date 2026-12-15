@@ -151,6 +151,11 @@ body .shell:has(.ws-page .rp-frame) {
   cursor: pointer;
 }
 
+a.ws-map-item {
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
 .ws-map-item[aria-pressed='true'],
 .ws-map-step[data-selected='true'] {
   border-left-color: var(--color-accent);

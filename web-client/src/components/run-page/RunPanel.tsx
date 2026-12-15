@@ -2,11 +2,12 @@
  * The run panel (EXPERIENCE § 4.2): tabs Now · Steps · History · Files · Metrics. The opening
  * tab is computed once, from the first detail, by `openingTab` (UI-5) — a poll never
  * re-selects it, except that a `#step-{seq}` address opens Steps for that visit without storing
- * it (UI-4). Files and Metrics mount today's tab contents until epics 4-5 replace them (UI-9).
+ * it (UI-4). Files is F1 at run scope; a tab click on it clears the diagram's *Files* focus,
+ * a node's *Files* keeps it. Metrics mounts today's tab content until epic 5 replaces it (UI-9).
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
-import ArtifactsPanel from '../run/ArtifactsPanel';
+import RunFiles from '../files/RunFiles';
 import HistoryTab from './HistoryTab';
 import PanelMetrics from './PanelMetrics';
 import StepsTab from './StepsTab';
@@ -17,7 +18,7 @@ import { openingTab, PANEL_VIEWS, storesTab, type PanelView } from '../../lib/ru
 import type { ReadFailure } from '../../lib/run/read-failed';
 import { $answerRequest } from '../../stores/answer-focus';
 import { loadCatalogue } from '../../stores/catalogue';
-import { $filesRequest } from '../../stores/files-focus';
+import { $filesFocus, $filesRequest } from '../../stores/files-focus';
 import { $panelTab, setPanelTab, startPrefs } from '../../stores/prefs';
 import '../../styles/run-page.css';
 
@@ -63,6 +64,15 @@ export default function RunPanel({
 
   useEffect(() => $filesRequest.listen(() => leaveFor('files')), []);
 
+  // the focus is a node path of this run: the workspace swaps runs without a page load, and the
+  // next run's Files tab (stored) would otherwise open filtered by it
+  useEffect(
+    () => () => {
+      $filesFocus.set(null);
+    },
+    [],
+  );
+
   // Now for this visit only: the stored tab is the operator's choice, not the Answer button's
   useEffect(() => $answerRequest.listen(() => leaveFor('now')), []);
 
@@ -74,6 +84,7 @@ export default function RunPanel({
   function choose(next: PanelView): void {
     // the mark belongs to the visit's opening, not to Steps
     if (next !== view) setFragment(null);
+    if (next === 'files') $filesFocus.set(null);
     setView(next);
     if (storesTab(next)) setPanelTab(next);
   }
@@ -131,9 +142,7 @@ export default function RunPanel({
         {view === 'history' ? (
           <HistoryTab detail={detail} failure={failure} onReadAgain={onReadAgain} />
         ) : null}
-        {view === 'files' ? (
-          <ArtifactsPanel runId={runId} run={detail.run} folder={detail.header.meta.folder} />
-        ) : null}
+        {view === 'files' ? <RunFiles runId={runId} detail={detail} /> : null}
         {view === 'metrics' ? <PanelMetrics runId={runId} detail={detail} /> : null}
       </div>
     </div>

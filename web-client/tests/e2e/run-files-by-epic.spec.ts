@@ -4,14 +4,26 @@ import { twoEpicGraph, twoEpicSteps } from '../fixtures/run-graph';
 import { runDetail, RUN_ID } from '../fixtures/run-detail';
 
 /**
- * Files by epic and story (epic 2 story 1, EXPERIENCE § 6.1): the panel's heading, the
- * `changed: 2 files` list, a path's inline diff, and the diagram's Files button highlighting
- * the story's row. The Run's detail and graph are the shared fixtures `run-diagram.spec.ts`
- * reads: the shared stub knows no Run.
+ * Files by epic and story on F1 (orchestrator-ui-rebuild 4-4, 2026-12-15; EXPERIENCE § 6.2,
+ * § 6.3): the Files tab lists the run's epics with their story titles from `files-by-epic`, and
+ * the diagram's *Files* on a story node opens the tab on that story's files alone, named on a
+ * chip. The per-story changed list and its inline diff belonged to the deleted tab (SPEC
+ * Non-goals, ARCH-3: T-13/T-14 out). The Run's detail and graph are the shared fixtures
+ * `run-diagram.spec.ts` reads: the shared stub knows no Run.
  */
 
 const PAGE_URL = `/runs/${RUN_ID}`;
 const FOLDER = 'specs/epic-1-models';
+const VIEWS = 'specs/epic-2-views';
+const PATHS = [
+  `${FOLDER}/SPEC.md`,
+  `${FOLDER}/stories.yaml`,
+  `${FOLDER}/stories/1-model-list.md`,
+  `${VIEWS}/SPEC.md`,
+  `${VIEWS}/stories/1-view-list.md`,
+  `${VIEWS}/stories/2-view-detail.md`,
+  `${VIEWS}/stories/.auto/1-plan.md`,
+];
 
 async function mockRun(page: Page): Promise<void> {
   // `**` admits the `?opened=true` of the first fetch (story 8-3)
@@ -19,7 +31,17 @@ async function mockRun(page: Page): Promise<void> {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(runDetail(twoEpicSteps())),
+      body: JSON.stringify(
+        runDetail(twoEpicSteps(), {
+          initiative: {
+            id: '0193a000-0000-7000-8000-0000000000f1',
+            slug: 'models',
+            position: 1,
+            step: null,
+            workflow_count: 1,
+          },
+        }),
+      ),
     }),
   );
   await page.route(`**/api/runs/${RUN_ID}/graph`, (route: Route) =>
@@ -53,14 +75,21 @@ async function mockRun(page: Page): Promise<void> {
           {
             index: 1,
             title: 'views',
-            folder: 'specs/epic-2-views',
-            files: [],
+            folder: VIEWS,
+            files: [`${VIEWS}/SPEC.md`],
             stories: [
               {
                 id: '1',
                 title: 'view list',
                 started: true,
-                story_file: 'specs/epic-2-views/stories/1-view-list.md',
+                story_file: `${VIEWS}/stories/1-view-list.md`,
+                changed: [],
+              },
+              {
+                id: '2',
+                title: 'view detail',
+                started: false,
+                story_file: `${VIEWS}/stories/2-view-detail.md`,
                 changed: [],
               },
             ],
@@ -69,46 +98,64 @@ async function mockRun(page: Page): Promise<void> {
       }),
     }),
   );
-  await page.route(`**/api/runs/${RUN_ID}/files-by-epic/diff**`, (route: Route) => {
-    const path = new URL(route.request().url()).searchParams.get('path') ?? '';
-    return route.fulfill({
+  await page.route(`**/api/runs/${RUN_ID}/files`, (route: Route) =>
+    route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        path,
-        from_sha: 'aaa1111',
-        to_sha: 'bbb2222',
-        diff: `--- a/${path}\n+++ b/${path}\n-old\n+new\n`,
+        root: 'specs',
+        entries: PATHS.map((path) => ({ path, kind: 'file', size: 1, mtime: 0, changed: false })),
       }),
-    });
-  });
+    }),
+  );
 }
 
-test.describe('files by epic and story (story 7, 2026-12-14)', () => {
-  test('lists changed paths and shows a path’s diff inline', async ({ page }) => {
+const tree = (page: Page) => page.getByRole('tree', { name: 'Files' });
+const groups = (page: Page) => tree(page).getByRole('group');
+
+// Revised: orchestrator-ui-rebuild 4-4, 2026-12-15 — the old tab's heading, changed list,
+// inline diff and row highlight are gone with it; F1 lists and filters instead.
+test.describe('files by epic and story on F1 (orchestrator-ui-rebuild 4-4, 2026-12-15)', () => {
+  test.use({ viewport: { width: 1440, height: 860 } });
+
+  test('F1 lists the run’s epics with story titles from files-by-epic', async ({ page }) => {
     await mockRun(page);
     await page.goto(PAGE_URL);
-    // story 7 (2026-12-14): the panel lives in the run page's Files tab
     await page.getByRole('tab', { name: 'Files', exact: true }).click();
-    await expect(page.getByText('FILES · BY EPIC AND STORY')).toBeVisible();
-    await expect(page.getByText('epic 1 · models')).toBeVisible();
+    await expect(groups(page)).toHaveCount(2);
+    await expect(groups(page).nth(0)).toHaveAttribute('aria-label', 'Epic 1 · models');
+    await expect(groups(page).nth(1)).toHaveAttribute('aria-label', 'Epic 2 · views');
 
-    await page.getByText('changed: 2 files').click();
-    await page.getByText('src/models.py', { exact: true }).click();
-    await expect(page.locator('pre.wf-files-diff .wf-files-diff-add')).toContainText('+new');
-    await expect(page.locator('pre.wf-files-diff .wf-files-diff-del')).toContainText('-old');
+    const models = tree(page).getByRole('group', { name: 'Epic 1 · models' });
+    await models.getByRole('button', { name: /3 files$/ }).click();
+    await expect(models.getByRole('link')).toHaveText(['SPEC', '1 model list', 'stories.yaml']);
+    const views = tree(page).getByRole('group', { name: 'Epic 2 · views' });
+    await expect(views.getByRole('link')).toHaveText(['SPEC', '1 view list', '2 view detail']);
   });
 
-  test('the diagram Files button highlights the story row', async ({ page }) => {
+  test('a story node’s Files opens the tab on that story’s files and names it', async ({
+    page,
+  }) => {
     await mockRun(page);
     await page.goto(PAGE_URL);
     // the running epic is the one the diagram opens; a collapsed epic draws no story card
     await page.getByTestId('wf-diagram-files-epics.1.stories.0').first().click();
-    // story 7 (2026-12-14): the button also brings the run page's Files tab forward
     await expect(page.getByRole('tab', { name: 'Files', exact: true })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    await expect(page.locator('#files-story-1-1')).toHaveClass(/wf-files-focus/);
+    await expect(groups(page)).toHaveCount(1);
+    const views = tree(page).getByRole('group', { name: 'Epic 2 · views' });
+    await expect(views.getByRole('link')).toHaveText(['1 view list']);
+    await expect(
+      views.getByRole('button', { name: 'agent working files (1) — show' }),
+    ).toBeVisible();
+    await expect(page.getByTestId('ft-focus')).toHaveText('Story 1 · view list');
+    await expect(page.getByRole('button', { name: 'This run' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await page.getByRole('button', { name: 'This run' }).click();
+    await expect(groups(page)).toHaveCount(2);
   });
 });

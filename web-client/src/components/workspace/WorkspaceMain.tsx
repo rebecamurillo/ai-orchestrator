@@ -1,12 +1,11 @@
 /**
- * The workspace main area under the run bar (EXPERIENCE § 5 Main area): History, the
- * files-by-step view, or the run body of the run the bar names (§ 4.2–4.7), mounted with host
- * `workspace`; the not-started sentence when the bar holds no run.
+ * The workspace main area under the run bar (EXPERIENCE § 5 Main area): History, or the run
+ * body of the run the bar names (§ 4.2–4.7), mounted with host `workspace`; the not-started
+ * sentence when the bar holds no run.
  */
 import type { ReactNode } from 'react';
 
 import RunPage from '../../islands/RunPage';
-import FilesByStep from '../initiative/FilesByStep';
 import type { InitiativeDetail, Selection } from '../../lib/initiative/page';
 import WorkspaceHistory from './WorkspaceHistory';
 import type { WorkspaceView } from './WorkspaceMap';
@@ -24,13 +23,11 @@ interface Props {
 }
 
 export default function WorkspaceMain(props: Props) {
-  const { detail, selection, view, runId } = props;
+  const { detail, view, runId } = props;
   return (
     <div className="ws-main" data-testid="ws-main" data-run-id={runId ?? undefined}>
       {view.kind === 'history' ? (
         <WorkspaceHistory initiativeId={detail.id} onOpenRun={props.onOpenRun} />
-      ) : view.kind === 'files' ? (
-        <FilesByStep detail={detail} selection={selection} />
       ) : (
         <>
           {props.newer !== null ? (

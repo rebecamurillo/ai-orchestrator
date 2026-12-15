@@ -173,11 +173,15 @@ describe('RunPanes', () => {
 });
 
 describe('KeysHelp', () => {
-  it('lists the six keys this page binds and closes on Close', () => {
+  // Revised: orchestrator-ui-rebuild 4-4, 2026-12-15 (park 12) — `/` joins the list, first.
+  it('lists the seven keys this page binds and closes on Close', () => {
     let closed = false;
     render(createElement(KeysHelp, { onClose: () => (closed = true) }));
     const rows = [...document.querySelectorAll('kbd')].map((el) => el.textContent);
-    expect(rows).toEqual(['[', ']', '\\', '← →', 'Esc', '?']);
+    expect(rows).toEqual(['/', '[', ']', '\\', '← →', 'Esc', '?']);
+    expect(document.querySelector('tr')?.textContent).toBe(
+      '/focuses the file search of the scope you are in',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(closed).toBe(true);
   });

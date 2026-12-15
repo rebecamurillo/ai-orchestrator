@@ -2,8 +2,7 @@
  * Markdown through the member's inert parser (`lib/run/markdown.ts`): headings, lists, fenced
  * and inline code, paragraphs. File content is untrusted — agents write it and it renders on
  * the operator's logged-in origin — so every string is a React text child; links and images
- * stay the literal characters written. Same rules as `FileViewer.tsx`'s private renderer,
- * which the old Files tab keeps until it is replaced (UI-9).
+ * stay the literal characters written.
  */
 import type { ReactNode } from 'react';
 

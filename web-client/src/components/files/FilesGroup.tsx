@@ -11,16 +11,25 @@ interface Props {
   onToggle: () => void;
   /** The normalised search text; while non-empty a Mockups fold holding a match opens. */
   query: string;
+  /** Opens the file in place; a modified or non-primary click keeps the link's own behaviour. */
+  onOpen?: (path: string) => void;
 }
 
 /** One group of the files tree: its toggle and count, its files, the Mockups and working-file folds. */
-export default function FilesGroup({ group, scope, open, onToggle, query }: Props) {
+export default function FilesGroup({ group, scope, open, onToggle, query, onOpen }: Props) {
   const [showWorking, setShowWorking] = useState(false);
   const [showMockups, setShowMockups] = useState(false);
   const mockupsOpen = showMockups || (query !== '' && group.mockups.length > 0);
   const link = (file: NamedFile) => (
     <li key={file.path} className="ft-file">
-      <a href={fileHref(scope, file.path)}>
+      <a
+        href={fileHref(scope, file.path)}
+        onClick={(e) => {
+          if (!onOpen || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          onOpen(file.path);
+        }}
+      >
         {highlight(file.name, query).map((piece, i) =>
           piece.hit ? (
             <mark key={i} className="ft-hit">

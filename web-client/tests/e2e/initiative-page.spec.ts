@@ -16,14 +16,50 @@ test('the Initiative page shows the workflow track and the steps strip', async (
  * `workspace-turn.spec.ts › "a spec turn is answered in Now on the initiative"`: the Composer is
  * gone, a turn is answered in the run body's Now (orchestrator-ui-rebuild 3-4, 2026-12-15). */
 
-/** Story 11.3: a file of the right column opens read-only in the artifact modal.
- * Revised orchestrator-ui-rebuild 3-3, 2026-12-14: Files opens from the map into the main area. */
-test('a file opens read-only from the right column', async ({ page }) => {
-  await page.goto('/initiatives/0193a000-0000-7000-8000-0000000000f1');
+/** Story 11.3: a file of the initiative opens read-only.
+ * Revised orchestrator-ui-rebuild 3-3, 2026-12-14: Files opens from the map into the main area.
+ * Revised orchestrator-ui-rebuild 4-4, 2026-12-15: map › Files goes to F1 at
+ * `/initiatives/{id}/files`; a file opens in the reader from its serving run, and "⋯" offers no
+ * Edit for a run that does not wait on you. */
+test('map › Files goes to the files address and a file opens read-only', async ({ page }) => {
+  const id = '0193a000-0000-7000-8000-0000000000f1';
+  const served = '0193a000-0000-7000-8000-0000000000c1';
+  await rewriteDetail(page, id, (d) => {
+    d.runs = [
+      {
+        id: served,
+        workflow: 1,
+        position: 0,
+        round: 1,
+        created_at: '2026-11-22T21:00:00Z',
+        status: 'done',
+        template_name: 'initiative-hub',
+        template_version: 1,
+        cost_usd: null,
+        cost_partial_n: null,
+        cost_partial_m: null,
+        wall_clock_seconds: null,
+      },
+    ];
+  });
+  await routeRun(page, served, () => runDetail([], { run: { id: served, status: 'done' } }));
+  await page.route(`**/api/runs/${served}/files?**`, (route) =>
+    route.fulfill({
+      json: { path: 'DESIGN.md', content: '# Design\n\nwarm colours\n', size: 1, mtime: 0 },
+    }),
+  );
+  await page.goto(`/initiatives/${id}`);
   await page.getByTestId('ws-map-files').click();
-  await page.getByTestId('ini-files').getByTestId('ini-file').click();
-  await expect(page.getByTestId('wf-artifact-modal')).toBeVisible();
-  await expect(page.getByTestId('wf-artifacts-edit')).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/initiatives/${id}/files$`));
+  const tree = page.getByRole('tree', { name: 'Files' });
+  await tree.getByRole('button', { name: /Planning · Spec workflow/ }).click();
+  await tree.getByRole('link', { name: 'Design', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/initiatives/${id}/files/DESIGN.md$`));
+  const view = page.getByTestId('initiative-file-view');
+  await expect(view.getByTestId('file-reader')).toContainText('warm colours');
+  await view.getByRole('button', { name: '⋯' }).click();
+  await expect(view.getByRole('menuitem', { name: 'Edit' })).toHaveCount(0);
+  await expect(view.getByRole('menu')).toHaveText('No action on this file.');
 });
 
 /** Story 11.4: the forced-start confirmation opens on Start now and Escape dismisses it. */

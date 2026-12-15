@@ -6,6 +6,9 @@ interface Props {
   filter: FilesFilter;
   onChange: (next: FilesFilter) => void;
   initiativeId?: string;
+  /** Run scope: the diagram focus in force, named on its own pressed chip. */
+  focusLabel?: string | null;
+  onClearFocus?: () => void;
 }
 
 const KINDS: [KindFilter, string][] = [
@@ -16,13 +19,31 @@ const KINDS: [KindFilter, string][] = [
 ];
 
 /** The filter rows: workflow chips (exclusive) and kind chips (union) at initiative scope; run scope links out. */
-export default function FilesFilters({ scope, chips, filter, onChange, initiativeId }: Props) {
+export default function FilesFilters({
+  scope,
+  chips,
+  filter,
+  onChange,
+  initiativeId,
+  focusLabel = null,
+  onClearFocus,
+}: Props) {
   if (scope.kind === 'run') {
     return (
       <div className="ft-filters">
-        <button type="button" className="ft-chip" aria-pressed="true">
+        <button
+          type="button"
+          className="ft-chip"
+          aria-pressed={focusLabel === null}
+          onClick={onClearFocus}
+        >
           This run
         </button>
+        {focusLabel !== null ? (
+          <button type="button" className="ft-chip" data-testid="ft-focus" aria-pressed="true">
+            {focusLabel}
+          </button>
+        ) : null}
         {initiativeId ? (
           <a className="ft-chip" href={`/initiatives/${initiativeId}/files`}>
             Whole initiative ›

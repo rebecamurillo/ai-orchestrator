@@ -118,12 +118,11 @@ describe('WorkspaceMain', () => {
     await screen.findByTestId('run-page');
   });
 
-  it('files and history views', () => {
-    main({ view: { kind: 'files' } });
-    expect(screen.getByTestId('ini-files')).toBeTruthy();
-    expect(screen.queryByTestId('ini-conversation')).toBeNull();
-    cleanup();
+  // Revised: orchestrator-ui-rebuild 4-4, 2026-12-15 — the files view is gone (F1 at
+  // `/initiatives/{id}/files`); the history view stays.
+  it('history view', () => {
     main({ view: { kind: 'history' } });
+    expect(screen.queryByTestId('ini-conversation')).toBeNull();
     expect(screen.getByTestId('ws-history')).toBeTruthy();
     expect(GET).toHaveBeenCalledWith('/initiatives/{initiative_id}/history', {
       params: { path: { initiative_id: 'ini-1' }, query: { limit: 50 } },

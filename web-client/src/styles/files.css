@@ -137,6 +137,12 @@
   font-size: var(--type-body);
 }
 
+.ft-solo {
+  margin: var(--space-5) 0 0;
+  color: var(--color-text);
+  font-size: var(--type-body);
+}
+
 .ft-clear {
   padding: 0;
   border: none;

@@ -467,10 +467,27 @@ test.describe('logs in words (CAP-4)', () => {
   });
 });
 
+// Revised: orchestrator-ui-rebuild 4-4, 2026-12-15 — the old tab's `no file yet` row is gone
+// with it; F1 lists the started story's file under its epic and nothing for a story with none.
 test.describe('files by epic and story (CAP-1)', () => {
-  test('a story not started reads no file yet (story 7, 2026-12-14)', async ({ page }) => {
+  test('F1 lists the started story’s file and no entry for the not-started story (orchestrator-ui-rebuild 4-4, 2026-12-15)', async ({
+    page,
+  }) => {
     const folder = 'specs/epic-1-models';
     await mockRun(page, () => agentDrawer());
+    await page.route(`**/api/runs/${RUN_ID}/detail**`, (route: Route) =>
+      route.fulfill({
+        json: runDetail(withSteps(twoEpicSteps()), {
+          initiative: {
+            id: '0193a000-0000-7000-8000-0000000000f1',
+            slug: 'models',
+            position: 1,
+            step: null,
+            workflow_count: 1,
+          },
+        }),
+      }),
+    );
     await page.route(`**/api/runs/${RUN_ID}/files-by-epic`, (route: Route) =>
       route.fulfill({
         json: {
@@ -495,19 +512,28 @@ test.describe('files by epic and story (CAP-1)', () => {
         },
       }),
     );
-    // the Files panel is unchanged, under the run panel's Files tab
+    await page.route(`**/api/runs/${RUN_ID}/files`, (route: Route) =>
+      route.fulfill({
+        json: {
+          root: 'specs',
+          entries: [`${folder}/SPEC.md`, `${folder}/stories/1-model-list.md`].map((path) => ({
+            path,
+            kind: 'file',
+            size: 1,
+            mtime: 0,
+            changed: false,
+          })),
+        },
+      }),
+    );
     await page.goto(`/runs/${RUN_ID}`);
     await page.getByRole('tab', { name: 'Files', exact: true }).click();
 
-    const panel = page.getByTestId('wf-artifacts');
-    await expect(panel.getByText('FILES · BY EPIC AND STORY')).toBeVisible();
-    // the anchor holds the story's label; its file, `no file yet` and `changed:` are siblings
-    const notStarted = panel.locator('#files-story-0-2').locator('xpath=..');
-    const started = panel.locator('#files-story-0-1').locator('xpath=..');
-    await expect(panel.locator('#files-story-0-2')).toHaveText('story 2 · model form');
-    await expect(notStarted).toContainText('no file yet');
-    await expect(started).not.toContainText('no file yet');
-    await expect(started).not.toContainText('changed:');
-    await expect(panel.getByText('no file yet')).toHaveCount(1);
+    const epic = page
+      .getByRole('tree', { name: 'Files' })
+      .getByRole('group', { name: 'Epic 1 · models' });
+    await expect(epic.getByRole('link')).toHaveText(['SPEC', '1 model list']);
+    await expect(epic.getByText('model form')).toHaveCount(0);
+    await expect(epic.getByRole('button', { name: /2 files$/ })).toBeVisible();
   });
 });

@@ -349,7 +349,9 @@ test.describe('Epic 6 screens (story 7, 2026-12-14)', () => {
     });
   });
 
-  test('04 — the ARTIFACTS panel, a Markdown file open in the editor', async ({ page }) => {
+  // Revised: orchestrator-ui-rebuild 4-4, 2026-12-15 — the ARTIFACTS panel is gone: the file is
+  // chosen in the F1 Files tab, opens in the left pane's reader, and "⋯" › Edit shows the editor.
+  test('04 — a Markdown file chosen in the F1 Files tab, open in the editor', async ({ page }) => {
     // The exact shape `run-detail-artifacts.spec.ts`'s own fixtures use.
     const SPEC_FILE = 'specs/gates/SPEC.md';
     const STORIES_FILE = 'specs/gates/stories.yaml';
@@ -375,14 +377,24 @@ test.describe('Epic 6 screens (story 7, 2026-12-14)', () => {
           attribution: null,
         },
         run: { branch: 'epics/gates' },
+        initiative: {
+          id: '0193a000-0000-7000-8000-0000000000f1',
+          slug: 'gates',
+          position: 1,
+          step: null,
+          workflow_count: 1,
+        },
       }),
     );
     await page.getByRole('tab', { name: 'Files' }).click();
-    await expect(page.getByText('FILES · BY EPIC AND STORY')).toBeVisible(); // epic 2 story 1, EXPERIENCE § 12 delta 5, 2026-11-23
-
-    await page.getByTestId(`artifacts-file-${SPEC_FILE}`).click();
-    await expect(page.getByTestId('wf-file-viewer')).toBeVisible();
-    await page.getByTestId('wf-artifacts-edit').click();
+    await page
+      .getByRole('tree', { name: 'Files' })
+      .getByRole('link', { name: 'SPEC', exact: true })
+      .click();
+    const view = page.getByTestId('rp-file-view');
+    await expect(view.getByTestId('file-reader')).toContainText('Gates spec');
+    await view.getByRole('button', { name: '⋯' }).click();
+    await view.getByRole('menuitem', { name: 'Edit' }).click();
 
     await expect(page.getByTestId('wf-editor')).toBeVisible();
     await expect(page.getByTestId('wf-editor-hint')).toBeVisible();

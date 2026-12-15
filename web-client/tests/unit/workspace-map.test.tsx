@@ -415,8 +415,11 @@ describe('map controls', () => {
     expect(screen.getByTestId('ini-step-ux').getAttribute('data-selected')).toBe('true');
     expect(screen.getByTestId('ws-steps-1')).toBeTruthy();
     expect(screen.queryByTestId('ws-steps-2')).toBeNull();
-    fireEvent.click(screen.getByTestId('ws-map-files'));
-    expect(props.onOpen).toHaveBeenLastCalledWith({ kind: 'files' });
+    // Revised: orchestrator-ui-rebuild 4-4, 2026-12-15 — Files is F1 at its own address, not a view.
+    const files = screen.getByTestId('ws-map-files');
+    expect(files.getAttribute('href')).toBe(`/initiatives/${detail().id}/files`);
+    fireEvent.click(files);
+    expect(props.onOpen).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('ws-map-history'));
     expect(props.onOpen).toHaveBeenLastCalledWith({ kind: 'history' });
     expect(screen.getByTestId('ws-map-history').textContent).toBe('History');
@@ -432,11 +435,11 @@ describe('map controls', () => {
     d.workflows[0]!.steps = d.workflows[0]!.steps.map((s) =>
       s.id === 'ux' ? { ...s, park_kind: 'conversation', park_seq: 7 } : s,
     );
-    const props = mountMap(d, { view: { kind: 'files' }, historyTotal: 4 });
+    // Revised: orchestrator-ui-rebuild 4-4, 2026-12-15 — no files view to press any more.
+    const props = mountMap(d, { view: { kind: 'workflow' }, historyTotal: 4 });
     expect(document.querySelectorAll('[data-testid^="ini-force-"]')).toHaveLength(1);
     fireEvent.click(screen.getByTestId('ini-force-plan'));
     expect(props.onForce).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('ws-map-files').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByTestId('ws-map-history').textContent).toBe('History (4)');
     cleanup();
     const moved = { ...d, current_position: 2 };

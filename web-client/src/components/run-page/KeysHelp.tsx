@@ -7,6 +7,7 @@ interface Props {
 }
 
 const KEYS: readonly [string, string][] = [
+  ['/', 'focuses the file search of the scope you are in'],
   ['[', 'hides or shows the left pane'],
   [']', 'hides or shows the right pane'],
   ['\\', 'both panes'],

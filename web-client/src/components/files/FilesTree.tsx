@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import '../../styles/files.css';
+import { focusGroups, nodeFocusOf } from '../../lib/files/focus';
 import { normaliseQuery, searchGroups } from '../../lib/files/search';
 import { bindRunKeys } from '../../lib/run/keys';
 import { openFilesSearch, takePendingSearch } from '../../stores/files-search';
@@ -27,10 +28,20 @@ interface Props {
   scope: FilesScope;
   /** Feeds run scope's "Whole initiative ›" link only. */
   initiativeId?: string;
+  /** Run scope: the diagram node path (`epics[1].stories[0]`) whose files alone are listed. */
+  focus?: string | null;
+  onClearFocus?: () => void;
+  onOpen?: (path: string) => void;
 }
 
-export default function FilesTree({ scope, initiativeId }: Props) {
-  const { groups, failed, reload } = useFilesSource(scope);
+export default function FilesTree({
+  scope,
+  initiativeId,
+  focus = null,
+  onClearFocus,
+  onOpen,
+}: Props) {
+  const { groups, epics, failed, reload } = useFilesSource(scope);
   const [open, setOpen] = useState<Set<string> | null>(null);
   const [filter, setFilter] = useState<FilesFilter>({ workflow: 'all', kinds: [] });
   const [query, setQuery] = useState('');
@@ -80,8 +91,10 @@ export default function FilesTree({ scope, initiativeId }: Props) {
     searchRef.current?.focus();
   }
 
+  const focused =
+    scope.kind === 'run' && epics ? focusGroups(groups, epics, nodeFocusOf(focus)) : null;
   const q = normaliseQuery(query);
-  const found = searchGroups(applyFilters(groups, filter), q);
+  const found = searchGroups(applyFilters(focused?.groups ?? groups, filter), q);
 
   return (
     <div className="ft" ref={rootRef}>
@@ -92,6 +105,8 @@ export default function FilesTree({ scope, initiativeId }: Props) {
         filter={filter}
         onChange={setFilter}
         initiativeId={initiativeId}
+        focusLabel={focused?.label ?? null}
+        onClearFocus={onClearFocus}
       />
       <div role="tree" aria-label="Files" className="ft-tree">
         {sections(found.groups).map((section) => (
@@ -102,9 +117,10 @@ export default function FilesTree({ scope, initiativeId }: Props) {
                 key={group.key}
                 group={group}
                 scope={scope}
-                open={q !== '' || open.has(group.key)}
+                open={q !== '' || focused !== null || open.has(group.key)}
                 query={q}
                 onToggle={() => toggle(group.key)}
+                onOpen={onOpen}
               />
             ))}
           </section>

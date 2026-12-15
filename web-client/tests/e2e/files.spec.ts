@@ -157,3 +157,75 @@ test.describe('the file view at its own address', () => {
     await expectStory(page);
   });
 });
+
+/**
+ * F1 replaces the old files views (orchestrator-ui-rebuild 4-4, AC1, AC4, AC8; EXPERIENCE § 6.2,
+ * § 11): the run panel's Files tab is F1 at run scope, a file opening in the left pane; the
+ * workspace map's Files goes to F1 at initiative scope; `/` opens the tab with its search focused.
+ */
+async function routeRunTree(page: Page): Promise<void> {
+  await page.route(`**/api/runs/${KNOWN}/files`, (route) =>
+    json({
+      root: FOLDER,
+      entries: [STORY].map((path) => ({ path, kind: 'file', size: 1, mtime: 0, changed: false })),
+    })(route),
+  );
+}
+
+test.describe('F1 in the run panel and the workspace map', () => {
+  test.use({ viewport: { width: 1440, height: 860 } });
+
+  test('AC1: the Files tab holds F1 at run scope and a file opens in the left pane', async ({
+    page,
+  }) => {
+    await routes(page);
+    await routeRunTree(page);
+    await page.goto(`/runs/${KNOWN}`);
+    await page.getByRole('tab', { name: 'Files', exact: true }).click();
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByPlaceholder('Find a file of this run (3.4)…')).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'This run' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(panel.getByRole('link', { name: 'Whole initiative ›' })).toHaveAttribute(
+      'href',
+      `/initiatives/${SPEC_STOP}/files`,
+    );
+    const epic = panel.getByRole('tree', { name: 'Files' }).getByRole('group', {
+      name: 'Epic 1 · draw',
+    });
+    await epic.getByRole('link', { name: '1.2 canvas' }).click();
+    await expect(page).toHaveURL(`${PREVIEW_URL}${runAddress}`);
+    await expect(page.getByTestId('rp-file-view').getByTestId('file-reader')).toBeVisible();
+    await expectStory(page);
+  });
+
+  test('AC4: the map’s Files goes to the initiative files address with F1', async ({ page }) => {
+    await routes(page);
+    await page.goto(`/initiatives/${SPEC_STOP}`);
+    await page.getByTestId('ws-map-files').click();
+    await expect(page).toHaveURL(`${PREVIEW_URL}/initiatives/${SPEC_STOP}/files`);
+    const column = page.getByRole('complementary', { name: 'Files of the initiative' });
+    await expect(column.getByRole('link', { name: '‹ Map' })).toBeVisible();
+    await expect(column.getByPlaceholder('Find a file in this initiative (3.4)…')).toBeVisible();
+    await expect(column.getByRole('tree', { name: 'Files' })).toBeVisible();
+  });
+
+  test('AC8: `/` on the run page opens the Files tab with the search focused', async ({ page }) => {
+    await routes(page);
+    await routeRunTree(page);
+    await page.goto(`/runs/${KNOWN}`);
+    await expect(page.getByRole('tab', { name: 'Now', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press('/');
+    await expect(page.getByRole('tab', { name: 'Files', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.locator('input[data-files-search]')).toBeFocused();
+  });
+});

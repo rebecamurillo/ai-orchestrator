@@ -2,7 +2,8 @@
 /**
  * The panel's opening tab (orchestrator-ui-rebuild 2-2, AC4, AC6; ARCHITECTURE.md UI-5 and
  * § 13): Now while the run waits on you, without writing storage; the stored tab otherwise;
- * Now for empty storage; `?tab=metrics` opens Metrics; only Now, Steps and History are stored.
+ * Now for empty storage; `?tab=metrics` opens Metrics; Now, Steps, History and Files are stored
+ * (Files since orchestrator-ui-rebuild 4-4), Metrics never.
  */
 import { createElement } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -103,14 +104,39 @@ describe('openingTab', () => {
 });
 
 describe('storesTab and PANEL_VIEWS', () => {
-  it('stores Now, Steps and History only', () => {
+  // Revised: orchestrator-ui-rebuild 4-4, 2026-12-15 — the Files tab is F1 and is stored (AC5).
+  it('stores Now, Steps, History and Files only', () => {
     expect(PANEL_VIEWS.map((entry) => entry.view).filter(storesTab)).toEqual([
       'now',
       'steps',
       'history',
+      'files',
     ]);
-    expect(storesTab('files')).toBe(false);
+    expect(storesTab('files')).toBe(true);
     expect(storesTab('metrics')).toBe(false);
+  });
+
+  // orchestrator-ui-rebuild 4-4, 2026-12-15 (AC5)
+  it('files tab is stored', () => {
+    expect(storesTab('files')).toBe(true);
+    localStorage.setItem(PANEL_TAB_KEY, 'files');
+    loadPrefs();
+    expect($panelTab.get()).toBe('files');
+    expect(openingTab({ stored: $panelTab.get(), status: 'running', queryTab: null })).toBe(
+      'files',
+    );
+    expect(openingTab({ stored: $panelTab.get(), status: 'needs_you', queryTab: null })).toBe(
+      'now',
+    );
+    render(
+      createElement(RunPanel, {
+        runId: 'r1',
+        detail: runDetail([], { run: { status: 'running' } }),
+        now: createElement('p', null, 'now body'),
+        paneControls: null,
+      }),
+    );
+    expect(screen.getByRole('tab', { name: 'Files' }).getAttribute('aria-selected')).toBe('true');
   });
 
   it('labels the five tabs in display order, in sentence case', () => {

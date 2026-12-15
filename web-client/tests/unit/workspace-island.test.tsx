@@ -268,7 +268,7 @@ describe('Workspace map and run bar (orchestrator-ui-rebuild 3-3)', () => {
 
   // Revised: orchestrator-ui-rebuild 3-4, 2026-12-15 — the interim conversation body is gone:
   // the fixture's spec workflow has no run, so the main area holds the not-started sentence.
-  it('AC13: a map click presses the item, writes ?workflow= and Files opens the files view', async () => {
+  it('AC13: a map click presses the item, writes ?workflow= and Files links to the files address', async () => {
     const replace = vi.spyOn(window.history, 'replaceState');
     serve(detail(), ok(null));
     mount();
@@ -284,11 +284,13 @@ describe('Workspace map and run bar (orchestrator-ui-rebuild 3-3)', () => {
     expect(replace).toHaveBeenLastCalledWith(null, '', '?workflow=1');
     expect(screen.getByTestId('ws-main').contains(screen.getByTestId('ws-not-started'))).toBe(true);
     expect(screen.getByTestId('ini-step-product').getAttribute('data-selected')).toBe('true');
-    fireEvent.click(screen.getByTestId('ws-map-files'));
-    expect(screen.getByTestId('ws-main').contains(screen.getByTestId('ini-files'))).toBe(true);
-    expect(screen.getByTestId('ws-map-files').getAttribute('aria-pressed')).toBe('true');
+    // Revised: orchestrator-ui-rebuild 4-4, 2026-12-15 — Files links to F1 at the initiative's
+    // files address; the main area keeps its body.
+    const files = screen.getByTestId('ws-map-files');
+    expect(files.getAttribute('href')).toBe('/initiatives/ini-1/files');
+    expect(files.hasAttribute('aria-pressed')).toBe(false);
     fireEvent.click(screen.getByTestId('ini-workflow-spec'));
-    expect(screen.queryByTestId('ini-files')).toBeNull();
+    expect(screen.getByTestId('ini-workflow-spec').getAttribute('aria-pressed')).toBe('true');
     replace.mockRestore();
   });
 

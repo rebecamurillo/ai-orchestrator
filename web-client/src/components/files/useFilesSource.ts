@@ -7,8 +7,17 @@ import { useStore } from '@nanostores/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { api } from '../../api/client';
+import type { components } from '../../api/schema';
 import { initiativeTree, runTree, type FilesGroup, type FilesScope } from '../../lib/files/tree';
 import { $poll } from '../../stores/poll';
+
+type EpicFilesOut = components['schemas']['EpicFilesOut'];
+
+interface FilesRead {
+  groups: FilesGroup[];
+  /** Run scope: the `files-by-epic` epics the tree was built from; initiative scope: null. */
+  epics: EpicFilesOut[] | null;
+}
 
 export interface FilesFailure {
   status: number | null;
@@ -32,7 +41,7 @@ function must<T>(answer: Answer<T>): T {
   return answer.data;
 }
 
-async function readInitiative(initiativeId: string): Promise<FilesGroup[]> {
+async function readInitiative(initiativeId: string): Promise<FilesRead> {
   const detail = must(
     await api.GET('/initiatives/{initiative_id}', {
       params: { path: { initiative_id: initiativeId } },
@@ -47,10 +56,10 @@ async function readInitiative(initiativeId: string): Promise<FilesGroup[]> {
     ),
   );
   const byEpic = Object.fromEntries(runIds.map((runId, i) => [runId, must(answers[i]!)]));
-  return initiativeTree(detail, byEpic);
+  return { groups: initiativeTree(detail, byEpic), epics: null };
 }
 
-async function readRun(runId: string): Promise<FilesGroup[]> {
+async function readRun(runId: string): Promise<FilesRead> {
   const params = { params: { path: { run_id: runId } } };
   const [treeAnswer, byEpicAnswer] = await Promise.all([
     api.GET('/runs/{run_id}/files', params),
@@ -58,15 +67,17 @@ async function readRun(runId: string): Promise<FilesGroup[]> {
   ]);
   const tree = must(treeAnswer);
   if (!('entries' in tree)) throw new ReadFailure(treeAnswer.response?.status ?? null);
-  return runTree(tree, must(byEpicAnswer));
+  const byEpic = must(byEpicAnswer);
+  return { groups: runTree(tree, byEpic), epics: byEpic.epics };
 }
 
 export function useFilesSource(scope: FilesScope): {
   groups: FilesGroup[] | null;
+  epics: EpicFilesOut[] | null;
   failed: FilesFailure | null;
   reload: () => void;
 } {
-  const [groups, setGroups] = useState<FilesGroup[] | null>(null);
+  const [read, setRead] = useState<FilesRead | null>(null);
   const [failed, setFailed] = useState<FilesFailure | null>(null);
   const [reads, setReads] = useState(0);
   const tick = useStore($poll);
@@ -81,15 +92,20 @@ export function useFilesSource(scope: FilesScope): {
       (next) => {
         if (mine !== seq.current) return;
         setFailed(null);
-        setGroups(next);
+        setRead(next);
       },
       (error: unknown) => {
         if (mine !== seq.current) return;
-        setGroups(null);
+        setRead(null);
         setFailed({ status: error instanceof ReadFailure ? error.status : null, at: new Date() });
       },
     );
   }, [scope.kind, id, tick, reads]);
 
-  return { groups, failed, reload: () => setReads((n) => n + 1) };
+  return {
+    groups: read?.groups ?? null,
+    epics: read?.epics ?? null,
+    failed,
+    reload: () => setReads((n) => n + 1),
+  };
 }

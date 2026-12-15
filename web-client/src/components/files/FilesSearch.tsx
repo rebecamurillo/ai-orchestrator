@@ -9,10 +9,12 @@ interface Props {
   value: string;
   onChange: (value: string) => void;
   inputRef: RefObject<HTMLInputElement | null>;
+  disabled?: boolean;
 }
 
-/** The files tree's search field (EXPERIENCE § 6.3 Search); takes a pending `/` on mount. */
-export default function FilesSearch({ scope, value, onChange, inputRef }: Props) {
+/** The files tree's search field (EXPERIENCE § 6.3 Search); takes a pending `/` on mount, also
+ * when disabled, so a spent `/` never lingers for a later mount. */
+export default function FilesSearch({ scope, value, onChange, inputRef, disabled }: Props) {
   useEffect(() => {
     if (takePendingSearch()) inputRef.current?.focus();
   }, [inputRef]);
@@ -30,6 +32,7 @@ export default function FilesSearch({ scope, value, onChange, inputRef }: Props)
           : 'Find a file of this run (3.4)…'
       }
       value={value}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
     />
   );

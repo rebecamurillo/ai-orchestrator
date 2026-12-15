@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * The run panel (orchestrator-ui-rebuild 2-2): five tabs in order, the roving tab stop,
- * Now · Steps · History stored and Files · Metrics not, a *Files* click on the diagram opening
+ * Now · Steps · History · Files stored and Metrics not (Files since 4-4), a *Files* click on the diagram opening
  * Files, Steps drawn through the state component, and no poll re-selecting a tab.
  */
 import { createElement } from 'react';
@@ -90,17 +90,19 @@ describe('RunPanel', () => {
     expect(screen.getByRole('tabpanel').textContent).toBe('now body');
   });
 
-  it('stores Steps and History, never Files or Metrics', () => {
+  // Revised: orchestrator-ui-rebuild 4-4, 2026-12-15 — Files is F1 and is stored (AC5); the
+  // fixture run is in no initiative, so the tab holds the § 6.5 sentence.
+  it('stores Steps, History and Files, never Metrics', () => {
     mount();
     fireEvent.click(tab('Steps'));
     expect(localStorage.getItem(PANEL_TAB_KEY)).toBe('steps');
     fireEvent.click(tab('Files'));
     expect(selected()).toBe('Files');
-    expect(screen.getByTestId('wf-artifacts')).toBeTruthy();
-    expect(localStorage.getItem(PANEL_TAB_KEY)).toBe('steps');
+    expect(screen.getByTestId('files-solo')).toBeTruthy();
+    expect(localStorage.getItem(PANEL_TAB_KEY)).toBe('files');
     fireEvent.click(tab('Metrics'));
     expect(selected()).toBe('Metrics');
-    expect(localStorage.getItem(PANEL_TAB_KEY)).toBe('steps');
+    expect(localStorage.getItem(PANEL_TAB_KEY)).toBe('files');
     fireEvent.click(tab('History'));
     expect(localStorage.getItem(PANEL_TAB_KEY)).toBe('history');
     expect(screen.getByTestId('wf-gate-record')).toBeTruthy();

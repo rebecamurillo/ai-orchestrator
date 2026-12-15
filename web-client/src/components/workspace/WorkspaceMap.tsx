@@ -1,11 +1,13 @@
 /**
  * The workspace map (EXPERIENCE § 5 Map): every shown workflow in order with its state, cost,
- * runs and duration, its steps, the selected auto workflow's epics, then Files and History. At
+ * runs and duration, its steps, the selected auto workflow's epics, then Files (F1 at the
+ * initiative's files address) and History. At
  * ≤ 760 px it folds to one toggle line naming the selected workflow (§ 5 Phone); whether it is
  * open is component state, never stored (UI-5).
  */
 import { useRef, useState, type KeyboardEvent } from 'react';
 
+import { initiativeFileAddress } from '../../lib/files/address';
 import { forceTarget } from '../../lib/initiative/actions';
 import { showNow, type InitiativeDetail, type Selection } from '../../lib/initiative/page';
 import type { WorkflowRuns } from '../../lib/initiative/workflow-runs';
@@ -13,7 +15,7 @@ import { filesCount, mapItems, workflowSelection, type EpicRow } from '../../lib
 import StateBadge from '../state/StateBadge';
 
 export type WorkspaceView =
-  { kind: 'workflow' } | { kind: 'run'; runId: string } | { kind: 'history' } | { kind: 'files' };
+  { kind: 'workflow' } | { kind: 'run'; runId: string } | { kind: 'history' };
 
 interface Props {
   detail: InitiativeDetail;
@@ -158,18 +160,14 @@ export default function WorkspaceMap(props: Props) {
           })}
           <li className="ws-map-sep" aria-hidden="true" />
           <li>
-            <button
-              type="button"
+            <a
               className="ws-map-item"
               data-testid="ws-map-files"
-              aria-pressed={view.kind === 'files'}
-              onClick={() => {
-                close();
-                props.onOpen({ kind: 'files' });
-              }}
+              href={initiativeFileAddress(detail.id)}
+              onClick={close}
             >
               Files <span className="ws-meta">({filesCount(detail)})</span>
-            </button>
+            </a>
           </li>
           <li>
             <button
