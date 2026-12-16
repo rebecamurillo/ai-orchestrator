@@ -13,10 +13,13 @@
  * (`graph.py::_chain`), which is a statement about execution order, not about structure;
  * the v3 layout states hierarchy and there are no sibling-to-sibling edges to draw.
  *
- * **What is a node.** Only `RunNodeOut.agent === true` rows, plus the run root, one node per
+ * **What is a node.** Only agentic rows (`isAgentic`), plus the run root, one node per
  * `epics[i]` group and one per `…stories[j]` group. Everything else — deterministic rows and
  * `checkpoint` rows alike — becomes a guardrail-strip entry on the epic, story **or root**
  * that owns it. The STEPS tab keeps every planned row; the diagram narrows what it *draws*.
+ * A `conversation` row is agentic although the wire sends it `agent: false` — the backend's
+ * flag means `uses: agent` and other readers depend on that (owner ruling, 2026-12-16: each
+ * step of an interactive Run is its own card).
  *
  * **Ranks collapse to what exists** *(operator amendment, 2026-09-24)*. `DiagramSection`
  * mounts for every Run, and a plan with no loop at all has bare top-level rows
@@ -296,6 +299,12 @@ export const DOT_GLYPH: Record<BorderState, string> = {
 export function parentOf(id: string): string {
   const at = id.lastIndexOf('.');
   return at === -1 ? ROOT_ID : id.slice(0, at);
+}
+
+const CONVERSATION_KIND = 'conversation';
+
+function isAgentic(node: RunNodeOut): boolean {
+  return node.agent || node.kind === CONVERSATION_KIND;
 }
 
 /** The nearest ancestor of `id` that is a drawn container, or the root. */
@@ -581,7 +590,7 @@ export function buildHierarchy(
   }
 
   for (const node of graph.nodes) {
-    if (node.id === ROOT_ID || !node.agent) continue;
+    if (node.id === ROOT_ID || !isAgentic(node)) continue;
     const parentId = containerOf(node.id, containers);
     const parent = built.get(parentId);
     const row = rowByPath.get(node.id);
@@ -596,7 +605,7 @@ export function buildHierarchy(
       parentId,
       parentKind: parent?.kind ?? null,
       title: leafTitle(node),
-      eyebrow: node.current ? 'now' : 'agent',
+      eyebrow: node.current ? 'now' : node.agent ? 'agent' : node.kind,
       token,
       shown: shownOf(node.status, node.token),
       border: borderOf(token, node.current),
@@ -617,7 +626,7 @@ export function buildHierarchy(
   // Every row that is not drawn becomes a guardrail entry on the container that owns it —
   // the root included, which is where `plan` and a hub Run's `checkout`/`submodules` live.
   for (const node of graph.nodes) {
-    if (node.id === ROOT_ID || node.agent) continue;
+    if (node.id === ROOT_ID || isAgentic(node)) continue;
     // the root is built for every non-empty graph, so `containerOf`'s fallback always
     // resolves and no entry is ever collected for an owner that will not draw it
     const owner = built.get(containerOf(node.id, containers))!;
