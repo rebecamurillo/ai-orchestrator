@@ -45,6 +45,7 @@ from pathlib import Path
 from orchestrator.domain.ports.git import CloneResult, GitError, RemoteRef
 from orchestrator.infrastructure.git.analysis import AnalysisCommands
 from orchestrator.infrastructure.git.group_process import GroupTimedOut, run_in_group
+from orchestrator.infrastructure.git.ignored import IgnoredPathsMixin
 from orchestrator.infrastructure.git.remote_branches import RemoteBranchesMixin
 from orchestrator.infrastructure.git.submodules import SubmoduleCommands
 from orchestrator.infrastructure.git.worktrees import WorktreeCommands
@@ -179,7 +180,9 @@ def discard_partial_clone(dest: Path, *, existed: bool) -> None:
     shutil.rmtree(dest, ignore_errors=True)
 
 
-class SubprocessGit(AnalysisCommands, WorktreeCommands, SubmoduleCommands, RemoteBranchesMixin):
+class SubprocessGit(
+    AnalysisCommands, WorktreeCommands, SubmoduleCommands, RemoteBranchesMixin, IgnoredPathsMixin
+):
     """The `Git` port over `git(1)`.
 
     The worktree, staging, commit and push half lives in `WorktreeCommands` and the submodule

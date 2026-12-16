@@ -16,10 +16,10 @@ Failure` section a redispatch appends — has to be committed before that sha is
 uncommitted one would sit in the tree the agent is handed and come back as the agent's edit.
 
 **A git failure here is a park, with git's own words** (Operator decision, 2026-09-26; hard
-rule 7). This phase runs three kinds of git command — the archive's tracked-ness read,
-`stage`, `commit` — and let every `GitError` escape to the registry's catch-all, which
-records the exception's class name and nothing else. What the Operator saw for it was
-`internal: GitError`, an empty `log_tail` and no harness: a stop with no way to tell a
+rule 7). This phase runs four kinds of git command — the archive's tracked-ness read, the
+ignore read, `stage`, `commit` — and once let every `GitError` escape to the registry's
+catch-all, which records the exception's class name and nothing else. What the Operator saw
+for it was `internal: GitError`, an empty `log_tail` and no harness: a stop with no way to tell a
 vanished pathspec from an unwritable worktree, and one whose `internal` park kind does not
 admit the `answer` the crash had just consumed (AD-13's table). `_park` is `git_commit.py`'s,
 verbatim in shape and for the same reason — no `agent` row leaves a git failure unhandled.
@@ -32,6 +32,8 @@ wrote.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from typing import cast
 
 import structlog
 
@@ -45,6 +47,7 @@ from orchestrator.application.steps.context import (
     require_workspace,
     resolved_text,
 )
+from orchestrator.application.steps.step_log import GitRecorder, write_step_log
 from orchestrator.application.story_file import after_verify
 from orchestrator.application.templates.agent_row import (
     EXPECT_KEY,
@@ -52,7 +55,7 @@ from orchestrator.application.templates.agent_row import (
     STORY_ID_KEY,
 )
 from orchestrator.domain.entities.run_records import ROOT_PATH
-from orchestrator.domain.ports.git import GitError
+from orchestrator.domain.ports.git import Git, GitError
 from orchestrator.domain.values import Park, StepResult
 
 log = structlog.get_logger(__name__)
@@ -76,10 +79,12 @@ def writes(ctx: StepContext, *, moves_only: bool = False) -> StepResult | None:
     archives' renames are the orchestrator's own bookkeeping either way — FR-18's among them,
     which the Answer clause's condition is read back out of.
     """
+    recorder = GitRecorder(ctx.ports.git)
+    recorded = replace(ctx, ports=replace(ctx.ports, git=cast(Git, recorder)))
     try:
-        _write_and_commit(ctx, moves_only=moves_only)
+        _write_and_commit(recorded, moves_only=moves_only)
     except GitError as error:
-        return _park(ctx, error)
+        return _park(ctx, error, recorder.lines)
     return None
 
 
@@ -98,25 +103,33 @@ def _write_and_commit(ctx: StepContext, *, moves_only: bool) -> None:
         return
     worktree = require_cwd(ctx)
     git = ctx.ports.git
-    for target in targets:
+    # An ignored path — AD-22's self-ignored `.orchestrator/` holds a merge row's result and
+    # its Answer archive — refuses `git add` without `--force` (#53 item 4). It needs no
+    # staging: `diff_names` excludes ignored files, so AD-17 never attributes it to the agent.
+    hidden = git.ignored(worktree, targets)
+    staged = [target for target in targets if target not in hidden]
+    for target in staged:
         git.stage(worktree, target)
-    if not _staged(git.status(worktree), targets):
+    if not staged or not _staged(git.status(worktree), staged):
         return
     sha = git.commit(worktree, PREPARE_MESSAGE.format(id=_text(ctx, STORY_ID_KEY), n=ctx.attempt.n))
     records.note_commits(ctx, ((ROOT_PATH, sha),), "prepare")
 
 
-def _park(ctx: StepContext, error: GitError) -> StepResult:
+def _park(ctx: StepContext, error: GitError, lines: Sequence[str]) -> StepResult:
     """A write, staging, status or commit command that failed for a git reason — the shape
     `git_commit.py`, `git.submodule`, `git.push`, `git.sync` and `git.merge` all park with,
     so this phase never leaves an unhandled `GitError` for the executor registry to report
-    as the exception's class name alone."""
+    as the exception's class name alone. The phase's git calls, the failed command, its exit
+    and its output go to the attempt's step log (hard rule 7): no harness runs after a park,
+    so this is the only log the attempt has."""
     return StepResult(
         status="error",
         gate=ctx.row.gate,
         output_ref=error.output,
         reason=PREPARE_FAILED,
         park=Park(kind="misconfigured", reason=PREPARE_FAILED, path=ctx.row.path),
+        log_path=write_step_log(ctx, lines),
     )
 
 
