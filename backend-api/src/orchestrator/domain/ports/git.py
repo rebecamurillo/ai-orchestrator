@@ -17,8 +17,7 @@ Three conventions hold for every method:
 - **A path is a `Path` the caller composed.** Nothing here reads `WORK_DIR`; the use case is
   given `work_dir` and builds `{work_dir}/{project.slug}/{repository.slug}/base` (AD-14).
 
-`base_exists` is the reason the use case can choose between a clone and a fetch without
-touching the filesystem itself.
+`base_exists` lets the use case choose between a clone and a fetch without a filesystem read.
 """
 
 from __future__ import annotations
@@ -29,6 +28,7 @@ from pathlib import Path
 from typing import Literal, Protocol, runtime_checkable
 
 from orchestrator.domain.ports.git_analysis import AnalysisGit
+from orchestrator.domain.ports.git_ignored import IgnoredPaths
 
 #: How one path changed inside a commit range. A rename is neither: the adapter reports it
 #: as the pair it is (AD-17 — moving a protected file away is losing it).
@@ -97,7 +97,7 @@ class GitError(Exception):
 
 
 @runtime_checkable
-class Git(AnalysisGit, Protocol):
+class Git(AnalysisGit, IgnoredPaths, Protocol):
     """The git commands this system runs. Later stories extend it; none of them narrow it."""
 
     def ls_remote(self, url: str, ref: str | None = None) -> RemoteRef | None:

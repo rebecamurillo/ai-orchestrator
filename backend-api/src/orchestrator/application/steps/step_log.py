@@ -63,8 +63,9 @@ def _answer_lines(method: str, answer: object) -> list[str]:
         return [f"{INDENT}{'yes' if answer else 'no'}"]
     if isinstance(answer, str):
         return [f"{INDENT}{line}" for line in answer.splitlines()]
-    if isinstance(answer, tuple):
-        return [f"{INDENT}{item}" for item in answer]
+    if isinstance(answer, tuple | frozenset):
+        items = sorted(map(str, answer)) if isinstance(answer, frozenset) else answer
+        return [f"{INDENT}{item}" for item in items]
     return [f"{INDENT}{answer}"]
 
 
