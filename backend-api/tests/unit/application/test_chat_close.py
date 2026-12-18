@@ -31,6 +31,11 @@ OPERATOR = "by the Operator (Run page or API)"
 TAIL = "Replies in this thread are no longer read."
 BACKLOG = 7
 SECOND = 2
+#: Revised under hard rule 1(b), owner approval 2026-12-17/18 (chat demo, change 3): a stop
+#: ended by a signal that resumes work, on a Run still live, now says where work resumes.
+#: These Runs are no initiative build, so the clause is the plain one. Only the notices of
+#: those endings carry it; `test_chat_close_demo.py` covers the build wording.
+AGAIN = " · Run running again"
 
 
 class Stop:
@@ -179,7 +184,7 @@ def test_a_run_page_answer_closes_the_thread_and_posts_one_notice_naming_the_ope
     stored = stop.stored()
     assert (stored.state, stored.close_notice) == ("closed", "posted")
     assert stored.close_notice_at == stop.world.clock.now()
-    assert stop.replies() == [notice(3, f"answered {OPERATOR}") + str(stop.run.id)]
+    assert stop.replies() == [notice(3, f"answered {OPERATOR}{AGAIN}") + str(stop.run.id)]
     assert stop.world.chat.reply_mentions == [()]
     assert (
         stop.world.chat.suffixes[-1] == f"\nRun: https://orch.example.com/workflows/{stop.run.id}"
@@ -194,7 +199,7 @@ def test_a_chat_answer_gets_its_notice_in_the_same_fire_and_never_again() -> Non
     logs = stop.poll()
     stop.poll()
 
-    assert stop.replies() == [notice(3, "answered by alice via slack") + str(stop.run.id)]
+    assert stop.replies() == [notice(3, f"answered by alice via slack{AGAIN}") + str(stop.run.id)]
     assert stop.stored().close_notice == "posted"
     assert lines(logs, "chat thread closed") == []
 
@@ -217,11 +222,17 @@ def test_the_close_pass_writes_nothing_for_a_thread_4_1_closed() -> None:
     ("park_kind", "event", "actor", "fields", "words"),
     [
         ("blocked", "cancel", "operator", {"status": "cancelled"}, f"Run cancelled {OPERATOR}"),
-        ("blocked", "terminal_resume", "terminal", {}, "resumed from a terminal session"),
-        ("dependency", "continue", "operator", {"status": "queued"}, f"continued {OPERATOR}"),
+        ("blocked", "terminal_resume", "terminal", {}, f"resumed from a terminal session{AGAIN}"),
+        (
+            "dependency",
+            "continue",
+            "operator",
+            {"status": "queued"},
+            f"continued {OPERATOR}{AGAIN}",
+        ),
         ("blocked", "failed", "machine", {"status": "failed", "text": RUN_EXPIRED}, "Run expired"),
         ("blocked", "skip_story", "operator", {}, f"story skipped {OPERATOR}"),
-        ("checkpoint", "answer", "operator", {}, f"rejected {OPERATOR}"),
+        ("checkpoint", "answer", "operator", {}, f"rejected {OPERATOR}{AGAIN}"),
     ],
 )
 def test_every_other_ending_is_named(
@@ -265,7 +276,7 @@ def test_a_senior_session_is_named_after_its_answer() -> None:
     stop.poll()
 
     assert stop.replies() == [
-        notice(3, f"answered {OPERATOR} after a senior session") + str(stop.run.id)
+        notice(3, f"answered {OPERATOR} after a senior session{AGAIN}") + str(stop.run.id)
     ]
 
 
@@ -279,7 +290,7 @@ def test_a_later_stop_closes_the_earlier_thread_only() -> None:
     stop.poll()
 
     assert stop.stored().state == "closed"
-    assert stop.replies() == [notice(3, f"answered {OPERATOR}") + str(stop.run.id)]
+    assert stop.replies() == [notice(3, f"answered {OPERATOR}{AGAIN}") + str(stop.run.id)]
     assert (stop.stored(later).state, stop.stored(later).close_notice) == ("open", None)
 
 
@@ -310,8 +321,8 @@ def test_the_text_is_the_same_under_metadata_only_and_the_handle_is_neutralised(
     assert texts[0] == texts[1]
     head = texts[0].split("\n")[0]
     assert head.startswith(f"Closed · stop 3 · answered by eve {CONTINUATION}@channel")
-    assert head.endswith(" via slack")
-    assert len(head) <= AUTHOR_CAP + len("Closed · stop 3 · answered by  via slack")
+    assert head.endswith(f" via slack{AGAIN}")
+    assert len(head) <= AUTHOR_CAP + len(f"Closed · stop 3 · answered by  via slack{AGAIN}")
     assert "answer-text" not in texts[0]
 
 

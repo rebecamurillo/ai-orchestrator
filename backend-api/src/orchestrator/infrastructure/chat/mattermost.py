@@ -116,6 +116,10 @@ class MattermostChannel:
         message = _message(text, mentions, trusted_suffix)
         self._create({"channel_id": self._channel_id, "message": message, "root_id": thread.id})
 
+    def react(self, thread: ThreadRef, emoji: str) -> None:
+        body = {"user_id": self._bot().id, "post_id": thread.id, "emoji_name": emoji}
+        self._send("POST", f"{API}/reactions", None, body, _anything)
+
     def rendered_length(
         self, text: str, mentions: Sequence[ChatUser] = (), trusted_suffix: str = ""
     ) -> int:

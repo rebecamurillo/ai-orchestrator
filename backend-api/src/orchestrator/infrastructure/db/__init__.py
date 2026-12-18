@@ -15,6 +15,7 @@ from orchestrator.infrastructure.db.engine import create_engine_from
 from orchestrator.infrastructure.db.models import (
     ActivityFactRow,
     AttemptRow,
+    ChatBuildNoticeRow,
     ChatNoticeRow,
     ChatThreadRow,
     EventFactRow,
@@ -70,6 +71,7 @@ __all__ = [
     "ActivityFactRow",
     "AttemptRow",
     "Base",
+    "ChatBuildNoticeRow",
     "ChatNoticeRow",
     "ChatThreadRow",
     "EventFactRow",

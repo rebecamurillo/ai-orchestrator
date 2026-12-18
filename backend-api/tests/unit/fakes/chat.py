@@ -33,6 +33,9 @@ class FakeChatChannel:
         self.probes = 0
         self.read_errors: dict[str, Exception] = {}
         self.misordered: set[str] = set()
+        self.reactions: list[tuple[ThreadRef, str]] = []
+        #: Every `react` raises this while it is set (the reaction is best-effort, 2026-12-18).
+        self.react_error: Exception | None = None
         self._threads: dict[str, list[Reply]] = {}
         self._positions: dict[str, int] = {}
         self._error: ChatError | None = None
@@ -68,6 +71,12 @@ class FakeChatChannel:
         self.replies.append((thread, text + trusted_suffix))
         self.reply_mentions.append(tuple(mentions))
         self.suffixes.append(trusted_suffix)
+
+    def react(self, thread: ThreadRef, emoji: str) -> None:
+        self._raise_scripted()
+        if self.react_error is not None:
+            raise self.react_error
+        self.reactions.append((thread, emoji))
 
     def rendered_length(
         self, text: str, mentions: Sequence[ChatUser] = (), trusted_suffix: str = ""

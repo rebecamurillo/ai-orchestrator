@@ -10,7 +10,7 @@ control is dropped, then each continuation line is prefixed with `CONTINUATION`,
 text never opens a line, a fence, a heading or a quote. The facts this system wrote itself
 go through the same cleaning, since a label or a folder can echo a file an agent wrote.
 
-A single-line fact (project, repository, folder, story id, label) has its newlines collapsed
+A single-line fact (project, repository, folder, branch, story id, label) has its newlines collapsed
 to spaces, so it never takes a continuation line.
 
 **Length** is counted in code points, as the adapter will render it: each rule takes a
@@ -81,6 +81,21 @@ class StopFacts:
     senior_view: str | None = None
     answers: tuple[Answer, ...] = ()
     run_url: str | None = None
+    #: The branch the stopped step works on.
+    branch: str = ""
+
+
+@dataclass(frozen=True)
+class BuildFacts:
+    """What an initiative build Run's `Build started` line says."""
+
+    initiative: str
+    project: str
+    repository: str
+    branch: str
+    epics: int
+    stories: int
+    run_url: str | None
 
 
 @dataclass(frozen=True)
@@ -198,6 +213,20 @@ def accept_line(
     return ChatPost(_fitted_line(f"{head} · ", body, link, measure), link)
 
 
+def build_line(facts: BuildFacts) -> ChatPost:
+    """The one channel line for a started build Run. Every part is a capped one-line fact,
+    so the line is far under `MAX_POST_CHARS` and the same under `metadata_only`."""
+    parts = [
+        "Build started",
+        f"initiative {_field(facts.initiative)}",
+        f"{_field(facts.project)} / {_field(facts.repository)}",
+    ]
+    if facts.branch:
+        parts.append(f"branch {_field(facts.branch)}")
+    parts.append(f"{facts.epics} epics, {facts.stories} stories")
+    return ChatPost(" · ".join(parts), _link_suffix(facts.run_url))
+
+
 def _fitted_line(prefix: str, body: str, suffix: str, measure: Measure) -> str:
     """`prefix` and as much of `body` as fits; a suffix that leaves no room drops the body."""
     overflow = measure(ChatPost(prefix + body, suffix)) - MAX_POST_CHARS
@@ -246,16 +275,19 @@ def _head_values(facts: StopFacts) -> list[str]:
         facts.folder,
         facts.story_id or "",
         facts.row_label or "",
+        facts.branch,
     ]
 
 
 def _head_lines(facts: StopFacts, values: list[str]) -> tuple[str, ...]:
-    project, repository, folder, story_id, label = values
+    project, repository, folder, story_id, label, branch = values
     lines = [
         f"Run needs you · {project} / {repository} · {facts.park_kind} · stop {facts.park_seq}"
     ]
     if folder:
         lines.append(f"Initiative: {folder}")
+    if branch:
+        lines.append(f"Branch: {branch}")
     if facts.epic is not None:
         lines.append(f"Epic: {facts.epic}")
     if story_id:

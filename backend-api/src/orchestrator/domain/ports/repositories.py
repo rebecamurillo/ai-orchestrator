@@ -17,6 +17,7 @@ from uuid import UUID
 
 from orchestrator.domain.entities.attempt import Attempt
 from orchestrator.domain.entities.chat_thread import (
+    ChatBuildNotice,
     ChatNotice,
     ChatThread,
     ChatThreadState,
@@ -357,4 +358,19 @@ class ChatNoticeRepository(Protocol):
 
     def set_error(self, gate_record_id: UUID, error: str) -> None:
         """Keep why the claimed record's post failed."""
+        ...
+
+    def add_build(self, notice: ChatBuildNotice) -> bool:
+        """Claim a build Run's `Build started` post; `False`, storing nothing, when it is
+        already claimed."""
+        ...
+
+    def unposted_builds(self, project_id: UUID, since: datetime) -> list[Run]:
+        """Every initiative Run of this Project that started at or after `since`, is still
+        `queued`, `running` or `needs_you`, and has no build claim, oldest start first.
+        Which of them is the initiative's build is the caller's to decide."""
+        ...
+
+    def set_build_error(self, run_id: UUID, error: str) -> None:
+        """Keep why the claimed build post failed."""
         ...

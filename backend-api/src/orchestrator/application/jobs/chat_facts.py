@@ -21,6 +21,8 @@ from orchestrator.application.jobs.chat_ports import ChatPorts
 from orchestrator.application.rules.chat_message import Answer, StopFacts, chat_author
 from orchestrator.application.rules.consult import PARK_PATH_KEY, QUESTION_KEY, STATE_KEY
 from orchestrator.application.rules.frames import epic_frame, in_frame, story_frame
+from orchestrator.application.steps import WORKTREE_KIND
+from orchestrator.application.story_file import AUTO_RUN_RESULT
 from orchestrator.domain.entities.gate_record import GateRecord
 from orchestrator.domain.entities.run import Run
 from orchestrator.domain.entities.step_run import StepRun
@@ -35,6 +37,8 @@ WHO: Final = {"operator": "Operator", "terminal": "Operator", "senior": "Senior"
 #: A thread reply's answer, shown by its author and platform instead (4-1).
 CHAT_ACTOR: Final = "chat"
 REASON_SEPARATOR: Final = " · "
+#: The key a `git.worktree` row's resolved `with` names its branch by.
+BRANCH_KEY: Final = "branch"
 
 
 def stop_facts(chat: ChatPorts, run: Run, run_url: str | None) -> StopFacts:
@@ -50,14 +54,27 @@ def stop_facts(chat: ChatPorts, run: Run, run_url: str | None) -> StopFacts:
         park_kind=run.park_kind or "",
         park_seq=run.park_seq,
         folder=str(run.inputs.get("spec_folder") or run.inputs.get("initiative_folder") or ""),
-        epic=_epic(run.park_path or ""),
+        epic=epic_of(run.park_path or ""),
         story_id=park_row.story_id if park_row is not None else None,
         row_label=park_row.label if park_row is not None else None,
         question=question,
         senior_view=view,
         answers=_answers(chat.writers.records.list_for_run(run.id), run.park_path or ""),
         run_url=run_url,
+        branch=working_branch(run, rows),
     )
+
+
+def working_branch(run: Run, rows: Sequence[StepRun]) -> str:
+    """The branch the Run works on now: its current worktree's, or else the first branch a
+    `git.worktree` row of the plan names; `""` when neither says."""
+    current = next((w.branch for w in run.worktrees if w.path == run.worktree_path), "")
+    if current:
+        return current
+    planned = (
+        str(row.with_resolved.get(BRANCH_KEY) or "") for row in rows if row.kind == WORKTREE_KIND
+    )
+    return next((branch for branch in planned if branch), "")
 
 
 def _question(run: Run, rows: Sequence[StepRun]) -> tuple[str | None, str | None]:
@@ -65,8 +82,18 @@ def _question(run: Run, rows: Sequence[StepRun]) -> tuple[str | None, str | None
     asked = _asked(run, rows)
     prefix = f"{asked}{REASON_SEPARATOR}"
     if asked and reason.startswith(prefix):
-        return asked, reason[len(prefix) :]
-    return reason or None, None
+        return _shown(asked), reason[len(prefix) :]
+    return _shown(reason), None
+
+
+def _shown(question: str) -> str | None:
+    """The question as a thread shows it: a blocked story file's reason is its whole
+    `## Auto Run Result` section, whose heading says nothing to a reader, so a leading
+    heading line is dropped here, and only here (the stored reason keeps it)."""
+    head, newline, rest = question.partition("\n")
+    if head.strip() == AUTO_RUN_RESULT:
+        question = rest.strip("\n") if newline else ""
+    return question or None
 
 
 def _asked(run: Run, rows: Sequence[StepRun]) -> str | None:
@@ -82,7 +109,7 @@ def _asked(run: Run, rows: Sequence[StepRun]) -> str | None:
     return None
 
 
-def _epic(path: str) -> int | None:
+def epic_of(path: str) -> int | None:
     """The epic's position, 1-based, off the `epics[i]` frame of the park path."""
     frame = epic_frame(path)
     if frame is None:
