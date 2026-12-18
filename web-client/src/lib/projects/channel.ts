@@ -62,7 +62,8 @@ export const SLACK_BASE_URL = 'https://slack.com/api';
 
 export const SLACK_NOTE =
   'the bot must be an internal Slack app, invited to the channel, with scopes chat:write, ' +
-  'channels:history and channels:read (groups:history and groups:read for a private channel)';
+  'channels:history, channels:read and reactions:write (groups:history and groups:read for a ' +
+  'private channel)';
 
 /** The edit a provider choice makes: `slack` fills an empty base URL, nothing else does. */
 export function chooseProvider(

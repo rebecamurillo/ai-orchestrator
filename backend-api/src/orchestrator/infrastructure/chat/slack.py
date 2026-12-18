@@ -73,6 +73,8 @@ _TOO_MANY = 429
 RATE_LIMITED = "ratelimited"
 THREAD_NOT_FOUND = "thread_not_found"
 REPLIES = "conversations.replies"
+REACTIONS_ADD = "reactions.add"
+ALREADY_REACTED = "already_reacted"
 
 Page = tuple[list[dict[str, Any]], str]
 
@@ -110,6 +112,19 @@ class SlackChannel:
     ) -> None:
         message = _message(text, mentions, trusted_suffix)
         self._post({"channel": self._channel_id, "text": message, "thread_ts": thread.id})
+
+    def react(self, thread: ThreadRef, emoji: str) -> None:
+        """Needs the app's `reactions:write` scope; a missing one is refused naming it."""
+        body: dict[str, object] = {
+            "channel": self._channel_id,
+            "timestamp": thread.id,
+            "name": emoji,
+        }
+        try:
+            self._call("POST", REACTIONS_ADD, _anything, body=body)
+        except ChatError as error:
+            if error.detail != f"{REACTIONS_ADD}: {ALREADY_REACTED}":
+                raise
 
     def rendered_length(
         self, text: str, mentions: Sequence[ChatUser] = (), trusted_suffix: str = ""
@@ -313,6 +328,10 @@ def _identity(answer: dict[str, Any]) -> ChatUser:
 def _membership(answer: dict[str, Any]) -> tuple[bool, bool]:
     channel = _require(answer["channel"], dict)
     return channel.get("is_member") is True, channel.get("is_archived") is True
+
+
+def _anything(answer: dict[str, Any]) -> None:
+    return None
 
 
 def _ts(answer: dict[str, Any]) -> str:

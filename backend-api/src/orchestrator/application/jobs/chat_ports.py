@@ -30,6 +30,7 @@ from orchestrator.domain.ports.chat import (
 )
 from orchestrator.domain.ports.clock import Clock
 from orchestrator.domain.ports.crypto import Crypto
+from orchestrator.domain.ports.initiatives import InitiativeRepository
 from orchestrator.domain.ports.repositories import (
     ChatNoticeRepository,
     ChatThreadRepository,
@@ -52,6 +53,8 @@ class ChatPorts:
     notices: ChatNoticeRepository
     projects: ProjectRepository
     repositories: RepositoryRepository
+    #: Read to tell an initiative's build Run from its spec and merge Runs.
+    initiatives: InitiativeRepository
 
 
 @dataclass(frozen=True)
@@ -102,6 +105,9 @@ class RateLimitWatch:
         trusted_suffix: str = "",
     ) -> None:
         self._watched(lambda: self._chat.reply(thread, text, mentions, trusted_suffix))
+
+    def react(self, thread: ThreadRef, emoji: str) -> None:
+        self._watched(lambda: self._chat.react(thread, emoji))
 
     def rendered_length(
         self, text: str, mentions: Sequence[ChatUser] = (), trusted_suffix: str = ""

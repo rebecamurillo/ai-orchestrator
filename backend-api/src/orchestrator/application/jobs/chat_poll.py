@@ -3,9 +3,9 @@
 One fire: sweep the stale `posting` rows and the interrupted or stranded notices (4-2), close
 every open thread whose stop has ended, whatever its Project's channel (4-2), then, for each
 Project with a channel, decrypt its token, open the channel once through
-`ChatChannelFactory`, and run the passes in order: post, remind, accept notice, read (4-3),
-closing notice and watch (4-2). A channel that cannot be opened still claims its due stops,
-as `failed`, and skips the rest.
+`ChatChannelFactory`, and run the passes in order: post, build started (2026-12-18), remind,
+accept notice, read (4-3), closing notice and watch (4-2). A channel that cannot be opened
+still claims its due stops, as `failed`, and skips the rest.
 
 **Rate limits** (4-2 review, lead ruling 2026-11-03). The opened channel is wrapped in a
 `RateLimitWatch`: once any call for the Project is refused with `ChatRateLimited`, every
@@ -27,6 +27,7 @@ from typing import Final
 
 import structlog
 
+from orchestrator.application.jobs.chat_build import post_builds
 from orchestrator.application.jobs.chat_close import (
     close_threads,
     post_close_notices,
@@ -111,6 +112,8 @@ def _poll_project(ports: ChatPollPorts, crypto: Crypto, channel: ProjectChannel)
         return
     chat = RateLimitWatch(opened.chat)
     post_stops(ports, replace(opened, chat=chat))
+    if not chat.rate_limited:
+        post_builds(ports, channel, chat, opened.token)
     if not chat.rate_limited:
         remind_threads(ports, channel, chat)
     if not chat.rate_limited:

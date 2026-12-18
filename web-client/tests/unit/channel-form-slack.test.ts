@@ -152,9 +152,12 @@ describe('the form', () => {
   it('states what a Slack bot needs, only for a Slack channel', async () => {
     await mount(SLACK);
     expect(screen.getByTestId('channel-slack-note').textContent).toBe(SLACK_NOTE);
+    // Revised under hard rule 1(b), owner approval 2026-12-17/18 (chat demo, change 2): the
+    // closed thread's ✅ needs reactions:write, so the note names it.
     expect(SLACK_NOTE).toBe(
       'the bot must be an internal Slack app, invited to the channel, with scopes chat:write, ' +
-        'channels:history and channels:read (groups:history and groups:read for a private channel)',
+        'channels:history, channels:read and reactions:write (groups:history and groups:read ' +
+        'for a private channel)',
     );
     choose('mattermost');
     expect(screen.queryByTestId('channel-slack-note')).toBeNull();

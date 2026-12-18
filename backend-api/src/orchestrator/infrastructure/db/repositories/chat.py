@@ -10,7 +10,8 @@ re-reads the row, as `runs.py::get_for_update` does.
 `list_watched` join the Run for its Project, and `list_watched` is cut at its `limit` there.
 
 `unposted_accepts` is an anti-join: every `senior_accept` on the Project's Runs at or after
-`since` with no `chat_notice` row, with no filter on the Run's status.
+`since` with no `chat_notice` row, with no filter on the Run's status. `unposted_builds` is
+the same shape over `chat_build_notice`: the Project's started, live initiative Runs.
 """
 
 from __future__ import annotations
@@ -23,22 +24,31 @@ from sqlalchemy import exists, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from orchestrator.domain.entities.chat_thread import (
+    ChatBuildNotice,
     ChatNotice,
     ChatThread,
     ChatThreadState,
     NoticeState,
 )
 from orchestrator.domain.entities.gate_record import GateRecord
+from orchestrator.domain.entities.run import Run
 from orchestrator.domain.ports.chat import ChatProvider
 from orchestrator.domain.statuses import ParkKind
-from orchestrator.infrastructure.db.models.chat import ChatNoticeRow, ChatThreadRow
+from orchestrator.infrastructure.db.models.chat import (
+    ChatBuildNoticeRow,
+    ChatNoticeRow,
+    ChatThreadRow,
+)
 from orchestrator.infrastructure.db.models.run import GateRecordRow, RunRow
 from orchestrator.infrastructure.db.repositories.gate_records import to_entity as to_record
+from orchestrator.infrastructure.db.repositories.runs import to_entity as to_run
 
 if TYPE_CHECKING:  # pragma: no cover — typing only
     from sqlalchemy.orm import Session
 
 ACCEPT_EVENT = "senior_accept"
+#: The Run statuses whose build may still get its `Build started` line.
+LIVE = ("queued", "running", "needs_you")
 
 
 def thread_values(thread: ChatThread) -> dict[str, Any]:
@@ -230,5 +240,36 @@ class SQLAlchemyChatNoticeRepository:
         self._session.execute(
             update(ChatNoticeRow)
             .where(ChatNoticeRow.gate_record_id == gate_record_id)
+            .values(error=error)
+        )
+
+    def add_build(self, notice: ChatBuildNotice) -> bool:
+        statement = (
+            insert(ChatBuildNoticeRow.__table__)
+            .values(run_id=notice.run_id, created_at=notice.created_at, error=notice.error)
+            .on_conflict_do_nothing()
+        )
+        result = self._session.execute(statement)
+        return bool(result.rowcount == 1)
+
+    def unposted_builds(self, project_id: UUID, since: datetime) -> list[Run]:
+        claimed = exists().where(ChatBuildNoticeRow.run_id == RunRow.id)
+        statement = (
+            select(RunRow)
+            .where(
+                RunRow.project_id == project_id,
+                RunRow.initiative_id.is_not(None),
+                RunRow.started_at >= since,
+                RunRow.status.in_(LIVE),
+                ~claimed,
+            )
+            .order_by(RunRow.started_at, RunRow.id)
+        )
+        return [to_run(row) for row in self._session.scalars(statement).all()]
+
+    def set_build_error(self, run_id: UUID, error: str) -> None:
+        self._session.execute(
+            update(ChatBuildNoticeRow)
+            .where(ChatBuildNoticeRow.run_id == run_id)
             .values(error=error)
         )

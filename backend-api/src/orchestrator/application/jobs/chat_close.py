@@ -13,7 +13,10 @@ protocol, claim (`sending`, committed) then reply with no unit of work open and 
 then record (`posted` or `failed`) only while it is still `sending`. A thread off the opened
 channel is failed at the claim and nothing is posted. At most `WATCH_READS_PER_FIRE` are sent
 per Project per fire, and the first `ChatError` ends the pass: the rest stay `due`, never
-sent, so a later post is not a repost. Nothing is reposted (hard rule 7).
+sent, so a later post is not a repost. Nothing is reposted (hard rule 7). A posted notice
+puts ✅ on the root, by the fire that holds the claim, so overlapping fires react once; a
+failed reaction is only logged. When the stop ended by a signal that resumed work and the
+Run is still live, the notice says where it runs again (owner approval, 2026-12-17/18).
 
 **Sweep.** At the start of each fire, a notice field still `sending` from before this process
 started, or older than `POSTING_STALE_MINUTES`, is failed, each field on its own claim time;
@@ -32,24 +35,32 @@ from typing import Final, Literal
 
 import structlog
 
-from orchestrator.application.jobs.chat_ports import ChatPollPorts, error_class
+from orchestrator.application.jobs.chat_build import is_build_run
+from orchestrator.application.jobs.chat_facts import epic_of
+from orchestrator.application.jobs.chat_ports import ChatPollPorts, ChatPorts, error_class
 from orchestrator.application.jobs.chat_post import POSTING_STALE_MINUTES
 from orchestrator.application.rules.chat_close import (
+    CLOSED_REACTION,
     WATCH_READS_PER_FIRE,
+    Ending,
+    Resume,
     close_line,
     ending_record,
+    running_again,
     stop_ended,
 )
 from orchestrator.application.rules.chat_message import ChatPost, run_link
 from orchestrator.application.use_cases.chat_reply import ReplyPorts, close_thread
 from orchestrator.domain.entities.chat_thread import ChatThread, NoticeState
 from orchestrator.domain.entities.project_channel import ProjectChannel
+from orchestrator.domain.entities.run import Run
 from orchestrator.domain.ports.chat import ChatChannel, ChatError, ThreadRef
 
 log = structlog.get_logger(__name__)
 
 ABANDONED: Final = "chat close notice abandoned"
 FAILED: Final = "chat close notice failed"
+REACT_FAILED: Final = "chat close reaction failed"
 SWEEP_FAILED: Final = "chat notice sweep failed"
 
 _Sent = Literal["posted", "failed", "rate_limited", "skipped"]
@@ -159,7 +170,19 @@ def _notice_one(
         record_notice(ports, thread, "close_notice", "failed", error_class(error))
         return "failed"
     record_notice(ports, thread, "close_notice", "posted", None)
+    _mark_closed(chat, ref, thread)
     return "posted"
+
+
+def _mark_closed(chat: ChatChannel, ref: str, thread: ChatThread) -> None:
+    """✅ on the root, once: only the fire holding this notice's claim gets here. Best-effort:
+    a failure is logged and never retried (hard rule 7), and the close stands."""
+    try:
+        chat.react(ThreadRef(id=ref), CLOSED_REACTION)
+    except Exception as error:
+        log.warning(REACT_FAILED, **ids(thread), error_class=error_class(error))
+        return
+    log.info("chat thread marked closed", **ids(thread))
 
 
 def guarded(write: Callable[[], None], event: str, thread: ChatThread) -> None:
@@ -198,12 +221,23 @@ def _claim_notice(
             current.park_seq,
             run_link(ports.public_base_url, run.id),
             measure=lambda draft: chat.rendered_length(draft.text, (), draft.suffix),
+            resumed=running_again(ending, run.status, _resume(store, run, ending)),
         )
         store.threads.update(
             replace(current, close_notice="sending", close_notice_at=now, updated_at=now)
         )
         store.writers.uow.commit()
     return current.ref, post
+
+
+def _resume(store: ChatPorts, run: Run, ending: Ending) -> Resume:
+    """The stop's own story and epic, read off its park record's path, and whether the Run
+    is its initiative's build."""
+    path = ending.park.path if ending.park is not None else None
+    if not path or not is_build_run(store, run):
+        return Resume(build=False)
+    row = next((row for row in store.writers.steps.list_for_run(run.id) if row.path == path), None)
+    return Resume(build=True, story=row.story_id if row is not None else None, epic=epic_of(path))
 
 
 def record_notice(

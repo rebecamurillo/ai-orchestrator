@@ -68,3 +68,13 @@ class ChatNotice:
     run_id: UUID
     created_at: datetime
     error: str | None = None
+
+
+@dataclass(frozen=True)
+class ChatBuildNotice:
+    """The claim on posting one initiative build Run's `Build started` line to the channel:
+    once per Run, never reposted, a failed post keeping its `error`."""
+
+    run_id: UUID
+    created_at: datetime
+    error: str | None = None
