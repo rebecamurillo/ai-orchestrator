@@ -85,18 +85,23 @@ def a_thread(**overrides: Any) -> ChatThread:
 
 
 class RecordingSession:
-    """Records every statement, answers `rowcount` and `scalars` from what a test set."""
+    """Records every statement, answers `execute` and `scalars` from what a test set.
 
-    def __init__(self, rowcount: int = 1, rows: list[Any] | None = None) -> None:
+    An insert's result returns one row when `written`, none otherwise, and always reports
+    `rowcount` -1, as psycopg 3 did on 1.0.0-beta.10: a claim must read its RETURNING row
+    (operator fix, 2026-12-20, chat claims never posted)."""
+
+    def __init__(self, written: bool = True, rows: list[Any] | None = None) -> None:
         self.executed: list[Any] = []
-        self.rowcount = rowcount
+        self.written = written
         self.rows = rows or []
         self.got: list[tuple[type, Any]] = []
         self.flushed = 0
 
     def execute(self, statement: Any) -> SimpleNamespace:
         self.executed.append(statement)
-        return SimpleNamespace(rowcount=self.rowcount)
+        row = (new_id(),) if self.written else None
+        return SimpleNamespace(rowcount=-1, first=lambda: row)
 
     def scalars(self, statement: Any) -> SimpleNamespace:
         self.executed.append(statement)
@@ -289,7 +294,8 @@ def test_the_adapters_satisfy_their_ports() -> None:
 
 
 def test_add_is_one_insert_that_does_nothing_on_any_conflict() -> None:
-    session = RecordingSession(rowcount=1)
+    # Revised 2026-12-20 (operator fix, chat claims never posted): the insert returns its key.
+    session = RecordingSession(written=True)
     thread = a_thread()
 
     assert threads(session).add(thread) is True
@@ -297,12 +303,12 @@ def test_add_is_one_insert_that_does_nothing_on_any_conflict() -> None:
     (statement,) = session.executed
     text, params = sql(statement)
     assert text.startswith("INSERT INTO chat_thread ")
-    assert text.endswith("ON CONFLICT DO NOTHING")
+    assert text.endswith("ON CONFLICT DO NOTHING RETURNING chat_thread.id")
     assert params == thread_values(thread)
 
 
 def test_add_answers_false_when_the_insert_wrote_no_row() -> None:
-    assert threads(RecordingSession(rowcount=0)).add(a_thread()) is False
+    assert threads(RecordingSession(written=False)).add(a_thread()) is False
 
 
 def test_a_row_reads_back_as_the_thread_it_was_built_from() -> None:
@@ -385,15 +391,16 @@ def test_update_writes_every_column_but_the_key_by_id() -> None:
 
 
 def test_a_notice_claim_is_one_insert_that_does_nothing_on_conflict() -> None:
-    session = RecordingSession(rowcount=1)
+    # Revised 2026-12-20 (operator fix, chat claims never posted): the insert returns its key.
+    session = RecordingSession(written=True)
     notice = ChatNotice(gate_record_id=new_id(), run_id=new_id(), created_at=AT)
 
     assert notices(session).add(notice) is True
-    assert notices(RecordingSession(rowcount=0)).add(notice) is False
+    assert notices(RecordingSession(written=False)).add(notice) is False
 
     text, params = sql(session.executed[0])
     assert text.startswith("INSERT INTO chat_notice ")
-    assert text.endswith("ON CONFLICT DO NOTHING")
+    assert text.endswith("ON CONFLICT DO NOTHING RETURNING chat_notice.gate_record_id")
     assert params == {
         "gate_record_id": notice.gate_record_id,
         "run_id": notice.run_id,

@@ -320,6 +320,26 @@ def test_a_claim_that_loses_the_insert_posts_nothing() -> None:
     assert world.chat.posts == []
 
 
+def test_a_claim_that_loses_the_insert_is_logged_with_its_ids_only() -> None:
+    world = World()
+    world.add_channel()
+    run = world.add_run()
+    world.threads.add = lambda thread: False  # type: ignore[method-assign]
+
+    with capture_logs() as logs:
+        world.poll()
+
+    lost = [line for line in logs if line["event"] == "chat thread claim lost"]
+    assert lost == [
+        {
+            "event": "chat thread claim lost",
+            "log_level": "info",
+            "run_id": str(run.id),
+            "park_seq": run.park_seq,
+        }
+    ]
+
+
 def test_a_claim_that_raises_is_logged_and_the_next_run_still_posts() -> None:
     world = World()
     world.add_channel()

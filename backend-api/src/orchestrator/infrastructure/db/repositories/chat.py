@@ -2,9 +2,10 @@
 
 They mirror `tests/unit/fakes/chat_thread.py`. Each `add` is one `INSERT … ON CONFLICT DO
 NOTHING` with no conflict target, so a taken stop, `ref` or id, or an already claimed
-record, writes nothing and answers `False` (`rowcount` is 1 only for a row written): that is
-what keeps two overlapping fires from both posting. `get_for_update` takes a row lock and
-re-reads the row, as `runs.py::get_for_update` does.
+record, writes nothing and answers `False`: that is what keeps two overlapping fires from both
+posting. The answer is the `RETURNING` row, never `rowcount`, which psycopg 3 reported as -1
+for a row it had written (1.0.0-beta.10), so no claim was ever won. `get_for_update` takes a
+row lock and re-reads the row, as `runs.py::get_for_update` does.
 
 4-2's three notice lists hold every filter in the query: `list_notices_due` and
 `list_watched` join the Run for its Project, and `list_watched` is cut at its `limit` there.
@@ -108,10 +109,12 @@ class SQLAlchemyChatThreadRepository:
 
     def add(self, thread: ChatThread) -> bool:
         statement = (
-            insert(ChatThreadRow.__table__).values(**thread_values(thread)).on_conflict_do_nothing()
+            insert(ChatThreadRow.__table__)
+            .values(**thread_values(thread))
+            .on_conflict_do_nothing()
+            .returning(ChatThreadRow.__table__.c.id)
         )
-        result = self._session.execute(statement)
-        return bool(result.rowcount == 1)
+        return self._session.execute(statement).first() is not None
 
     def get(self, thread_id: UUID) -> ChatThread | None:
         row = self._session.get(ChatThreadRow, thread_id)
@@ -217,9 +220,9 @@ class SQLAlchemyChatNoticeRepository:
                 error=notice.error,
             )
             .on_conflict_do_nothing()
+            .returning(ChatNoticeRow.__table__.c.gate_record_id)
         )
-        result = self._session.execute(statement)
-        return bool(result.rowcount == 1)
+        return self._session.execute(statement).first() is not None
 
     def unposted_accepts(self, project_id: UUID, since: datetime) -> list[GateRecord]:
         claimed = exists().where(ChatNoticeRow.gate_record_id == GateRecordRow.id)
@@ -248,9 +251,9 @@ class SQLAlchemyChatNoticeRepository:
             insert(ChatBuildNoticeRow.__table__)
             .values(run_id=notice.run_id, created_at=notice.created_at, error=notice.error)
             .on_conflict_do_nothing()
+            .returning(ChatBuildNoticeRow.__table__.c.run_id)
         )
-        result = self._session.execute(statement)
-        return bool(result.rowcount == 1)
+        return self._session.execute(statement).first() is not None
 
     def unposted_builds(self, project_id: UUID, since: datetime) -> list[Run]:
         claimed = exists().where(ChatBuildNoticeRow.run_id == RunRow.id)
