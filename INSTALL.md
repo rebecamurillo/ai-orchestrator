@@ -28,7 +28,7 @@ flowchart LR
     api --> db
   end
   subgraph githost["Git host"]
-    hub["Hub repository<br/>package/, agents/, initiatives/"]
+    hub["Hub repository<br/>package/, initiatives/"]
     code["Code repositories"]
   end
   you["Operator, in a browser"]
@@ -78,8 +78,8 @@ What you change to fit the orchestrator to your work, and where each change is s
 | What | Where it lives | How it reaches the instance |
 | --- | --- | --- |
 | Instance configuration (secrets, ports, concurrency, gateway) | `.env` beside the compose file | read when a container is created: `./install.sh start`, or a redeploy (§2); `docker compose restart` keeps the old values |
-| Initiative package: the spec and merge templates, the step order, the gate words | the hub repository, a folder such as `package/` with `package.yaml` | `install_package` over MCP (`PUT /api/v1/projects/{id}/package`) reads it from git at a branch and stores it in the database; guide page `initiatives/package` |
-| Personas and procedure text the package's conversations name | the hub repository (`agents/`, the package's procedure files) | referenced by path; the agent reads them from the Run's checkout of the hub, so a change reaches a Run once it is pushed on the branch that Run checks out |
+| Initiative package: the spec, merge and build templates, the step order, the gate words | the hub repository, the folder `package/` with `package.yaml`; the release ships a default one as `package/` in the deploy folder, which you copy there ([§8](#from-install-to-your-first-initiative)) | `install_package` over MCP (`PUT /api/v1/projects/{id}/package`) reads it from git at a branch and stores every template in the database; guide page `initiatives/package` |
+| Personas and procedure text the package's conversations name | the hub repository: in the default package, `package/agents/` and `package/procedure/` | referenced by path; the agent reads them from the Run's checkout of the hub, so a change reaches a Run once it is pushed on the branch that Run checks out |
 | Your own workflow templates | the database | `save_template` over MCP or the `/templates` page (no server access needed); or a `*.yaml` file in the server's `./templates` folder, loaded at start and by `reload_templates` (`deploy/templates/README.md`) |
 | A repository's install, test and quality commands, frozen test files | the Repository registration | the Repository form or `add_repository` (§5) |
 | Scripts that prepare the agent's home (skills, agents, prompts) | the server's `setup/*.sh` beside the compose file | run by the setup step (guide page `host/setup-and-bmad`) |
@@ -96,7 +96,7 @@ What you change to fit the orchestrator to your work, and where each change is s
 | [5. Register a project and a repository](#5-register-a-project-and-a-repository) | a Project, a Repository with its own verify commands, a green clone check | 10 min |
 | [6. Prove the pipeline](#6-prove-the-pipeline) | `agent-smoke` and the first-run demo at `done` | 15 min |
 | [7. Connect a project's agents](#7-connect-a-projects-agents-mcp-and-http) | Claude Code / Codex / OpenCode in your project drive the instance | 5 min |
-| [8. The hub pattern](#8-the-hub-pattern-a-planning-repository-with-submodules) | one planning repository whose submodules are the code repositories | — |
+| [8. The hub pattern](#8-the-hub-pattern-a-planning-repository-with-submodules) | one planning repository whose submodules are the code repositories; [the default package installed and a first initiative](#from-install-to-your-first-initiative) | 20 min, then the conversations |
 | [9. Day 2](#9-day-2) | doctor, logs, backup, upgrade, rollback, uninstall | — |
 | [10. Exposure and trust](#10-exposure-and-trust) | what the one token can do, before you open a port | — |
 
@@ -142,7 +142,8 @@ cd ai-orchestrator
 `kit bootstrap` writes the folder `ai-orchestrator/`: `install.sh`, `docker-compose.yml`,
 `release.env` (the release's pins), `.env.example` (the configuration contract), `README.md`
 (the deploy reference), `product-files.json`, `kit/` (the bootstrap and MCP templates the
-instance serves), `setup/`, `bmad/`, `templates/shipped/` and a `VERSION`.
+instance serves), `setup/`, `bmad/`, `templates/shipped/`, `package/` (the default initiative
+package, a reference copy for your hub, §8) and a `VERSION`.
 
 `./install.sh` asks two things — the GitHub token, and optionally the gateway and tracing
 values (blank keeps both off) — then logs Docker in, writes `.env` with generated secrets,
@@ -681,7 +682,7 @@ flowchart TD
   round --> intake
   gate -->|"pass"| merge["merge Run: the spec branch into the hub's default branch"]
   merge --> build
-  subgraph build["build Run: staged-initiative-hub"]
+  subgraph build["build Run: the package's build template"]
     epic["each epic, in the member repository it names"] --> story["each story"]
     story --> plan["plan session"]
     plan --> implement["implement session"]
@@ -690,14 +691,86 @@ flowchart TD
 ```
 
 Each conversation waits for you and closes only on your word; the gate's `fail` starts a new
-round of only the steps it names (the arrow to intake stands for the first of them). The spec
-and merge workflows come from the package in the hub, not from the image: the image ships
-`staged-initiative-hub` and `staged-initiative-repo` for the build, and no default package.
-Without a package, an initiative's spec folder is written by hand or by your own agent and
-the build is launched as in §6.
+round of only the steps it names (the arrow to intake stands for the first of them). All three
+workflows come from the package in the hub, and the release ships a default package (below).
+Its build is the rows of the image's `staged-initiative-hub` without the stop between epics: a
+blocked agent, a failed verify or a rejected retrospective still stops it, and its last step is
+the compare link of `feat/<slug>`. A package may name a shipped template as its build instead.
+Without a package, an initiative's spec folder is written by hand or by your own agent and the
+build is launched as in §6.
 
 A plain repository without submodules uses `staged-initiative-repo` with the same initiative
 folder layout; nothing else changes.
+
+### From install to your first initiative
+
+What an installed instance needs before its first initiative, in order. The hub is a git
+repository of yours on the same host as the code (the instance's `GITHUB_TOKEN` must clone and
+push both), with each code repository added as a submodule under `repos/`. The build's own
+skills (`staged-plan`, `staged-implement`, `staged-review`, `spec-gate`, `senior-consult`) ship
+in the image and are installed at every backend start; the two BMAD skills its end-of-epic
+steps call (`bmad-qa-generate-e2e-tests`, `bmad-retrospective`) need the setup step to have run
+before the first build — `./install.sh` runs it (§2a), a compose-only platform runs it by hand
+(§2b step 7). `GET /api/v1/version` reports `bmad_installed`.
+
+```mermaid
+sequenceDiagram
+  actor Op as Operator
+  participant Hub as Hub repository
+  participant Ag as Your agent (MCP)
+  participant Inst as Instance
+  Op->>Hub: 1. Copy package/ from the image, set its name
+  Op->>Hub: 2. Commit and push to the default branch
+  Ag->>Inst: 3. add_repository (the hub), check_clone
+  Ag->>Inst: 4. install_package {repository_id, path: package, ref: main}
+  Inst->>Hub: reads package/ at main, stores the templates
+  Ag->>Inst: 5. set_run_defaults (your budget, model, harness)
+  Ag->>Inst: 6. create_initiative {project_id, name, first_message}
+  Inst->>Hub: branch spec/<slug>
+  loop each conversation: intake, product, ux, tech
+    Inst-->>Ag: wait_initiative: your_turn
+    Ag->>Op: the persona's question, when the answer is yours
+    Ag->>Inst: post_session_message
+  end
+  Inst->>Hub: gate, merge into main, build on feat/<slug>
+```
+
+1. **Copy the package into the hub.** It comes out of the image you run, like the deploy
+   folder; from the hub's root:
+
+   ```bash
+   docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.11 kit bootstrap \
+     | tar x --strip-components=1 ai-orchestrator/package
+   ```
+
+   With the deploy folder already on the machine, `cp -R <deploy folder>/package package` does
+   the same. The folder must sit at `package/`: its templates name the personas and the
+   procedure as `package/agents/…` and `package/procedure/…`.
+2. **Name it, commit, push.** The one edit: `name: acme` in `package/package.yaml` becomes
+   your own short name. Then `git add package && git commit && git push` on
+   the hub's default branch. `package/README.md` lists what else you may change.
+3. **Register the hub** as a Repository of the Project (§5, or `add_repository`), and run its
+   clone check. The hub's own install, test and quality commands may stay blank: each epic
+   carries its member's commands in `epics.yaml`.
+4. **Install the package**: `install_package` with
+   `{"repository_id": "<the hub's id>", "path": "package", "ref": "main"}`. A refusal lists each
+   file and reason, and stores nothing. `read_package` shows what was stored: the three
+   templates as `<name>.initiative-1-spec`, `<name>.initiative-2-merge` and
+   `<name>.initiative-3-build-auto`, each at the version this install stored.
+5. **Set the run defaults**: `set_run_defaults` with all five keys. `default_budget_usd` is the
+   budget of each Run of an initiative, and it is your number: your agent carries it unchanged
+   and never invents or raises it. `default_model` runs the conversations, the gate and the
+   build's plan, implement and review sessions; `default_harness` is `claude`, `codex` or `local`;
+   `default_senior_model` and `default_autonomy` may be `null`.
+6. **Create the initiative**: `create_initiative` with `{project_id, name, first_message}`, or
+   the web UI's new-initiative page. `name` becomes the slug of `spec/<slug>`; `first_message`
+   is the intake persona's first turn.
+7. **Hold the conversations.** Each step waits for an answer on the initiative's page, or
+   through your agent (`wait_initiative`, `get_session`, `post_session_message`; guide page
+   `initiatives/drive`). A step closes on your word together with its file's done word. After
+   the tech step, the gate runs; a `fail` opens the steps it names again, a `pass` merges the
+   spec into the hub's default branch and starts the build on `feat/<slug>`, which you
+   supervise like any Run (guide pages `initiatives/run` and `runs/parks`).
 
 ## 9. Day 2
 

@@ -172,7 +172,10 @@ human reads. [`INSTALL.md` § 7](INSTALL.md#7-connect-a-projects-agents-mcp-and-
 ## The shipped workflows, and yours
 
 Five files ship in [`templates/`](templates/); they are my process, and every one is meant
-to be copied and changed.
+to be copied and changed. Beside them, the release ships a default initiative package
+([`deploy/package/`](deploy/package/README.md)): the spec conversations, the merge and the
+build of an initiative, three templates copied into your hub and installed from there
+([`INSTALL.md` § 8](INSTALL.md#from-install-to-your-first-initiative)).
 
 | Workflow | What it does |
 | --- | --- |
