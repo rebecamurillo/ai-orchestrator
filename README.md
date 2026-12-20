@@ -200,7 +200,9 @@ token that logs in. From there: authenticate a harness, create a Project, regist
 Repository with its own verify commands, run the clone check, run `repo-init` if the
 repository is new to the method, then `agent-smoke`, then a first real Run from
 `/workflows/new` with a budget. Every step, with the optional LLM gateway and tracing, is
-[`INSTALL.md`](INSTALL.md).
+[`INSTALL.md`](INSTALL.md). On a compose-only platform (Dokploy, Coolify, Portainer), where no
+script runs, `deploy/docker-compose.yml` starts with a `.env` of five secrets:
+[`INSTALL.md` § 2b](INSTALL.md#2b-a-compose-only-platform-dokploy-coolify-portainer).
 
 ![New workflow: the template's inputs on the left, the pre-flight and the planned steps on the right](docs/images/new-workflow.jpg)
 

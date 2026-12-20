@@ -241,8 +241,15 @@ building and pushing. `DEPLOY.md` §4 holds the reasons, this is the checklist.
    - `contracts/openapi.json` (`info.version`; `make openapi` regenerates it)
    - `backend-api/uv.lock` — the `orchestrator` package entry, in PEP 440 form
      (`1.0.0b3`); `cd backend-api && uv lock --check` proves it
-   - the two `image:` tags in `deploy/docker-compose.yml`, set to `VERSION`
-   - `deploy/release.env` — its pins reviewed
+   - the three `image:` tags in `deploy/docker-compose.yml` (backend-api, web-client and the
+     `setup` service, which runs the backend image), set to `VERSION`
+   - `deploy/release.env` — its pins reviewed. A compose-only install reads no `release.env`
+     and runs on the defaults of `scripts/harness/*.sh` and `infrastructure/settings.py`;
+     `make test` (settings against `.env.example` against `release.env`) and `make test-deploy`
+     (the scripts against `release.env`) fail when they differ
+   - the literal tag in the install commands of `INSTALL.md`, `README.md` and
+     `guide/host/install.md`; `python3 scripts/check_guide.py --write` copies the guide page
+     into `deploy/README.md`
 2. **Pull request, CI green, merge.** The merge commit on `main` gets its own `ci.yml` run;
    wait for it to succeed. `release.yml` refuses a tag on a commit with no successful
    `ci.yml` run for that exact SHA. Run `make test-deploy` locally before tagging (its

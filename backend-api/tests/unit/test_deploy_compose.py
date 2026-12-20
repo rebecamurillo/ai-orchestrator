@@ -12,9 +12,10 @@ What is asserted, and why each is worth a test rather than a review comment:
 - **The images are the GHCR names the release workflow pushes, at a literal version tag.**
   No `IMAGE_TAG` interpolation (story 5, epic 2, orchestrator-deploy-folder, 2026-11-11,
   AD-20 amended); that the tag equals `VERSION` is a deployment test.
-- **AD-5 unchanged**: the web-client still receives exactly four variables; the backend
-  still reads the whole contract, now `required: true` because there is no application
-  fallback that names missing fields better than an absent file does.
+- **AD-5 unchanged**: the web-client still receives exactly five variables; the backend
+  still reads the whole contract, `.env` `required: true` because there is no application
+  fallback that names missing fields better than an absent file does; `release.env` is
+  optional and `DATABASE_URL` is derived when unset (Operator, 2026-12-20).
 - **postgres publishes no port.** The consumer machine's own 5432 is not this stack's to
   take (hard rule 9's spirit); nothing outside the compose network needs the database.
 - **The application ports bind `${BIND_ADDRESS:-127.0.0.1}`.** Loopback by default; the
@@ -141,7 +142,11 @@ def test_the_backend_reads_the_whole_contract_and_requires_it() -> None:
     # story 5 (epic 2, orchestrator-deploy-folder), 2026-11-11: release.env, then .env
     assert "- path: release.env" in body
     assert body.index("- path: release.env") < body.index("- path: .env")
-    assert len(re.findall(r"required: true", body)) == len(("release.env", ".env"))
+    # Operator, 2026-12-20, asked for a compose file that works everywhere with `.env` alone:
+    # `.env` stays required, `release.env` is read when present.
+    assert re.search(r"- path: release\.env\n\s+required: false\n", body)
+    assert re.search(r"- path: \.env\n\s+required: true\n", body)
+    assert len(re.findall(r"required: true", body)) == len((".env",))
 
 
 def test_the_web_client_reads_no_env_file() -> None:
@@ -187,6 +192,47 @@ DEPLOY_REQUIRED = frozenset(
 #: `${ROOT_TEMPLATES:-}` is deliberately empty — the web-client's own default list.
 EMPTY_DEFAULT = frozenset({"ROOT_TEMPLATES"})
 
+#: Defaults built from other variables: `DATABASE_URL` is derived from `POSTGRES_PASSWORD`
+#: when unset, so `.env` alone starts the stack (the Operator's request of 2026-12-20);
+#: checked rendered, in the tests below the literal one.
+DERIVED_DEFAULT = frozenset({"DATABASE_URL"})
+
+_REFERENCE = re.compile(r"\$\{([A-Z][A-Z0-9_]*)(?::([-?]))?")
+
+
+def _interpolate(text: str, env: dict[str, str]) -> str:
+    """Compose's `${VAR}`, `${VAR:-default}` and `${VAR:?message}`, nested, for a set `env`."""
+    out: list[str] = []
+    i = 0
+    while i < len(text):
+        match = _REFERENCE.match(text, i)
+        if not match:
+            out.append(text[i])
+            i += 1
+            continue
+        name, operator = match.group(1), match.group(2)
+        depth, j = 1, match.end()
+        while depth:
+            if text.startswith("${", j):
+                depth, j = depth + 1, j + 2
+                continue
+            depth -= text[j] == "}"
+            j += 1
+        tail = text[match.end() : j - 1]
+        value = env.get(name, "")
+        if not value and operator == "-":
+            value = _interpolate(tail, env)
+        assert value or operator == "-", f"{name} is unset and refuses: {tail}"
+        out.append(value)
+        i = j
+    return "".join(out)
+
+
+def _backend_database_url_line() -> str:
+    lines = [line for line in service("backend-api").splitlines() if "DATABASE_URL:" in line]
+    assert len(lines) == 1, lines
+    return lines[0].split("DATABASE_URL:", 1)[1].strip()
+
 
 def test_the_required_set_is_exactly_the_stack_secrets() -> None:
     assert set(REQUIRED) == set(DEPLOY_REQUIRED)
@@ -204,7 +250,13 @@ def test_every_reference_is_one_tier_or_the_other() -> None:
 def test_every_default_is_the_value_the_consumer_contract_declares() -> None:
     """A consumer with a minimal `.env` must get the stack `deploy/.env.example` describes."""
     contract = parse_env_example(DEPLOY_ENV_EXAMPLE)
-    checked = {name: value for name, value in DEFAULTS.items() if name not in EMPTY_DEFAULT}
+    # Operator, 2026-12-20: DATABASE_URL's default is derived; the next tests render it
+    assert DERIVED_DEFAULT <= set(DEFAULTS)
+    checked = {
+        name: value
+        for name, value in DEFAULTS.items()
+        if name not in EMPTY_DEFAULT | DERIVED_DEFAULT
+    }
 
     assert checked, "nothing carries a default — the parser is wrong"
     for name, default in sorted(checked.items()):
@@ -212,6 +264,38 @@ def test_every_default_is_the_value_the_consumer_contract_declares() -> None:
         assert default == contract[name], (
             f"{name}: compose {default!r}, contract {contract[name]!r}"
         )
+
+
+# `DATABASE_URL` is derived from `POSTGRES_PASSWORD` when unset (the Operator's request of
+# 2026-12-20, above). The three tests below replace the literal-default check DATABASE_URL
+# had above.
+
+
+def test_an_unset_database_url_is_the_contract_url_built_from_the_postgres_variables() -> None:
+    contract = parse_env_example(DEPLOY_ENV_EXAMPLE)
+    names = ("POSTGRES_USER", "POSTGRES_DB", "POSTGRES_PASSWORD")
+    postgres = {name: contract[name] for name in names}
+
+    assert _interpolate(_backend_database_url_line(), postgres) == contract["DATABASE_URL"]
+    assert _interpolate(_backend_database_url_line(), {"POSTGRES_PASSWORD": "a1b2"}) == (
+        "postgresql+psycopg://orchestrator:a1b2@postgres:5432/orchestrator"
+    )
+
+
+def test_an_explicit_database_url_wins_over_the_derived_one() -> None:
+    """Existing installs carry their own DATABASE_URL in `.env`."""
+    explicit = "postgresql+psycopg://someone:pw@elsewhere:5432/db"
+
+    assert _interpolate(_backend_database_url_line(), {"DATABASE_URL": explicit}) == explicit
+
+
+def test_the_derived_database_url_refuses_without_the_postgres_password() -> None:
+    line = _backend_database_url_line()
+
+    assert line.startswith("${DATABASE_URL:-")
+    assert "${POSTGRES_PASSWORD:?" in line
+    with pytest.raises(AssertionError, match="POSTGRES_PASSWORD is unset"):
+        _interpolate(line, {})
 
 
 @pytest.mark.parametrize("variable", sorted(WEB_CLIENT_SECRETS))
