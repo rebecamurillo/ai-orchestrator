@@ -10,7 +10,7 @@ audience: any
 initiative: stats-area
 phase: 6-projection
 branch: feat/initiative-stats
-flavor: staged-initiative-hub@1
+flavor: initiative-auto-build@1
 autonomy: assisted
 artifacts:
   context: CONTEXT.md

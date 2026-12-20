@@ -41,6 +41,7 @@ with their hashes; every path it does not name is yours.
 | `bmad/install.sh`, `bmad/README.md` | product | the BMAD script and its notes |
 | `setup/README.md`, `setup/examples/copy-folder.sh` | product | the setup notes and an example script |
 | `templates/README.md`, `templates/shipped/*.yaml` | product | the template format and the shipped examples (nothing there loads) |
+| `package/` | product | the default initiative package, a reference copy: copy it into your hub repository (`package/README.md`); nothing here loads |
 | `compose.override.yml` | seed | written only when absent, then yours |
 | `setup/bmad.choice` | seed | `installed` or `removed`; written only when absent, changed by `bmad remove` and `bmad install` |
 | `setup/*.sh` | client | your scripts, run by `setup` |
@@ -342,10 +343,14 @@ reported failed: tell the user, do not edit around it.
 
 Local agent on the host or the user only.
 
-The shipped templates are a starting point, not a fixed part of the product. Five single
+The shipped templates are a starting point, not a fixed part of the product. Six single
 files ship — `staged-initiative-hub` and `staged-initiative-repo` (three agent sessions per
-story: plan, implement, review, each on its own model), `repo-init`, `agent-smoke` and the
-off-menu `harness-readiness` — and none calls another template. The format, with three
+story: plan, implement, review, each on its own model), `initiative-auto-build` (the hub build
+the default initiative package names: the same rows as `staged-initiative-hub`, no stop
+after an epic, a compare link at the end), `repo-init`, `agent-smoke` and the off-menu
+`harness-readiness` — and none calls another template. The default initiative package itself
+is the folder `package/` beside `docker-compose.yml`, a reference copy for your hub repository
+(guide page `initiatives/package`). The format, with three
 working examples, is in `templates/README.md`.
 
 Your own templates live in the folder `./templates` next to `docker-compose.yml`, mounted

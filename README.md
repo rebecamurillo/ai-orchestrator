@@ -171,11 +171,14 @@ human reads. [`INSTALL.md` § 7](INSTALL.md#7-connect-a-projects-agents-mcp-and-
 
 ## The shipped workflows, and yours
 
-Five files ship in [`templates/`](templates/); they are my process, and every one is meant
-to be copied and changed.
+Six files ship in [`templates/`](templates/); they are my process, and every one is meant
+to be copied and changed. Beside them, the release ships a default initiative package
+([`deploy/package/`](deploy/package/README.md)): the spec conversations and the merge that
+lead to the build, copied into your hub ([`INSTALL.md` § 8](INSTALL.md#from-install-to-your-first-initiative)).
 
 | Workflow | What it does |
 | --- | --- |
+| `initiative-auto-build` | the build the default initiative package starts after its merge: `staged-initiative-hub`'s rows, without a stop between epics, ending on the compare link |
 | `staged-initiative-hub` | builds every epic of a planned initiative across several repositories: a hub repository whose `repos/*` submodules are the members, an initiative folder with `epics.yaml` and one spec folder per epic; one Run, one branch name everywhere |
 | `staged-initiative-repo` | the same initiative shape on one plain repository |
 | `repo-init` | brings a repository to the method: installs BMAD (`_bmad/`), generates its `AGENTS.md`, opens it as a pull request |

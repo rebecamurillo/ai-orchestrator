@@ -12,7 +12,9 @@ Never guess a template's inputs and never skip preflight.
    list of what this template takes. Shipped templates are `staged-*`
    (three agent sessions per story: plan, implement, review, each on its own model),
    `staged-initiative-hub` and `staged-initiative-repo`, plus `repo-init` and `agent-smoke`
-   (`harness-readiness` is off the menu). Each is one file that calls no other. They evolve; read them, don't memorize them.
+   (`harness-readiness` is off the menu), and `initiative-auto-build`, the hub build an
+   initiative package starts after its merge (`initiatives/package`). Each is one file that
+   calls no other. They evolve; read them, don't memorize them.
    - **Multi-repo initiative, hub style (the default)**: template `staged-initiative-hub`
      with repository = the hub repo whose
      `repos/*` submodules are the members; inputs include `branch` (the one initiative

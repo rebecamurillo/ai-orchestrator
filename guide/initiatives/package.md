@@ -8,6 +8,19 @@ audience: any
 A Project's initiative procedure is one installed package: a folder of its hub repository that holds
 `package.yaml` and the workflow templates it names. An initiative walks the package's sequence, one Run per workflow.
 
+**The default package.** Every release ships one, in the deploy folder as `package/` (out of the image:
+`kit bootstrap | tar x`, then `ai-orchestrator/package/`). Its sequence is `spec`
+(`templates/interactive-spec.yaml`: intake, product, UX and tech conversations, then the
+gate), `merge` (`templates/merge.yaml`) and `build`, the shipped template
+`initiative-auto-build` by name. `initiative-auto-build` is `staged-initiative-hub` without
+the stop after an epic, with a compare link after the last epic. The folder also holds the
+chain procedure (`procedure/`) and the four personas the conversations name (`agents/`); the
+templates name them as `package/...`, so the folder goes into the hub as `package/`. The one
+edit an install needs is `name` in `package.yaml`: `acme-initiatives` becomes your own name,
+and the templates are stored as `{name}.interactive-spec` and `{name}.merge`. Its
+`README.md` is the walkthrough: copy, rename, commit and push, `install_package`,
+`set_run_defaults`, `create_initiative`.
+
 ## package.yaml
 
 The file has exactly four keys; an unknown or a missing key refuses the install.

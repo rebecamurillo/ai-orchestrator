@@ -1,0 +1,427 @@
+---
+title: The chain, step by step
+---
+
+# The chain, step by step
+
+The per-step contract behind `procedure/spec.md`. One section per step: the BMAD skill, what
+it reads, what it writes, the checks that must hold before the step is closed, and the human
+decision that closes it. The file formats are the instance guide page `spec-folder`; the
+endpoints are the guide page `api`. A step session runs inside the instance and reads a guide
+page as a file: `spec-folder` is `/app/guide/spec-folder.md`.
+
+How the steps map onto the package's spec workflow (`templates/interactive-spec.yaml`):
+
+| Conversation step | Persona | Chain steps | Closes on |
+| --- | --- | --- | --- |
+| `intake` | `agents/intake-router.md` | before step 0: classify and group what the operator brought | `intake.md` `status: final` |
+| `product` | `agents/product-lead.md` | 0 context, 1 research, 2 requirements | `PRD.md` `status: final` |
+| `ux` | `agents/ux-designer.md` | 3 UX | `EXPERIENCE.md` `status: final` or `ui-out-of-scope` |
+| `tech` | `agents/tech-lead.md` | 4 architecture, 5 breakdown, 6 projection | `ARCHITECTURE.md` `status: accepted` |
+| `gate` (an agent row, no conversation) | — | 7 the gate | `gate-result.md` `status: pass` or `fail` |
+
+The conversation step `intake` and chain step 1 are different things: the first sorts the
+request into one initiative, the second researches it when research changes a decision.
+
+Each step ends by writing `INITIATIVE.md`: the new `phase`, the new `artifacts` entry, any
+`decisions` and `open_questions`. The orchestrator commits and pushes the initiative folder on
+`spec/{slug}` after each step closes; a persona never commits, pushes or switches branches.
+
+## Closing a step in the instance
+
+In a conversation step of the spec workflow, the step closes on the operator's word and on the
+step file together: the operator says so in their own words, in any language, and the agent
+confirms in one line, sets the step file's done word and writes the attestation the row's
+close instruction names. Agreement with one point is not a close word.
+
+A message that begins with `[the operator's agent] ` is the operator's own agent speaking for
+them over MCP. Treat it as theirs and answer it as you would answer them; a close word in it
+counts as theirs. The one-line confirmation then records that their agent closed the step.
+The rest is unchanged: without the attestation and the done word nothing closes, whoever sent
+the word.
+
+### `INITIATIVE.md` in the instance
+
+`INITIATIVE.md` is the state file, and every step keeps it current: it is not a protected
+file in any step. The instance stops a step only for a change to `SPEC.md`, `stories.yaml`,
+`epics.yaml` or `AGENTS.md` outside the step's `writes`; "every other anchor stays
+protected" in a step's opening text means those files, never the state file. Its template is
+`procedure/initiative-md.md`; the product step creates it when it is missing. Before a step
+closes, its persona:
+
+- sets `phase` to the chain step it reached;
+- removes from `open_questions` each question this step answered, and only those: the
+  answer is recorded with the question's id and a date in the step's own file (`PRD.md`,
+  `EXPERIENCE.md`, `ARCHITECTURE.md`) or as a `decisions` row, and it is the operator's answer
+  or a verified fact, never a default chosen for them;
+- adds what it could not close.
+
+A step reopened by a gate `fail` does the same before it closes again. The gate does not
+empty `open_questions` itself.
+
+---
+
+## Step 0 — context (`0-context`)
+
+**Skill:** `bmad-project-context` — mandatory here, whatever its menu says about `anytime`.
+
+**Reads:** the hub repository; every member submodule under `repos/*`; each repository's
+`AGENTS.md`, package manifests and CI config; `git` branch state; existing initiative
+folders.
+
+**Writes:** `CONTEXT.md` — per repository: what it is, its stack, its package manager, the
+**verified** install / test / quality-gate command lines, the `AGENTS.md` rules that
+constrain a dispatched agent, and its submodule path in the hub. Plus: the base branch, the
+state of the initiative branch, the ids already used by neighbouring initiative folders,
+and the BMAD-version comparison.
+
+**Checks:**
+
+- Every member a later epic will touch appears with a `workdir` path that exists in the hub.
+- The command lines are copied from the repository's own documentation or scripts, not
+  guessed. They are *candidates* here; step 6 is what proves them.
+- `installation.version` in each member's `_bmad/_config/manifest.yaml` equals the
+  instance's `bmad_version` (the operator reads it with the `version` tool). A mismatch or a
+  missing manifest is resolved before step 6: preflight does not check it, and the BMAD
+  skills a dispatched agent runs are not the ones you authored for. The instance's
+  `repo-init` workflow bootstraps a repository that has none.
+- Where the harness supports subagents: one recon subagent per submodule, each returning a
+  section; the lead merges them.
+
+**Closes on:** the operator confirming the member list, the workdirs and the version verdict.
+
+---
+
+## Step 1 — research (`1-intake`)
+
+**Skill:** `bmad-deep-recon` when a fact about the market, the domain, a technology or a
+competitor decides the shape; `bmad-forge-idea` when the idea itself is unproven and should
+be allowed to die cheaply; **neither** when the idea is already clear — say so and move on
+rather than manufacturing a research step.
+
+**Reads:** the idea as the operator stated it; `intake.md`; `CONTEXT.md`.
+
+**Writes:** `research/` — the recon summary or the forged-idea brief, cited. Nothing else;
+requirements are step 2.
+
+**Checks:**
+
+- The question you are researching is written down before the research runs, and it is a
+  question whose answer changes a decision.
+- `bmad-deep-recon` may hand the operator a prompt to run in their own tool and then process
+  the returned report — that is a legitimate branch, not a failure to research.
+- Research fans out over subagents where supported; the synthesis stays with the lead.
+
+**Closes on:** the operator agreeing the idea is clear enough to write requirements for — or
+dropping it. A dropped idea is recorded with `phase: 1-intake` and the reason in `decisions`;
+the operator then cancels the initiative.
+
+---
+
+## Step 2 — requirements (`2-requirements`)
+
+**Skill:** `bmad-prd`.
+
+**Reads:** the idea, `CONTEXT.md`, `research/`.
+
+**Writes:** `PRD.md` — users, business rules, scope (and what is out of it), acceptance
+criteria, non-functional constraints.
+
+**Checks:**
+
+- Every requirement is observable. "Fast" is not a requirement; a number is.
+- Out-of-scope is stated explicitly. The spec-gate step blocks a Run on a story that
+  implements something the SPEC puts out of scope, so the boundary has to exist here.
+- Anything the operator did not decide goes to `open_questions`, not to a default you chose.
+
+**Closes on:** the operator signing off users, business rules, scope and acceptance.
+
+---
+
+## Step 3 — UX (`3-ux`)
+
+**Skill:** `bmad-ux`. **Only when UI is in scope.** No UI → `EXPERIENCE.md` as one short note
+with `status: ui-out-of-scope`, `artifacts.ux: null`, a `decisions` entry recording the skip,
+then step 4.
+
+**Reads:** `PRD.md`.
+
+**Writes:** `DESIGN.md` (how the product looks), `EXPERIENCE.md` (how it behaves) and
+`mockups/` — committed under the initiative folder, one file per screen, named by the story
+id it serves (`mockups/{story_id}-*.html`).
+
+**Checks:**
+
+- Figma named but the connector unreachable → **stop and ask for it.** Never reconstruct a
+  Figma design from a screenshot or a description: an invented mockup becomes the
+  requirement without anyone deciding it did.
+- No connector and no Figma file → HTML mockups, the default.
+- Every mockup is referenced from the story that implements it, by path, in the story's
+  `description`. A dispatched agent sees the repository and the project context only.
+- The mockups are committed. An attachment in a chat does not reach the agent.
+
+**Closes on:** the operator accepting the mockups, or declaring UI out of scope.
+
+---
+
+## Step 4 — architecture (`4-architecture`)
+
+**Skill:** `bmad-architecture`.
+
+**Reads:** `PRD.md`, `DESIGN.md` and `EXPERIENCE.md`, `CONTEXT.md` (brownfield: the
+architecture ratifies what the repositories already do).
+
+**Writes:** `ARCHITECTURE.md` — the spine: the invariants every epic must hold, the
+decisions with their trade-offs, and what is deliberately left open.
+
+**Checks:**
+
+- The spine is what keeps independently built epics consistent; anything no epic can
+  violate does not belong in it.
+- A decision that contradicts a repository's `AGENTS.md` is a conflict to raise with the
+  operator, not to resolve silently.
+- Validate it (the skill's own validation mode) before closing.
+
+**Closes on:** the operator accepting the invariants and the trade-offs.
+
+---
+
+## Step 5 — breakdown (`5-breakdown`)
+
+**Skill:** `bmad-create-epics-and-stories`.
+
+**Reads:** `PRD.md`, `ARCHITECTURE.md`, `EXPERIENCE.md`.
+
+**Writes:** BMAD's epics and stories, in BMAD's own shape, under `breakdown/`. **This is not
+`epics.yaml`** — the conversion is step 6, and conflating them is how a planning artifact
+ends up dispatched as a contract.
+
+**Checks:**
+
+- One epic maps to one member repository (one `workdir`). An epic that spans two members
+  cannot carry one `install`/`test` pair and must be split.
+- Epic order is execution order: an epic that depends on another comes after it.
+- Every story is independently verifiable by a command that exists.
+- Story ids are planned to be unique and prefix-free across the epic.
+
+**Closes on:** the operator accepting the epic boundaries and the story list.
+
+---
+
+## Step 6 — projection (`6-projection`)
+
+**Skills:** `bmad-spec` once per epic for the `SPEC.md` distillation; the `epics.yaml` and
+`stories.yaml` projection is a mechanical conversion you do by hand against the guide page
+`spec-folder`.
+
+**Reads:** everything above.
+
+**Writes:** `epics.yaml`; per epic `<spec_folder>/SPEC.md` and `<spec_folder>/stories.yaml`;
+`commands_verified` in `INITIATIVE.md`.
+
+### Order of work
+
+1. Choose the `spec_folder` name per epic — a bare folder name, no repeated path.
+2. Write `epics.yaml` with the core fields and the hub fields, list order = execution order.
+3. Per epic: `bmad-spec` over that epic's slice of `PRD.md` + `ARCHITECTURE.md`
+   (+ `EXPERIENCE.md`) → `SPEC.md`; then `stories.yaml` from step 5's stories.
+4. Execute every command. Record every run. Only then is the file final.
+5. Delete any pre-authored file under `<spec_folder>/stories/`.
+
+### Checks on `epics.yaml`
+
+- Top level is a YAML **list**.
+- `id`, `title`, `branch`, `spec_folder` on every entry; `workdir` on every entry (hub).
+- Ids are quoted strings, unique, prefix-free (`"1"` + `"1-a"` is refused; `"1"` + `"10"`
+  is fine).
+- `branch` is the build's initiative branch, `feat/{slug}`, on every entry.
+- `install`, `test`, `quality_gate` are **full** command strings, `cd` included, relative to
+  the hub root. An omitted one plans `skipped · no command` — never an error, never green.
+- The package's build, `initiative-auto-build`, does not stop after an epic: an epic's
+  `done_checkpoint` is not read. A story's `done_checkpoint: true` still stops after that
+  story.
+
+### Checks on `SPEC.md`
+
+- Frontmatter `id`, `title`, `capabilities`; a title heading; a `## Capabilities` section of
+  `CAP-n` entries, each with an observable **success** criterion — a command wherever one
+  exists.
+- No `TBD`, `TODO`, `FIXME`, `???`, no placeholder left from a template, no unresolved
+  `open_questions:` or `assumptions:`. The spec-gate step blocks the Run on each of these.
+- No capability contradicted by a story's scope.
+
+### Checks on `stories.yaml`
+
+- Top level is a YAML list; `id`, `title`, `description` on every entry.
+- The `description` is the complete requirement: the dispatched agent gets it, `SPEC.md`
+  and the project context, nothing else. It admits exactly one implementation.
+- Ids quoted, unique, prefix-free — the story's file is found by the glob `{id}-*.md`.
+- **Contract level, not code level.** A story names the behaviour, the contract it touches
+  (fields, endpoints, events, keys and their source) and its acceptance criteria, each with
+  the name of the test that proves it. It does not cite file line numbers, list existing test
+  cases one by one, or name private helpers: those are decided by the build story and checked
+  by its code review. Every such detail is one more place for the text and the code to
+  disagree at the gate.
+- `spec_checkpoint: true` where a human reviews the planned story before implementation;
+  `done_checkpoint: true` where one reviews the result; `invoke_dev_with` for a per-story
+  instruction that does not belong in the requirement.
+- **No `stories/` directory.** The dev loop writes `stories/{id}-*.md` itself and treats a
+  file with frontmatter `status: done` as finished. A pre-authored `{id}-{slug}.md` without
+  that frontmatter is matched by the glob and halts the loop on every story.
+
+### Command verification
+
+The rule: **no command lands in `epics.yaml` that has not exited 0 in its own `workdir`
+during this step.**
+
+1. The spec Run's checkout of the hub has its submodules initialised; work there.
+2. Per epic, from the hub root, run the exact string: `install`, then `test`, then
+   `quality_gate`. Order matters — `test` without `install` proves nothing about a fresh
+   clone, which is what the build gets.
+3. Append one `commands_verified` entry per run: `{epic, kind, workdir, command, exit,
+   seconds, at}`.
+4. Exit non-zero → **blocker.** Fix the command or the repository, re-run, land only the
+   green string. Do not land it with a caveat; do not drop the field so the row plans
+   `skipped`.
+5. The string that ran is the string that lands. Tidying a command after verifying it
+   un-verifies it.
+6. A deliberate omission is a `decisions` entry with its reason, not a silent gap.
+7. Where subagents are supported: one per workdir, in parallel, each returning exit codes
+   and durations; otherwise sequential.
+
+**Closes on:** every command green and recorded, and the operator seeing the epic/story list
+in its final shape.
+
+---
+
+## Step 7 — the gate (`7-gate`)
+
+**Skills:** `bmad-review`, then the instance's preflight.
+
+**Reads:** the projected files; `INITIATIVE.md`.
+
+**Writes:** `gate-result.md`; `gate: {verdict, checked_at}` and `phase: ready` on PASS in
+`INITIATIVE.md`.
+
+### 1. Review
+
+**Which round this is.** Count the earlier gate rounds on the initiative branch:
+`git log --format=%H --grep="spec gate result" HEAD`. No earlier commit → this is the first
+round. Otherwise the newest one is the *last gate commit*, and its `gate-result.md`
+(`git show <last gate commit>:<initiative folder>/<slug>/gate-result.md`) holds the defects
+the last round named. Everything here reads the local branch; a gate session cannot fetch and
+does not need to.
+
+**First round: full review.** `bmad-review` over every `SPEC.md` and `stories.yaml`. At least
+the adversarial, edge-case and verification-gap lenses; one subagent per lens where
+supported.
+
+**Later rounds: delta review.** The text the last round accepted is not reviewed again.
+1. *Closure check* (one subagent): each defect the last round named is closed, by the diff
+   `git diff <last gate commit> HEAD -- <initiative folder>/<slug>/` or by an operator
+   decision. An unclosed defect keeps its class.
+2. *Diff review* (one subagent, all lenses): only the changed hunks of that diff, plus any
+   other place in the projected files that names an identifier the diff added, renamed or
+   removed (a story id, field, key, endpoint, event or command).
+3. A finding in text the diff did not touch is recorded under **Build carry-overs** (below)
+   and never blocks in a later round, unless it falls in a blocking class.
+
+**Blocking classes.** Only these block the gate, in any round:
+- data loss or corruption;
+- a wrong or missing contract between epics or members (a field, key, endpoint or event one
+  side writes and the other reads differently, or a value with no stated source);
+- security (authentication, authorisation, secrets, injection);
+- a plan that will not run: an `epics.yaml` field the template reads is missing or wrong, a
+  preflight `fail`, a `plan_error`;
+- a command in `epics.yaml` without a green `commands_verified` record;
+- an open question, `TBD` or placeholder left in a projected file.
+
+Every other finding (ordering, wording, an edge case inside one epic, test choice, which
+assertions an existing test keeps) is a **build carry-over**: `gate-result.md` lists it
+under `## Build carry-overs` with the story id, one numbered acceptance criterion and the
+name of the test that proves it. A carry-over that is already in that story's `stories.yaml`
+entry is done. Carry-overs not yet in `stories.yaml` make the verdict `fail` with
+`owners: [tech]`, and the tech step copies them into the named stories verbatim; the next
+round's closure check confirms that, and nothing else about them.
+
+Run every reviewer subagent in the foreground, never in the background, and wait for each to
+return before the next turn. Write `gate-result.md` last, only after every reviewer has
+returned. If a reviewer did not return, write `status: blocked` naming it, never a verdict: a
+reviewer killed at a wait limit leaves no findings, and an old verdict would be read in their
+place.
+
+### 2. Discover the template
+
+The build is the `build` entry of the initiative's frozen sequence: the shipped
+`initiative-auto-build` unless the package was changed. Its `inputs` are the authoritative
+input list. **Never hardcode a version.**
+
+**Without an instance token** (a spec Run's agents hold none; the instance has one operator
+token and it is never handed to an agent): sections 3–4 do not run in this step and are not
+a gate defect. The instance preflights the build itself when the gate passes, before the
+build starts, and a preflight failure parks the build advance for the operator. The gate
+still checks, from the template file it can read (`/app/templates/{name}.yaml` in the
+instance), that `epics.yaml` carries every field the template reads and that the projection
+recorded the template name.
+
+### 3. Preflight with the real inputs
+
+With a token only: `POST /api/v1/runs/preflight` with `template_name`, the discovered
+`template_version`, `project_id`, `repository_id` (the hub), `base_branch`, `inputs`
+(`branch`, `initiative_folder`, plus whatever `inputs` declared), `harness`, `model`,
+`budget_usd`. Every field is optional there and a missing one makes its checks `skip` — so a
+preflight run with placeholder inputs is not a gate.
+
+### 4. Read the answer
+
+- `lines[]` — resolve **every** `fail`; each carries a `fix`.
+- `plan_error` — names the template and the line that refused. A projection defect: back to
+  step 6.
+- `rows[]` — one frame per epic in list order, one per story; every setup / verify / gate row
+  carrying its command. A row reading `skipped · no command` where you wrote a command means
+  the field never reached the planner.
+- `start_allowed`, `queue_note` — true, or a note that explains only a queue wait.
+- `conflict_consent_required` — if true, record it; a human has to give the consent.
+
+### 5. Cross-check the records
+
+Every `install`/`test`/`quality_gate` string in `epics.yaml` has a `commands_verified` entry
+with `exit: 0`. A command without one fails the gate even if preflight is clean — preflight
+proves the file plans, not that the commands work.
+
+When the tech step did not write `INITIATIVE.md`, the `commands_verified` records in
+`ARCHITECTURE.md` count as the records: same fields, same rule, every string equal to the one
+in `epics.yaml`. The missing `INITIATIVE.md` entries are then not a gate defect.
+
+### 6. Verdict
+
+PASS requires all of: zero `fail` lines; `rows[]` the intended shape; every command
+verified green; no finding in a blocking class; every build carry-over present in its
+story; `open_questions: []`; `start_allowed` true. When preflight could not run (no instance
+token, see section 2), the preflight conditions are replaced by the template-file check of
+section 2.
+
+**Round limit.** When the three rounds before this one failed (counting only rounds after
+the last `gate-result.md` that quotes an operator decision) and this round would fail too, do
+not write `fail`. Write `status: blocked` and, in the body: the round count, the defects still
+open in a blocking class, the carry-overs, and these choices for the operator: **continue**
+(three more rounds), **split** (name the epics that would move to a new initiative),
+**waive** one named area (see Operator waiver), or **pass** with the open defects listed as
+carry-overs in `gate-result.md` (the build does not read that file: the operator then adds
+them to the build stories' review). The Run parks for the operator. Their answer comes back
+to this step: quote it with its date in `gate-result.md` and write the verdict it gives
+(`pass`, or `fail` with the owners). Only the operator's answer decides; an agent never picks
+a choice on its own.
+
+**Operator waiver.** A `decisions` row in `INITIATIVE.md` dated and attributed to the operator
+may waive one named area: findings in that area that are each recorded as a numbered
+acceptance criterion with a named test in a named build story are build-story scope, not gate
+blockers. The waiver never covers data loss, a wrong contract between epics, or security;
+those still block. The gate checks that every finding it waives maps to one such criterion
+and test, and names the waived findings in `gate-result.md`. Only the operator grants a
+waiver; an agent never writes one on its own judgment.
+
+On PASS write `gate: {verdict: PASS, checked_at: <ISO 8601 UTC>}` and `phase: ready` in
+`INITIATIVE.md`. Anything less is `FAIL` with the defects named and `phase` moved back to the
+step that owns each one. A PASS older than the last edit to the projected files is stale:
+re-run this step.

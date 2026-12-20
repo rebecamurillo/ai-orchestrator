@@ -1,7 +1,7 @@
 # templates/ — the shipped workflow templates
 
 Every `*.yaml` directly in this directory is seeded into the instance at start-up as the next
-version of its name (`seed_shipped`, by content hash). Five single files ship; none calls
+version of its name (`seed_shipped`, by content hash). Six single files ship; none calls
 another template. `drafts/` is never seeded. The operator's own templates live in a separate
 folder (§ The operator's folder). `tests/unit/application/templates/test_shipped_families.py`
 checks that this table names every shipped file and that every staged file carries the fixed
@@ -10,6 +10,7 @@ headers only, never steps, ordering or counts (hard rule 6).
 
 | file | family | role | calls | on the menu | sibling in the other family |
 | --- | --- | --- | --- | --- | --- |
+| `initiative-auto-build.yaml` | staged | root, hub scope; the build the default initiative package (`deploy/package/`) names | — | not in the shipped `ROOT_TEMPLATES` (an initiative starts it) | `staged-initiative-hub.yaml` (same family: the same rows, no stop after an epic, one `pr.link` after the last) |
 | `staged-initiative-hub.yaml` | staged | root, hub scope | — | yes | `drafts/initiative-hub.yaml` |
 | `staged-initiative-repo.yaml` | staged | root, single repository | — | yes | — (the auto family has no single-repository initiative root) |
 | `harness-readiness.yaml` | — | root, harness readiness fixture flow | — | no | `drafts/epic.yaml` |
