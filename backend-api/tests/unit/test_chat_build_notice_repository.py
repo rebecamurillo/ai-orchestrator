@@ -27,14 +27,18 @@ MIGRATION = REPO_ROOT / "backend-api" / "alembic" / "versions" / "0050_chat_buil
 
 
 class RecordingSession:
-    def __init__(self, rowcount: int = 1, rows: list[Any] | None = None) -> None:
+    """An insert returns one row when `written`, none otherwise, with `rowcount` -1 as psycopg
+    3 reported on 1.0.0-beta.10 (operator fix, 2026-12-20, chat claims never posted)."""
+
+    def __init__(self, written: bool = True, rows: list[Any] | None = None) -> None:
         self.executed: list[Any] = []
-        self.rowcount = rowcount
+        self.written = written
         self.rows = rows or []
 
     def execute(self, statement: Any) -> SimpleNamespace:
         self.executed.append(statement)
-        return SimpleNamespace(rowcount=self.rowcount)
+        row = (new_id(),) if self.written else None
+        return SimpleNamespace(rowcount=-1, first=lambda: row)
 
     def scalars(self, statement: Any) -> SimpleNamespace:
         self.executed.append(statement)
@@ -104,15 +108,16 @@ def test_the_migration_follows_0049_and_creates_the_table_as_the_model_declares_
 
 
 def test_a_build_claim_is_one_insert_that_does_nothing_on_conflict() -> None:
-    session = RecordingSession(rowcount=1)
+    # Revised 2026-12-20 (operator fix, chat claims never posted): the insert returns its key.
+    session = RecordingSession(written=True)
     notice = ChatBuildNotice(run_id=new_id(), created_at=AT)
 
     assert notices(session).add_build(notice) is True
-    assert notices(RecordingSession(rowcount=0)).add_build(notice) is False
+    assert notices(RecordingSession(written=False)).add_build(notice) is False
 
     text, params = sql(session.executed[0])
     assert text.startswith("INSERT INTO chat_build_notice ")
-    assert text.endswith("ON CONFLICT DO NOTHING")
+    assert text.endswith("ON CONFLICT DO NOTHING RETURNING chat_build_notice.run_id")
     assert params == {"run_id": notice.run_id, "created_at": AT, "error": None}
 
 
