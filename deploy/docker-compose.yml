@@ -7,20 +7,23 @@
 # file rather than an overlay because an overlay needs the base file, and the base file
 # lives in the checkout this stack exists to not need.
 #
-#   cp .env.example .env          # once, then fill it in
+#   cp .env.example .env          # once, then fill in REQUIRED
 #   docker compose pull
 #   docker compose up -d --wait
+#
+# `.env` alone is enough to start: a compose-only platform (Dokploy, Coolify, Portainer)
+# writes it beside this file and never runs install.sh. INSTALL.md § 2b is that path.
 #
 # Everything the base stack asserts still holds here: the contract is two-tier (Operator
 # decision 2026-09-20, two-tier configuration contract; reaffirmed 2026-09-30) — the three
 # stack secrets use the `${VAR:?...}` fail-closed form and everything else a
 # `${VAR:-default}` equal to `.env.example`'s value, never a bare `${VAR}` (hard rule 7) —
 # credentials stop at the process that needs them (AD-5: backend-api gets the whole
-# contract, web-client gets four variables, the browser's origin never sees the git token
+# contract, web-client gets five variables, the browser's origin never sees the git token
 # or the spend key), and configuration is the environment (AD-20).
 #
 # What production changes, this file carries directly (the reasons are docker-compose.prod.yml's):
-# pulled images at a literal version tag, `release.env` then `.env` required, postgres probed with a real query
+# pulled images at a literal version tag, `.env` required (`release.env` read first when present), postgres probed with a real query
 # (`pg_isready` exits 0 against a missing database), logs rotated, `restart: always`.
 #
 # Two deliberate differences from the development stack:
@@ -65,12 +68,18 @@ services:
     image: ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.11
     env_file:
       # the release's version pins first, then the one process that holds every credential
-      # (AD-5); both required, because a stack that silently started without its contract
-      # would be misconfigured rather than refused. `.env` overrides `release.env`.
+      # (AD-5). `.env` is required: a stack that silently started without its contract would
+      # be misconfigured rather than refused. `release.env` is optional: a compose-only
+      # platform has only `.env`, and the image and settings default every pin to the same
+      # release value. `.env` overrides `release.env`.
       - path: release.env
-        required: true
+        required: false
       - path: .env
         required: true
+    environment:
+      # an explicit DATABASE_URL in `.env` wins; otherwise it is built from the postgres
+      # variables. The password goes into the URL unescaped, so it must be URL-safe (hex).
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-orchestrator}:${POSTGRES_PASSWORD:?set it in .env, copied from .env.example}@postgres:5432/${POSTGRES_DB:-orchestrator}}
     extra_hosts:
       # LiteLLM, Langfuse and the model server run on the host, not in compose (AD-11)
       - "host.docker.internal:host-gateway"

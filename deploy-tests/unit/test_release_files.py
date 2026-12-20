@@ -112,7 +112,13 @@ def test_the_backend_reads_release_env_then_dotenv() -> None:
     env_file = _compose()["services"]["backend-api"]["env_file"]
 
     assert [entry["path"] for entry in env_file] == ["release.env", ".env"]
-    assert all(entry["required"] is True for entry in env_file)
+    # Operator, 2026-12-20, asked for a compose file that works everywhere with `.env` alone:
+    # `release.env` is optional — the pins it carries are the image's and the settings' own
+    # defaults.
+    assert {entry["path"]: entry["required"] for entry in env_file} == {
+        "release.env": False,
+        ".env": True,
+    }
 
 
 # ── the setup service ────────────────────────────────────────────────────────

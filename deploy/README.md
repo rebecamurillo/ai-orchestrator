@@ -64,7 +64,7 @@ different version than it. Log Docker in first (`docker login ghcr.io -u <your-g
 the token as the password), then:
 
 ```bash
-docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta kit bootstrap | tar x
+docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.11 kit bootstrap | tar x
 cd ai-orchestrator
 ./install.sh
 ```
@@ -78,6 +78,12 @@ command from this folder, `./install.sh upgrade --tag <newer>` (§ Upgrading).
 Offline, or where procurement needs a file to sign for: ask the person who sent you here for
 `make bundle`'s tarball (`ai-orchestrator-deploy-<tag>.tar.gz`), extract it, and run
 `./install.sh` from inside. `docker save` / `docker load` moves the two images the same way.
+
+A compose-only platform (Dokploy, Coolify, Portainer) runs no script: `docker-compose.yml`
+starts with a `.env` holding the secrets of `.env.example`'s REQUIRED section, each with the
+command that generates it above it; `DATABASE_URL` may be left out (the compose file builds it
+from `POSTGRES_PASSWORD`), and `release.env` is optional. The setup step and the upgrade
+checks are then done by hand: § 2b of the repository's `INSTALL.md`.
 
 The script asks for the token and, optionally, the gateway and tracing values, and does the
 rest: it logs Docker in to the registry, writes `.env` with generated secrets, pulls the
@@ -574,6 +580,9 @@ Local agent on the host or the user only.
 ./install.sh upgrade --tag <newer>
 ```
 
+On a compose-only platform, where no `install.sh` runs, a new image tag skips every check
+below; the same checks by hand are § 2b step 9 of the repository's `INSTALL.md`.
+
 Run it from this folder, with nothing extracted over it first: `upgrade` takes the release's
 files from the target image itself, and a `kit bootstrap | tar x` over this folder would
 replace product files outside the hold, with no copy in `previous/`.
@@ -710,7 +719,10 @@ Never run an older `install.sh upgrade` across this release.
 - The backend image is large (~1.2 GB compressed): it carries Python, Node, three
   harness CLIs, Chromium system libraries for in-worktree browser tests, and the docker
   CLI with its compose and buildx plugins.
-- The manual path still works: `cp .env.example .env`, fill in the REQUIRED section,
-  `docker compose pull && docker compose up -d --wait`; `release.env` is read with `.env`. The
-  contract file is the reference; `install.sh` is that procedure with the secrets generated for
-  you.
+- The manual path still works: `cp .env.example .env`, fill in the REQUIRED section (each
+  secret has its generation command above it), `docker compose pull && docker compose up -d
+  --wait`; `release.env` is read with `.env` when present and is not needed, and
+  `DATABASE_URL` is built from `POSTGRES_PASSWORD` when `.env` leaves it out. The contract file
+  is the reference; `install.sh` is that procedure with the secrets generated for you. Without
+  `install.sh` (a compose-only platform) the setup step and the upgrade checks are by hand:
+  `INSTALL.md` § 2b in the repository.

@@ -11,6 +11,9 @@ Local agent on the host or the user only.
 ./install.sh upgrade --tag <newer>
 ```
 
+On a compose-only platform, where no `install.sh` runs, a new image tag skips every check
+below; the same checks by hand are § 2b step 9 of the repository's `INSTALL.md`.
+
 Run it from this folder, with nothing extracted over it first: `upgrade` takes the release's
 files from the target image itself, and a `kit bootstrap | tar x` over this folder would
 replace product files outside the hold, with no copy in `previous/`.
