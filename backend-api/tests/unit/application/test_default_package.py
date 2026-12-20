@@ -86,7 +86,23 @@ def test_every_shipped_name_the_package_names_is_a_shipped_template() -> None:
 
     named = [e["template"] for e in _declared()["sequence"] if not e["template"].endswith(".yaml")]
 
-    assert named and set(named) <= set(shipped)
+    assert set(named) <= set(shipped)
+
+
+def test_an_auto_entry_follows_the_spec_and_each_file_entry_is_pinned() -> None:
+    # Revised for the Operator decision of 2026-12-20 (all three initiative templates ship in
+    # the package folder): the build may be a package file, so the non-empty shipped-name
+    # assertion above moved here as "a build exists after the spec", whichever form it takes.
+    world = _world()
+
+    sequence = use_cases.install_package(
+        world.ports, world.project.id, repository_id=world.hub.id, path=HUB_PATH, ref="main"
+    ).declaration.sequence
+
+    first_auto = next(i for i, e in enumerate(sequence) if e.type == "auto")
+    assert any(e.type == "interactive" for e in sequence[:first_auto])
+    files = {e["workflow"] for e in _declared()["sequence"] if e["template"].endswith(".yaml")}
+    assert all(e.version is not None for e in sequence if e.workflow in files)
 
 
 def test_every_path_a_conversation_row_names_is_a_file_of_the_package() -> None:

@@ -169,7 +169,7 @@ are whatever the list file holds and are not checked: a missing one resolves emp
 
 ### The shipped templates
 
-Six single files ship, none calling another; each carries a header comment under its
+Five single files ship, none calling another; each carries a header comment under its
 `description:` (family, role, sibling):
 
 - `staged-initiative-hub` and `staged-initiative-repo` — three agent sessions per story,
@@ -178,9 +178,6 @@ Six single files ship, none calling another; each carries a header comment under
   `staged-implement`, tests first), a deterministic `verify` that sends a failure back to
   `implement`, `review` on `review_model` (skill `staged-review`, sized S / M / L from the
   diff). This is where new behaviour lands.
-- `initiative-auto-build` — the build the default initiative package names: the rows of
-  `staged-initiative-hub`, without the stop after an epic, and a `pr.link` after the last
-  epic. A package's `build` entry may name either.
 - `repo-init`, `agent-smoke` — bootstrap the BMAD method; a one-dispatch check of an install.
 - `harness-readiness` — the readiness diagnostic's flow, off the menu.
 

@@ -78,9 +78,8 @@ What you change to fit the orchestrator to your work, and where each change is s
 | What | Where it lives | How it reaches the instance |
 | --- | --- | --- |
 | Instance configuration (secrets, ports, concurrency, gateway) | `.env` beside the compose file | read when a container is created: `./install.sh start`, or a redeploy (§2); `docker compose restart` keeps the old values |
-| Initiative package: the spec and merge templates, the step order, the gate words | the hub repository, the folder `package/` with `package.yaml`; the release ships a default one as `package/` in the deploy folder, which you copy there ([§8](#from-install-to-your-first-initiative)) | `install_package` over MCP (`PUT /api/v1/projects/{id}/package`) reads it from git at a branch and stores it in the database; guide page `initiatives/package` |
+| Initiative package: the spec, merge and build templates, the step order, the gate words | the hub repository, the folder `package/` with `package.yaml`; the release ships a default one as `package/` in the deploy folder, which you copy there ([§8](#from-install-to-your-first-initiative)) | `install_package` over MCP (`PUT /api/v1/projects/{id}/package`) reads it from git at a branch and stores every template in the database; guide page `initiatives/package` |
 | Personas and procedure text the package's conversations name | the hub repository: in the default package, `package/agents/` and `package/procedure/` | referenced by path; the agent reads them from the Run's checkout of the hub, so a change reaches a Run once it is pushed on the branch that Run checks out |
-| The build an initiative ends with | the image: `initiative-auto-build`, named by the default package; or a template of yours named in `package.yaml` | the package's `build` entry names it; a shipped name is read from the instance at install |
 | Your own workflow templates | the database | `save_template` over MCP or the `/templates` page (no server access needed); or a `*.yaml` file in the server's `./templates` folder, loaded at start and by `reload_templates` (`deploy/templates/README.md`) |
 | A repository's install, test and quality commands, frozen test files | the Repository registration | the Repository form or `add_repository` (§5) |
 | Scripts that prepare the agent's home (skills, agents, prompts) | the server's `setup/*.sh` beside the compose file | run by the setup step (guide page `host/setup-and-bmad`) |
@@ -683,7 +682,7 @@ flowchart TD
   round --> intake
   gate -->|"pass"| merge["merge Run: the spec branch into the hub's default branch"]
   merge --> build
-  subgraph build["build Run: initiative-auto-build"]
+  subgraph build["build Run: the package's build template"]
     epic["each epic, in the member repository it names"] --> story["each story"]
     story --> plan["plan session"]
     plan --> implement["implement session"]
@@ -692,14 +691,13 @@ flowchart TD
 ```
 
 Each conversation waits for you and closes only on your word; the gate's `fail` starts a new
-round of only the steps it names (the arrow to intake stands for the first of them). The build
-does not stop between epics; a blocked agent, a failed verify or a rejected retrospective still
-stops it, and its last step is the compare link of `feat/<slug>`. The spec and merge workflows
-come from the package in the hub; the release ships a default package for it (below) and the
-build it names, `initiative-auto-build`, beside `staged-initiative-hub` (the same build with a
-stop after every epic marked `done_checkpoint`) and `staged-initiative-repo`. Without a
-package, an initiative's spec folder is written by hand or by your own agent and the build is
-launched as in §6.
+round of only the steps it names (the arrow to intake stands for the first of them). All three
+workflows come from the package in the hub, and the release ships a default package (below).
+Its build is the rows of the image's `staged-initiative-hub` without the stop between epics: a
+blocked agent, a failed verify or a rejected retrospective still stops it, and its last step is
+the compare link of `feat/<slug>`. A package may name a shipped template as its build instead.
+Without a package, an initiative's spec folder is written by hand or by your own agent and the
+build is launched as in §6.
 
 A plain repository without submodules uses `staged-initiative-repo` with the same initiative
 folder layout; nothing else changes.
@@ -708,7 +706,12 @@ folder layout; nothing else changes.
 
 What an installed instance needs before its first initiative, in order. The hub is a git
 repository of yours on the same host as the code (the instance's `GITHUB_TOKEN` must clone and
-push both), with each code repository added as a submodule under `repos/`.
+push both), with each code repository added as a submodule under `repos/`. The build's own
+skills (`staged-plan`, `staged-implement`, `staged-review`, `spec-gate`, `senior-consult`) ship
+in the image and are installed at every backend start; the two BMAD skills its end-of-epic
+steps call (`bmad-qa-generate-e2e-tests`, `bmad-retrospective`) need the setup step to have run
+before the first build — `./install.sh` runs it (§2a), a compose-only platform runs it by hand
+(§2b step 7). `GET /api/v1/version` reports `bmad_installed`.
 
 ```mermaid
 sequenceDiagram
@@ -743,21 +746,21 @@ sequenceDiagram
    With the deploy folder already on the machine, `cp -R <deploy folder>/package package` does
    the same. The folder must sit at `package/`: its templates name the personas and the
    procedure as `package/agents/…` and `package/procedure/…`.
-2. **Name it, commit, push.** The one edit: `name: acme-initiatives` in `package/package.yaml`
-   becomes your own `<name>-initiatives`. Then `git add package && git commit && git push` on
+2. **Name it, commit, push.** The one edit: `name: acme` in `package/package.yaml` becomes
+   your own short name. Then `git add package && git commit && git push` on
    the hub's default branch. `package/README.md` lists what else you may change.
 3. **Register the hub** as a Repository of the Project (§5, or `add_repository`), and run its
    clone check. The hub's own install, test and quality commands may stay blank: each epic
    carries its member's commands in `epics.yaml`.
 4. **Install the package**: `install_package` with
    `{"repository_id": "<the hub's id>", "path": "package", "ref": "main"}`. A refusal lists each
-   file and reason, and stores nothing. `read_package` shows what was stored: the spec and merge
-   templates as `<name>-initiatives.interactive-spec` and `<name>-initiatives.merge`, the build
-   as `initiative-auto-build`.
+   file and reason, and stores nothing. `read_package` shows what was stored: the three
+   templates as `<name>.initiative-1-spec`, `<name>.initiative-2-merge` and
+   `<name>.initiative-3-build-auto`, each at the version this install stored.
 5. **Set the run defaults**: `set_run_defaults` with all five keys. `default_budget_usd` is the
    budget of each Run of an initiative, and it is your number: your agent carries it unchanged
    and never invents or raises it. `default_model` runs the conversations, the gate and the
-   build's plan and review sessions; `default_harness` is `claude`, `codex` or `local`;
+   build's plan, implement and review sessions; `default_harness` is `claude`, `codex` or `local`;
    `default_senior_model` and `default_autonomy` may be `null`.
 6. **Create the initiative**: `create_initiative` with `{project_id, name, first_message}`, or
    the web UI's new-initiative page. `name` becomes the slug of `spec/<slug>`; `first_message`

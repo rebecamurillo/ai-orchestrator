@@ -2,18 +2,19 @@
 
 An initiative package is the procedure an initiative walks: one folder of your hub repository
 that holds `package.yaml` and the workflow templates it names. This one ships with every
-release of the orchestrator. It runs three workflows, one Run each:
+release of the orchestrator, and every file in it is yours to edit. It runs three workflows,
+one Run each, all three installed from this folder by one `install_package`:
 
-1. **spec** (`templates/interactive-spec.yaml`): four conversations with you, each with its
+1. **spec** (`templates/initiative-1-spec.yaml`): four conversations with you, each with its
    own persona, then a gate. Each conversation writes its files in the initiative folder on the
    branch `spec/<slug>` of the hub; the orchestrator commits and pushes after each one closes.
-2. **merge** (`templates/merge.yaml`): once the gate passes, `spec/<slug>` is merged into the
-   hub's default branch and deleted.
-3. **build** (`initiative-auto-build`, shipped in the image, named in `package.yaml`): every
-   epic of the initiative, each story in three agent sessions (plan, implement, review), on
-   the branch `feat/<slug>` of the hub and of every member it touches. It does not stop after
-   an epic; a blocked agent, a failed verify or a rejected retrospective still stops it. A
-   compare link for the branch is the last step.
+2. **merge** (`templates/initiative-2-merge.yaml`): once the gate passes, `spec/<slug>` is
+   merged into the hub's default branch and deleted.
+3. **build** (`templates/initiative-3-build-auto.yaml`): started by the orchestrator after the
+   merge, on the branch `feat/<slug>` of the hub and of every member it touches. Every epic of
+   the initiative, each story in three agent sessions (plan, implement, review). It does not
+   stop after an epic; a blocked agent, a failed verify or a rejected retrospective still stops
+   it. A compare link for the branch is the last step.
 
 The format is the instance guide page `initiatives/package`; driving an initiative from your
 own coding agent is the guide page `initiatives/drive`.
@@ -22,9 +23,10 @@ own coding agent is the guide page `initiatives/drive`.
 
 | Path | What it is |
 | --- | --- |
-| `package.yaml` | the package's name, its sequence (spec, merge, then the shipped `initiative-auto-build` by name), the gate words and the map from step-file words to initiative status |
-| `templates/interactive-spec.yaml` | the spec workflow: `intake`, `product`, `ux` and `tech` conversations, each committed and pushed on `spec/<slug>`, then the `gate` agent row and a last push |
-| `templates/merge.yaml` | the merge workflow: a check that `spec/<slug>` changed only its initiative folder, a trial merge by an agent, the merge, the push (one sync-first retry), the deletion of `spec/<slug>` |
+| `package.yaml` | the package's name, its sequence (the three templates below, by path), the gate words and the map from step-file words to initiative status |
+| `templates/initiative-1-spec.yaml` | the spec workflow: `intake`, `product`, `ux` and `tech` conversations, each committed and pushed on `spec/<slug>`, then the `gate` agent row (the initiative's gate) and a last push |
+| `templates/initiative-2-merge.yaml` | the merge workflow: a check that `spec/<slug>` changed only its initiative folder, a trial merge by an agent, the merge, the push (one sync-first retry), the deletion of `spec/<slug>` |
+| `templates/initiative-3-build-auto.yaml` | the build: the rows of the image's `staged-initiative-hub`, without the stop after an epic, and one compare link after the last epic |
 | `procedure/chain.md` | the chain, step by step: what each step reads, writes and checks, and what closes it; every conversation row names it as its `skill` |
 | `procedure/spec.md` | the procedure as a whole, from idea to a folder the build reads |
 | `procedure/initiative-md.md` | the template and contract of `INITIATIVE.md`, the initiative's state file |
@@ -33,20 +35,29 @@ own coding agent is the guide page `initiatives/drive`.
 | `agents/ux-designer.md` | the `ux` conversation: chain step 3, closes on `EXPERIENCE.md`, or on a one-line note when there is no UI |
 | `agents/tech-lead.md` | the `tech` conversation: chain steps 4 to 6, writes `epics.yaml`, `SPEC.md`, `stories.yaml`, closes on `ARCHITECTURE.md` |
 
-A step session reads every one of these files from the Run's own checkout of your hub, by the
-path the template names. The templates name `package/procedure/chain.md` and
+A step session reads the procedure and persona files from the Run's own checkout of your hub,
+by the path the template names. The templates name `package/procedure/chain.md` and
 `package/agents/<persona>.md`, so the folder must sit at `package/` in the hub. The personas
 stay inside the package folder on purpose: a hub that has its own `agents/` folder keeps it,
 and nothing here collides with it. To keep the personas in the hub's `agents/` instead, move
-the four files there and change the four `persona:` lines of `templates/interactive-spec.yaml`
+the four files there and change the four `persona:` lines of `templates/initiative-1-spec.yaml`
 to `agents/<persona>.md`.
+
+## What the build needs on the instance
+
+The build's own skills — `staged-plan`, `staged-implement`, `staged-review`, `spec-gate` and
+`senior-consult` — ship in the image and are installed into the harness home at every backend
+start. The two BMAD skills its end-of-epic steps call, `bmad-qa-generate-e2e-tests` and
+`bmad-retrospective`, come with the BMAD method, which the instance's setup step installs:
+`./install.sh` runs it (INSTALL.md §2a), a compose-only platform runs it by hand (§2b step 7).
+Run it before the first build; `GET /api/v1/version` reports `bmad_installed`.
 
 ## What to customise
 
-- **The name (required).** `name: acme-initiatives` in `package.yaml` becomes your own short
-  name, `<client>-initiatives`. That is the one edit an install needs. The templates are then
-  stored as `<client>-initiatives.interactive-spec` and `<client>-initiatives.merge`. Two
-  projects may install packages of the same name only from the same repository and folder.
+- **The name (required).** `name: acme` in `package.yaml` becomes your own short name. That is
+  the one edit an install needs. The templates are then stored as `<name>.initiative-1-spec`,
+  `<name>.initiative-2-merge` and `<name>.initiative-3-build-auto`. Two projects may install
+  packages of the same name only from the same repository and folder.
 - **The personas.** Each persona reads the hub's `AGENTS.md` and `README.md` for product facts.
   Point them at your own product context, decision record or design system by adding a line
   to their "Read first" list.
@@ -56,13 +67,14 @@ to `agents/<persona>.md`.
   replies and no step can close.
 - **The gate words and the status map.** `pass`, `fail` and the step-file words (`final`,
   `accepted`, `ui-out-of-scope`, `blocked`) are read by `package.yaml`; change both sides
-  together.
-- **The build.** `initiative-auto-build` is the shipped default. `staged-initiative-hub` is the
-  same build with a stop after every epic whose `done_checkpoint` is true; name it instead, or
-  a template of your own, in the `build` entry. A shipped name is read from the instance, a
-  `.yaml` path from this folder; the package keeps exactly one `spec-gate` row, the one in
-  `templates/interactive-spec.yaml`, so a build of your own is installed as a template
-  (`save_template`) and named here, not added as a file.
+  together. The gate is the one `spec-gate` row of the package's interactive templates (the
+  spec workflow's `gate` row), and it must list every gate word. The build's per-epic
+  `spec-gate` row is the build's own check and is not counted.
+- **The build.** Edit `templates/initiative-3-build-auto.yaml` like any template (guide page
+  `workflows/customize`), or name a shipped template in the `build` entry instead of a path:
+  `staged-initiative-hub` is the same build with a stop after every epic whose
+  `done_checkpoint` is true. A new initiative runs a path at the version the last install stored,
+  and a shipped name at the instance's latest version of it.
 
 ## Install
 
@@ -87,9 +99,9 @@ all of them.
    ```
 
    `ref` is a branch of the hub's remote. Install reads the files at that branch's commit and
-   stores them all or none; a refusal names each file and reason. A change to this folder
-   reaches the Project only after it is pushed and installed again, and an initiative keeps
-   the sequence it was created with.
+   stores them all or none, each as the next version of its name; a refusal names each file
+   and reason. A change to this folder reaches the Project only after it is pushed and
+   installed again, and an initiative keeps the sequence and the versions it was created with.
 3. Set the Project's run defaults with `set_run_defaults` (or
    `PUT /api/v1/projects/{id}/run-defaults`), all five keys together:
    - `default_budget_usd` — the budget of each Run of an initiative, your number; your agent
@@ -97,8 +109,8 @@ all of them.
      the spec Run takes it too, and without one the build is not created (the initiative waits
      after the merge as `no project budget`).
    - `default_model` — the model of the spec conversations and the gate, and the build's
-     `plan_model` and `review_model`. Left blank, those rows run on the harness's own default
-     model, which a gateway install may not route.
+     `model`, `plan_model` and `review_model`. Left blank, those rows run on the harness's own
+     default model, which a gateway install may not route.
    - `default_harness` — `claude`, `codex` or `local`.
    - `default_senior_model` — the model a blocked build agent consults before you are asked;
      `null` leaves every stop to you.

@@ -1,10 +1,10 @@
-name: merge
+name: initiative-2-merge
 version: 1
 type: interactive
 description: >-
   merges spec/{slug} into the hub's default branch after the spec gate passed: out-of-folder
   check, agent merge row, merge, push, then deletes spec/{slug}
-# Installed as <package name>.merge (package.yaml). The Run attaches to the default branch
+# Installed as <package name>.initiative-2-merge (package.yaml). The Run attaches to the default branch
 # (mode: attach), so the merges of one hub run one at a time.
 # The merge agent never commits: a commit of its own would carry the spec anchors
 # (epics.yaml, SPEC.md, stories.yaml) and park the Run `protected_path` on every merge.

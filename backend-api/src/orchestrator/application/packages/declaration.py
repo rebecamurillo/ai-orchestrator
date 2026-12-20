@@ -22,6 +22,7 @@ NAME_PATTERN = re.compile(r"[a-z][a-z0-9-]*")
 OWNERS_KEY_PATTERN = re.compile(r"[a-z_][a-z0-9_]*")
 STATUS_WORDS = ("done", "running", "waiting for her", "failed")
 SPEC_GATE_ROLE = "spec-gate"
+AUTO_TYPE = "auto"
 TEMPLATE_SUFFIX = ".yaml"
 GATE_KEYS = ("pass", "fail", "owners_key")
 ENTRY_KEYS = ("workflow", "template")
@@ -221,11 +222,24 @@ def _spec_gate_steps(parsed: ParsedTemplate) -> list[Step]:
 def gate_problems(
     own: Sequence[tuple[str, ParsedTemplate]], pkg: ParsedPackage, path: str
 ) -> list[PackageProblem]:
-    """The package's own templates hold one `spec-gate` row, listing every gate word."""
-    rows = [(file, step) for file, parsed in own for step in _spec_gate_steps(parsed)]
+    """The package's interactive templates hold one `spec-gate` row, listing every gate word.
+
+    Only an interactive template's row is the initiative's gate: the verdict is read from the
+    spec Run, and an `auto` entry is a build, whose `spec-gate` rows are its own per-epic checks
+    (Operator decision 2026-12-20: a package may ship its build as a file).
+    """
+    rows = [
+        (file, step)
+        for file, parsed in own
+        if parsed.type != AUTO_TYPE
+        for step in _spec_gate_steps(parsed)
+    ]
     package_file = f"{path}/{PACKAGE_FILE}"
     if not rows:
-        return [PackageProblem(package_file, "no spec-gate row in the package's templates")]
+        reason = "no spec-gate row in the package's templates"
+        if any(_spec_gate_steps(parsed) for _, parsed in own):
+            reason += " (a spec-gate row of an auto template is a build's own check, not the gate)"
+        return [PackageProblem(package_file, reason)]
     if len(rows) > 1:
         ids = ", ".join(f"{file}:{step.id}" for file, step in rows)
         return [PackageProblem(package_file, f"more than one spec-gate row: {ids}")]

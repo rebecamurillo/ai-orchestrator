@@ -1,10 +1,11 @@
-name: interactive-spec
+name: initiative-1-spec
 version: 1
 type: interactive
 description: >-
   the spec workflow of an initiative: intake, product, UX and tech as four conversations
   with the package's personas, each committed and pushed on spec/{slug}, then the spec gate
-# Installed as <package name>.interactive-spec (package.yaml). Every path below that starts
+# Installed as <package name>.initiative-1-spec (package.yaml). Its `gate` row is the
+# package's one initiative gate: it lists every word of package.yaml's `gate`. Every path below that starts
 # with `package/` assumes this folder sits at `package/` in the hub; a hub that keeps it
 # elsewhere changes those paths with the folder.
 # `with.skill` must be a path (it holds a /): a step session's opening line names it as

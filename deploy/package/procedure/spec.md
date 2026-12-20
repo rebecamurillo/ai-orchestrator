@@ -5,9 +5,9 @@ title: Initiative spec — idea → ready-to-dev
 # Initiative spec — idea → ready-to-dev
 
 This procedure produces one thing: an **initiative folder, committed on one branch in the hub
-repository, that an `initiative-auto-build` Run reads without improvising** — and a PASS
-verdict from the gate proving it. In the package it is the spec workflow
-(`templates/interactive-spec.yaml`): four conversations with the operator, then the gate. It
+repository, that the package's build (`templates/initiative-3-build-auto.yaml`) reads without
+improvising** — and a PASS verdict from the gate proving it. In the package it is the spec
+workflow (`templates/initiative-1-spec.yaml`): four conversations with the operator, then the gate. It
 plans; it never creates a Run. After a PASS the orchestrator merges the folder into the hub's
 default branch and starts the build itself.
 

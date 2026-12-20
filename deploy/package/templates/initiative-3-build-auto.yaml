@@ -1,16 +1,22 @@
-name: initiative-auto-build
+name: initiative-3-build-auto
 version: 1
 description: >-
   staged: every epic of one initiative, in one Run, driven from a hub repository whose
   repos/* submodules are the member repositories' working folders — each story built in three
   agent sessions (plan, implement, review), each on its own model; no stop after an accepted
   epic, one compare link after the last
-# family: staged · role: root, the build an initiative package names · method: attach
-#         checkout, submodules, epics loop, pr.link
-# called by: — · calls: — · skills: spec-gate (+ BMAD stubs)
-# sibling: staged-initiative-hub (same family, same rows) — differs in: the `epics` loop does
+# Installed as <package name>.initiative-3-build-auto (package.yaml), started by the
+# orchestrator after the merge, on feat/{slug}, with the project's run defaults.
+# family: staged · role: the package's build · method: attach checkout, submodules, epics
+#         loop, pr.link
+# called by: — · calls: — · skills: spec-gate, staged-plan, staged-implement, staged-review,
+#         senior-consult (shipped in the image), bmad-qa-generate-e2e-tests and
+#         bmad-retrospective (installed by the instance's setup step)
+# sibling: the image's staged-initiative-hub (same rows) — differs in: the `epics` loop does
 #          not stop after an epic (a rejected retro, a blocked agent and a failed verify still
 #          park), and one `pr.link` row after the last epic.
+# Its per-epic `spec-gate` row is the build's own check, not the initiative gate: a package
+# counts only the `spec-gate` rows of its interactive templates.
 inputs:
   project:           { type: project,    required: true }
   repository:        { type: repository, required: true }  # the hub

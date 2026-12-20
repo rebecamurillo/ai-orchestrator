@@ -9,17 +9,21 @@ A Project's initiative procedure is one installed package: a folder of its hub r
 `package.yaml` and the workflow templates it names. An initiative walks the package's sequence, one Run per workflow.
 
 **The default package.** Every release ships one, in the deploy folder as `package/` (out of the image:
-`kit bootstrap | tar x`, then `ai-orchestrator/package/`). Its sequence is `spec`
-(`templates/interactive-spec.yaml`: intake, product, UX and tech conversations, then the
-gate), `merge` (`templates/merge.yaml`) and `build`, the shipped template
-`initiative-auto-build` by name. `initiative-auto-build` is `staged-initiative-hub` without
-the stop after an epic, with a compare link after the last epic. The folder also holds the
-chain procedure (`procedure/`) and the four personas the conversations name (`agents/`); the
-templates name them as `package/...`, so the folder goes into the hub as `package/`. The one
-edit an install needs is `name` in `package.yaml`: `acme-initiatives` becomes your own name,
-and the templates are stored as `{name}.interactive-spec` and `{name}.merge`. Its
-`README.md` is the walkthrough: copy, rename, commit and push, `install_package`,
-`set_run_defaults`, `create_initiative`.
+`kit bootstrap | tar x`, then `ai-orchestrator/package/`). Its sequence names three files of the
+folder: `spec` (`templates/initiative-1-spec.yaml`: intake, product, UX and tech conversations,
+then the gate), `merge` (`templates/initiative-2-merge.yaml`) and `build`
+(`templates/initiative-3-build-auto.yaml`: the rows of the shipped `staged-initiative-hub`,
+without the stop after an epic, with a compare link after the last epic). The folder also holds
+the chain procedure (`procedure/`) and the four personas the conversations name (`agents/`);
+the templates name them as `package/...`, so the folder goes into the hub as `package/`. The
+one edit an install needs is `name` in `package.yaml`: `acme` becomes your own short name, and
+the templates are stored as `{name}.initiative-1-spec`, `{name}.initiative-2-merge` and
+`{name}.initiative-3-build-auto`. The build calls the skills `staged-plan`, `staged-implement`,
+`staged-review`, `spec-gate` and `senior-consult`, which ship in the image and are installed at
+every backend start, and the BMAD skills `bmad-qa-generate-e2e-tests` and `bmad-retrospective`,
+which the instance's setup step installs: run it before the first build. Its `README.md` is the
+walkthrough: copy, rename, commit and push, `install_package`, `set_run_defaults`,
+`create_initiative`.
 
 ## package.yaml
 
@@ -34,9 +38,13 @@ The file has exactly four keys; an unknown or a missing key refuses the install.
 
 The folder of an initiative comes from the repository's `initiative_folder` (default `initiatives`), never from the package.
 A package template is stored as `{package.name}.{template}`, where `template` is the file name without `.yaml`, tagged with the
-installed commit sha; two package templates may not share a stem. The package holds exactly one `spec-gate` row, and its
-`expect.success` lists every `pass` and `fail` word. The sequence is frozen when an initiative is created: a later install does not
-change an initiative that exists.
+installed commit sha; two package templates may not share a stem. The package's `interactive` templates hold exactly one `spec-gate`
+row, the initiative's gate, and its `expect.success` lists every `pass` and `fail` word: none refuses the install with
+`no spec-gate row in the package's templates`, two refuse it with `more than one spec-gate row`, a missing word refuses it naming the
+word. A `spec-gate` row of an `auto` template — a build file's per-epic spec check — is not the gate: it is neither counted nor
+checked for gate words. A build entry may be a package file or a shipped name; an initiative freezes a file at the version the install stored,
+and a shipped name at its latest version when the initiative is created. The sequence is frozen when an initiative is created: a later install does not change an
+initiative that exists.
 
 An install reads the hub through git. When a git command fails, the route and the `install_package` tool answer 502 with
 `refusal-git-remote-failed` (page `errors/refusal-git-remote-failed`) and store nothing. The problem's `detail` names the

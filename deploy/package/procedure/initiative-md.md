@@ -9,7 +9,7 @@ title: INITIATIVE.md, the initiative's state file
 initiative: stats-area
 phase: 6-projection
 branch: feat/stats-area
-flavor: initiative-auto-build
+flavor: acme.initiative-3-build-auto@1
 autonomy: assisted
 artifacts:
   intake: intake.md

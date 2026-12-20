@@ -10,7 +10,7 @@ decision that closes it. The file formats are the instance guide page `spec-fold
 endpoints are the guide page `api`. A step session runs inside the instance and reads a guide
 page as a file: `spec-folder` is `/app/guide/spec-folder.md`.
 
-How the steps map onto the package's spec workflow (`templates/interactive-spec.yaml`):
+How the steps map onto the package's spec workflow (`templates/initiative-1-spec.yaml`):
 
 | Conversation step | Persona | Chain steps | Closes on |
 | --- | --- | --- | --- |
@@ -237,7 +237,7 @@ ends up dispatched as a contract.
 - `branch` is the build's initiative branch, `feat/{slug}`, on every entry.
 - `install`, `test`, `quality_gate` are **full** command strings, `cd` included, relative to
   the hub root. An omitted one plans `skipped · no command` — never an error, never green.
-- The package's build, `initiative-auto-build`, does not stop after an epic: an epic's
+- The package's build, `templates/initiative-3-build-auto.yaml`, does not stop after an epic: an epic's
   `done_checkpoint` is not read. A story's `done_checkpoint: true` still stops after that
   story.
 
@@ -352,16 +352,18 @@ place.
 
 ### 2. Discover the template
 
-The build is the `build` entry of the initiative's frozen sequence: the shipped
-`initiative-auto-build` unless the package was changed. Its `inputs` are the authoritative
-input list. **Never hardcode a version.**
+The build is the `build` entry of the initiative's frozen sequence: the package's
+`templates/initiative-3-build-auto.yaml`, installed as `<package name>.initiative-3-build-auto`,
+unless the package was changed. Its `inputs` are the authoritative input list. **Never
+hardcode a version.**
 
 **Without an instance token** (a spec Run's agents hold none; the instance has one operator
 token and it is never handed to an agent): sections 3–4 do not run in this step and are not
 a gate defect. The instance preflights the build itself when the gate passes, before the
 build starts, and a preflight failure parks the build advance for the operator. The gate
-still checks, from the template file it can read (`/app/templates/{name}.yaml` in the
-instance), that `epics.yaml` carries every field the template reads and that the projection
+still checks, from the template file it can read (the package's own
+`package/templates/initiative-3-build-auto.yaml` in this checkout of the hub; a shipped build
+is `/app/templates/{name}.yaml` in the instance), that `epics.yaml` carries every field the template reads and that the projection
 recorded the template name.
 
 ### 3. Preflight with the real inputs
