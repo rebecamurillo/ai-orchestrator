@@ -134,7 +134,7 @@ different version than the one it starts.
 
 ```bash
 docker login ghcr.io -u <your-github-user>        # the token is the password
-docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.11 kit bootstrap | tar x
+docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.12 kit bootstrap | tar x
 cd ai-orchestrator
 ./install.sh
 ```
@@ -222,7 +222,7 @@ not set it. What `install.sh` does for you is done here by hand, in this order.
    its image:
 
    ```bash
-   docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.11 kit bootstrap | tar xO ai-orchestrator/docker-compose.yml
+   docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.12 kit bootstrap | tar xO ai-orchestrator/docker-compose.yml
    ```
 
 3. **The environment.** Paste the minimal block into the platform's environment settings,
@@ -365,7 +365,7 @@ With `install.sh`:
 ```bash
 ./install.sh doctor                     # one ok / warn / fail line per check; every fail ends with its fix
 ./install.sh status                     # docker compose ps for this stack
-curl -fs http://127.0.0.1:8000/healthz  # {"status":"ok","version":"1.0.0-beta.11"}
+curl -fs http://127.0.0.1:8000/healthz  # {"status":"ok","version":"1.0.0-beta.12"}
 ```
 
 `doctor` changes nothing and prints no secret, so its output is safe to paste into a bug
@@ -739,7 +739,7 @@ sequenceDiagram
    folder; from the hub's root:
 
    ```bash
-   docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.11 kit bootstrap \
+   docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.12 kit bootstrap \
      | tar x --strip-components=1 ai-orchestrator/package
    ```
 
