@@ -115,6 +115,13 @@ async function openFilesTab(page: Page): Promise<void> {
   await page.getByRole('tab', { name: 'Files', exact: true }).click();
 }
 
+// A test can end while `rewriteDetail`'s handler still awaits `route.fetch()`; closing the page
+// then disposes the response and fails the test on `response.json()`, not on an assertion
+// (CI flake "Response has been disposed", files-flows.spec.ts:185, maintenance 2026-12-20).
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test.describe('F1 search in the browser', () => {
   test.use({ viewport: { width: 1440, height: 860 } });
 
