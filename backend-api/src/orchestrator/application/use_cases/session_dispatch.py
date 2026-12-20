@@ -4,7 +4,8 @@ span, its group committed before it is awaited, and the exit recorded. Split out
 `session_turn.py`, which reads the turn and closes it.
 
 Every write here is the turn's own attempt row, through `attempt_writes` (AD-8). `ended_at`
-is never written: a turn stays open until `session_commit` has committed and billed it.
+is never written: a turn stays open until `session_commit` has committed and billed it, and
+the harness's exit leaves it `running` until then.
 """
 
 from __future__ import annotations
@@ -179,10 +180,11 @@ def _run(turn: Turn, harness: Harness, started: Attempt, traceparent: str, ref: 
     if not still_open:
         require_process(ctx).kill_group(handle.pgid)
     result = harness.wait(handle)
-    closed = {} if still_open else {"status": "error", "output_ref": SESSION_CLOSED}
+    closed = {} if still_open else {"output_ref": SESSION_CLOSED}
+    # the turn stays `running`: readers take `done` as final, so `session_commit` writes the
+    # status with the reply and `ended_at` (issue #76)
     finished = running.model_copy(
         update={
-            "status": "done" if result.exit_code == 0 else "error",
             "exit_code": result.exit_code,
             "session_id": result.session_id,
             "log_path": str(result.log_path),

@@ -193,7 +193,9 @@ def run_turn(ports: TurnPorts, attempt_id: UUID) -> Held | None:
         return None
     ctx = turn.ctx
     if ctx.attempt.status == "running":
-        session_dispatch.interrupt(ctx, INTERRUPTED)
+        # an exit code means the harness already exited: its close is `session_commit`'s
+        if ctx.attempt.exit_code is None:
+            session_dispatch.interrupt(ctx, INTERRUPTED)
         return None
     if ctx.attempt.status != "queued":
         return None
@@ -222,9 +224,7 @@ def commit_turn(ports: TurnPorts, attempt_id: UUID) -> None:
     # turn's, and there is nothing to commit or bill
     if attempt.ended_at is not None and not session.dispatched(attempt):
         return
-    fields: dict[str, Any] = {}
-    if attempt.status in UNRUN:
-        fields = {"status": "error", "output_ref": attempt.output_ref or INTERRUPTED}
+    fields = _outcome(attempt)
     # a turn killed at its start because the session closed under it did no work; its trees
     # may already be the next row's (a forced skip racing the dispatch)
     born_closed = attempt.output_ref == SESSION_CLOSED
@@ -240,6 +240,17 @@ def commit_turn(ports: TurnPorts, attempt_id: UUID) -> None:
             record_attempt_spend(spend_ports, turn.run, finished, None, locked=True)
     if turn.run.park_kind == CONVERSATION or session.merge_session(turn.run):
         session_close.after_turn(ports, attempt_id)
+
+
+def _outcome(attempt: Attempt) -> dict[str, Any]:
+    """The status the close writes in the same write as the reply and `ended_at`: the
+    harness's exit, or `error` for a turn cut short before it exited."""
+    if attempt.status not in UNRUN:
+        return {}
+    if attempt.status == "running" and attempt.exit_code is not None:
+        exited = attempt.exit_code == 0 and attempt.output_ref != SESSION_CLOSED
+        return {"status": "done" if exited else "error"}
+    return {"status": "error", "output_ref": attempt.output_ref or INTERRUPTED}
 
 
 def _guarded(turn: Turn, fields: dict[str, Any], part: Callable[[Turn], dict[str, Any]]) -> None:

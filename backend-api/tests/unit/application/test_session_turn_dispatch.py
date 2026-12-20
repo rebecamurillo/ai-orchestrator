@@ -59,7 +59,8 @@ def test_the_first_turn_sweeps_writes_its_files_and_starts_a_new_session() -> No
     assert world.harness_env.calls[-1]["attempt"].id == turn.id
     assert world.harness.called("start_resume") == []
     stored = world.attempt(turn.id)
-    assert (stored.status, stored.exit_code, stored.session_id) == ("done", 0, "s-new")
+    # issue #76, 2026-12-20: the exit leaves the turn `running`; `session_commit` writes `done`
+    assert (stored.status, stored.exit_code, stored.session_id) == ("running", 0, "s-new")
     assert stored.start_sha == START
     assert stored.log_path == "/work/x.log"
     assert stored.ended_at is None
@@ -107,7 +108,12 @@ def test_a_non_zero_exit_is_an_error_turn() -> None:
     world.run(turn.id)
 
     stored = world.attempt(turn.id)
-    assert (stored.status, stored.exit_code, stored.ended_at) == ("error", 3, None)
+    # issue #76, 2026-12-20: `session_commit` writes `error` with `ended_at`, not the exit
+    assert (stored.status, stored.exit_code, stored.ended_at) == ("running", 3, None)
+    world.commit(turn.id)
+    closed = world.attempt(turn.id)
+    assert (closed.status, closed.exit_code) == ("error", 3)
+    assert closed.ended_at is not None
 
 
 def test_a_turn_with_no_tracer_still_dispatches() -> None:
@@ -117,6 +123,9 @@ def test_a_turn_with_no_tracer_still_dispatches() -> None:
 
     world.run(turn.id)
 
+    # issue #76, 2026-12-20: the exit is recorded on a `running` turn; the commit closes it
+    assert world.attempt(turn.id).exit_code == 0
+    world.commit(turn.id)
     assert world.attempt(turn.id).status == "done"
     assert world.harness_env.calls[-1]["traceparent"] == ""
 
