@@ -53,6 +53,7 @@ from orchestrator.api.protected_routes import (
     mount_protected,
 )
 from orchestrator.api.providers_channel import CHAT
+from orchestrator.api.query_guard import refuse_unknown_query
 from orchestrator.api.routers import (
     clone_check,
     graph,
@@ -295,13 +296,13 @@ def create_app(  # noqa: PLR0913 — one keyword per optional adapter, `git`'s o
     app.include_router(
         graph_text.router,
         prefix=API_PREFIX,
-        dependencies=[Depends(require_bearer)],
+        dependencies=[Depends(require_bearer), Depends(refuse_unknown_query)],
         responses={HTTP_UNAUTHORIZED: UNAUTHORIZED_RESPONSE},
     )
     app.include_router(
         templates.router,
         prefix=API_PREFIX,
-        dependencies=[Depends(require_bearer)],
+        dependencies=[Depends(require_bearer), Depends(refuse_unknown_query)],
         responses={HTTP_UNAUTHORIZED: UNAUTHORIZED_RESPONSE},
     )
     for router in (graph.router, runs.router):

@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from orchestrator.api import initiative_routes
 from orchestrator.api.deps import require_bearer
 from orchestrator.api.errors import UNAUTHORIZED_RESPONSE
+from orchestrator.api.query_guard import refuse_unknown_query
 from orchestrator.api.routers import (
     metrics,
     metrics_catalogue,
@@ -34,7 +35,7 @@ def mount_protected(app: FastAPI, router: APIRouter) -> None:
     app.include_router(
         router,
         prefix=API_PREFIX,
-        dependencies=[Depends(require_bearer)],
+        dependencies=[Depends(require_bearer), Depends(refuse_unknown_query)],
         responses={HTTP_UNAUTHORIZED: UNAUTHORIZED_RESPONSE},
     )
 
