@@ -567,6 +567,11 @@ and the API on every interface. Before doing that, know what it means: one beare
 the entire authentication, the API dispatches coding agents with write access to your
 repositories, and nothing rate-limits login attempts. On any network you do not fully
 trust, keep loopback and put a reverse proxy with TLS (or an SSH tunnel / VPN) in front.
+A proxy that terminates TLS must pass the browser's `Host` header through unchanged and set
+`X-Forwarded-Proto: https` toward the web client, or the login form is refused with 403
+`Cross-site POST form submissions are forbidden`. Traefik (Dokploy, Coolify) and Caddy do
+both by default; with nginx, add `proxy_set_header Host $host;` and
+`proxy_set_header X-Forwarded-Proto $scheme;`. No `.env` value is involved.
 PostgreSQL publishes no port in any case; reach it with
 `docker compose exec postgres psql -U orchestrator orchestrator` from this directory.
 
