@@ -66,10 +66,12 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ hashFiles('web-client/pnpm-lock.yaml') }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('web-client/pnpm-lock.yaml', 'dashboard/pnpm-lock.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-
       - name: Install web-client dependencies
         run: pnpm --dir web-client install --frozen-lockfile
+      - name: Install dashboard dependencies
+        run: pnpm --dir dashboard install --frozen-lockfile
       - name: Gate
         run: make lint
       - name: Contract drift
@@ -77,7 +79,7 @@ jobs:
         # from the Pydantic source proves the contract itself is current (AD-3)
         run: |
           make openapi
-          git diff --exit-code contracts web-client/src/api/schema.d.ts
+          git diff --exit-code contracts web-client/src/api/schema.d.ts dashboard/src/api/schema.d.ts
 
   unit:
     needs: lint
@@ -117,10 +119,12 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ hashFiles('web-client/pnpm-lock.yaml') }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('web-client/pnpm-lock.yaml', 'dashboard/pnpm-lock.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-
       - name: Install web-client dependencies
         run: pnpm --dir web-client install --frozen-lockfile
+      - name: Install dashboard dependencies
+        run: pnpm --dir dashboard install --frozen-lockfile
       - name: Gate
         run: make test
       - name: Changed lines

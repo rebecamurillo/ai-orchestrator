@@ -1,0 +1,99 @@
+@import 'tailwindcss';
+
+/*
+ * The only file in src/ that spells a colour. Values are DESIGN.md's tokens as listed in the
+ * initiative's garden-3-map SPEC.md § Colour tokens; `tests/unit/no-colour-literals.test.ts`
+ * compares them literally. By day the lamps are unlit (`--map-lamp-off`); at night they are
+ * lit (`--light-*`), so each of those exists in one scheme only.
+ */
+:root {
+  color-scheme: light dark;
+  --bg: #F4F1EA;
+  --surface: #FFFFFF;
+  --raised: #FBF8F2;
+  --line: #E2DCCF;
+  --line-strong: #CFC6B4;
+  --control: #7D7A70;
+  --text: #1D2320;
+  --text-2: #4A524D;
+  --text-3: #5E6661;
+  --accent: #0B6B5E;
+  --state-running: #2453B8;
+  --state-waiting: #8A5700;
+  --state-failed: #B8302E;
+  --state-done: #1C7339;
+  --state-idle: #5C676B;
+  --map-water: #8CC3D4;
+  --map-water-deep: #79B5C8;
+  --map-grass: #B5CF8F;
+  --map-island-side: #6A4B33;
+  --map-grey-grass: #C9CBC4;
+  --map-hedge: #6F8E55;
+  --map-lot: #C9DDAA;
+  --map-path: #E7DCC4;
+  --map-wall: #F2E8D5;
+  --map-roof: #B5754F;
+  --map-fence: #8C8778;
+  --map-soil: #7A5A40;
+  --map-lamp-off: #F4EBD9;
+  --plant-stem: #CFE2B3;
+  --plant-leaf: #C6DDA5;
+  --plant-trunk: #6A4B33;
+  --plant-twig: #B9A58F;
+  --plant-petal: #F7C6BE;
+  --plant-bud: #E0C47E;
+  --figure-body: #2F3A4C;
+  --figure-tool: #6A7486;
+  --figure-hat: #F3E3C3;
+  --figure-skin: #E8CDB0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0E1722;
+    --surface: #18222E;
+    --raised: #202C3A;
+    --line: #263240;
+    --line-strong: #344354;
+    --control: #8291A0;
+    --text: #E6EBF0;
+    --text-2: #B3BDC8;
+    --text-3: #9AA6B2;
+    --accent: #7FD4C1;
+    --state-running: #93AEF5;
+    --state-waiting: #F2C55C;
+    --state-failed: #F48A84;
+    --state-done: #5FD08E;
+    --state-idle: #B3BDC8;
+    --map-water: #13283A;
+    --map-water-deep: #0F2131;
+    --map-grass: #6E9468;
+    --map-island-side: #86705C;
+    --map-grey-grass: #4F5554;
+    --map-hedge: #3E5F46;
+    --map-lot: #62875D;
+    --map-path: #4F5A5C;
+    --map-wall: #8F8676;
+    --map-roof: #6E4A3A;
+    --map-fence: #A49E8F;
+    --map-soil: #2E241E;
+    --plant-stem: #A6BC96;
+    --plant-leaf: #B7CBA6;
+    --plant-trunk: #3A2E26;
+    --plant-twig: #6F665C;
+    --plant-petal: #E8B4C0;
+    --plant-bud: #D9C07E;
+    --figure-body: #F5F7FA;
+    --figure-tool: #9AA6B2;
+    --figure-hat: #E7C58E;
+    --figure-skin: #D6B999;
+    --light-lamp: #FFC873;
+    --light-window: #FFD27A;
+    --light-firefly: #F6EFA0;
+  }
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}

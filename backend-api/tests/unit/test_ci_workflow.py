@@ -109,6 +109,8 @@ def test_the_lint_job_proves_the_contract_is_current(jobs: dict[str, Any]) -> No
     assert "git diff --exit-code" in script
     assert "contracts" in script
     assert "web-client/src/api/schema.d.ts" in script
+    # orchestrator-garden-dashboard 2.1, 2026-12-21 (C4): Garden's generated schema too
+    assert "dashboard/src/api/schema.d.ts" in script
 
 
 def test_the_unit_job_also_runs_the_changed_lines_gate(jobs: dict[str, Any]) -> None:
