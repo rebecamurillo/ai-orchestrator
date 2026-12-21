@@ -134,7 +134,7 @@ different version than the one it starts.
 
 ```bash
 docker login ghcr.io -u <your-github-user>        # the token is the password
-docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.12 kit bootstrap | tar x
+docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.13 kit bootstrap | tar x
 cd ai-orchestrator
 ./install.sh
 ```
@@ -222,7 +222,7 @@ not set it. What `install.sh` does for you is done here by hand, in this order.
    its image:
 
    ```bash
-   docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.12 kit bootstrap | tar xO ai-orchestrator/docker-compose.yml
+   docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.13 kit bootstrap | tar xO ai-orchestrator/docker-compose.yml
    ```
 
 3. **The environment.** Paste the minimal block into the platform's environment settings,
@@ -365,7 +365,7 @@ With `install.sh`:
 ```bash
 ./install.sh doctor                     # one ok / warn / fail line per check; every fail ends with its fix
 ./install.sh status                     # docker compose ps for this stack
-curl -fs http://127.0.0.1:8000/healthz  # {"status":"ok","version":"1.0.0-beta.12"}
+curl -fs http://127.0.0.1:8000/healthz  # {"status":"ok","version":"1.0.0-beta.13"}
 ```
 
 `doctor` changes nothing and prints no secret, so its output is safe to paste into a bug
@@ -739,7 +739,7 @@ sequenceDiagram
    folder; from the hub's root:
 
    ```bash
-   docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.12 kit bootstrap \
+   docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.13 kit bootstrap \
      | tar x --strip-components=1 ai-orchestrator/package
    ```
 
@@ -837,6 +837,12 @@ authentication, the API dispatches coding agents with write access to your repos
 nothing rate-limits login attempts. On any network you do not fully trust, keep loopback and
 put a reverse proxy with TLS, an SSH tunnel or a VPN in front. A platform's proxy (§2b step
 4) is such a proxy: it serves the same single-token stack to whoever reaches the domain.
+
+A proxy that terminates TLS must pass the browser's `Host` header through unchanged and set
+`X-Forwarded-Proto: https` toward the web client, or the login form is refused with 403
+`Cross-site POST form submissions are forbidden`. Traefik (Dokploy, Coolify) and Caddy do
+both by default; with nginx, add `proxy_set_header Host $host;` and
+`proxy_set_header X-Forwarded-Proto $scheme;`. No `.env` value is involved.
 
 What runs with which rights:
 
