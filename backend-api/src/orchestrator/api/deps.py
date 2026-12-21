@@ -1,6 +1,8 @@
 """The dependencies every versioned route carries (AD-4).
 
-There is one credential in this system, `ORCHESTRATOR_TOKEN`, and one place that checks it.
+There is one login in this system, `ORCHESTRATOR_TOKEN`, and one place that checks it; the
+optional `ORCHESTRATOR_READ_TOKEN` passes here only on `READ_TOKEN_OPERATIONS` and gets a 403
+everywhere else, so a dashboard holding it can never change an instance.
 The dependency is attached to the whole `/api/v1` router by the composition root rather than
 to each route, so a feature router added in a later story inherits it and cannot forget it.
 
@@ -29,9 +31,12 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from orchestrator.api.errors import Problem
+from orchestrator.api.read_token import READ_TOKEN_OPERATIONS
+from orchestrator.application import findings
 from orchestrator.infrastructure.settings import Settings
 
 HTTP_UNAUTHORIZED = 401
+HTTP_FORBIDDEN = 403
 
 #: The challenge a 401 must carry. `Bearer` alone: no realm, no scope, nothing to probe.
 UNAUTHORIZED_HEADERS = {"WWW-Authenticate": "Bearer"}
@@ -46,6 +51,17 @@ def _unauthorized() -> Problem:
         status=HTTP_UNAUTHORIZED,
         title="unauthorized",
         headers=UNAUTHORIZED_HEADERS,
+    )
+
+
+def _read_only() -> Problem:
+    """The read token reached an operation outside its allow-list. No challenge header: the
+    bearer was recognised, so authenticating again would not help."""
+    return Problem(
+        status=HTTP_FORBIDDEN,
+        title="forbidden",
+        code=findings.REFUSAL_READ_ONLY_TOKEN,
+        guide=findings.guide_id(findings.REFUSAL_READ_ONLY_TOKEN),
     )
 
 
@@ -73,10 +89,20 @@ def token_matches(presented: str, expected: str) -> bool:
 
 
 def require_bearer(
+    request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
 ) -> None:
-    """Refuse the request unless it carries the instance token, in constant time."""
+    """Refuse the request unless it carries the instance token, in constant time.
+
+    The read token is tried only after the login fails; a blank one never matches
+    (`token_matches` fails closed). A request whose matched route is unknown is refused.
+    """
     presented = credentials.credentials if credentials else ""
-    if not token_matches(presented, settings.orchestrator_token.get_secret_value()):
+    if token_matches(presented, settings.orchestrator_token.get_secret_value()):
+        return
+    if not token_matches(presented, settings.orchestrator_read_token.get_secret_value()):
         raise _unauthorized()
+    operation = getattr(request.scope.get("route"), "unique_id", None)
+    if operation not in READ_TOKEN_OPERATIONS:
+        raise _read_only()

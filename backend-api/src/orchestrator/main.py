@@ -43,12 +43,11 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
 from orchestrator.api.deps import require_bearer
-from orchestrator.api.errors import UNAUTHORIZED_RESPONSE, install_error_handlers
+from orchestrator.api.errors import PROTECTED_RESPONSES, install_error_handlers
 from orchestrator.api.mcp_mount import install_mcp
 from orchestrator.api.open_routes import install_open_routes
 from orchestrator.api.protected_routes import (
     API_PREFIX,
-    HTTP_UNAUTHORIZED,
     install_metrics_routes,
     mount_protected,
 )
@@ -297,13 +296,13 @@ def create_app(  # noqa: PLR0913 — one keyword per optional adapter, `git`'s o
         graph_text.router,
         prefix=API_PREFIX,
         dependencies=[Depends(require_bearer), Depends(refuse_unknown_query)],
-        responses={HTTP_UNAUTHORIZED: UNAUTHORIZED_RESPONSE},
+        responses=PROTECTED_RESPONSES,
     )
     app.include_router(
         templates.router,
         prefix=API_PREFIX,
         dependencies=[Depends(require_bearer), Depends(refuse_unknown_query)],
-        responses={HTTP_UNAUTHORIZED: UNAUTHORIZED_RESPONSE},
+        responses=PROTECTED_RESPONSES,
     )
     for router in (graph.router, runs.router):
         mount_protected(app, router)

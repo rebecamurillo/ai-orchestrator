@@ -1,7 +1,7 @@
 """The routes AD-1 puts behind the one bearer dependency, mounted outside `main.py`.
 
 `main.py` keeps its size under the source-limits gate, so a story that adds a router adds it
-to `install_*_routes` here, never to `main.py`. The bearer check and its declared 401 come
+to `install_*_routes` here, never to `main.py`. The bearer check and its declared 401 and 403 come
 from `mount_protected` and nowhere else (AD-4).
 """
 
@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, FastAPI
 
 from orchestrator.api import initiative_routes
 from orchestrator.api.deps import require_bearer
-from orchestrator.api.errors import UNAUTHORIZED_RESPONSE
+from orchestrator.api.errors import PROTECTED_RESPONSES
 from orchestrator.api.query_guard import refuse_unknown_query
 from orchestrator.api.routers import (
     metrics,
@@ -27,7 +27,6 @@ from orchestrator.api.routers import (
 )
 
 API_PREFIX = "/api/v1"
-HTTP_UNAUTHORIZED = 401
 
 
 def mount_protected(app: FastAPI, router: APIRouter) -> None:
@@ -36,7 +35,7 @@ def mount_protected(app: FastAPI, router: APIRouter) -> None:
         router,
         prefix=API_PREFIX,
         dependencies=[Depends(require_bearer), Depends(refuse_unknown_query)],
-        responses={HTTP_UNAUTHORIZED: UNAUTHORIZED_RESPONSE},
+        responses=PROTECTED_RESPONSES,
     )
 
 
