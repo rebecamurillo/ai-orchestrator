@@ -210,7 +210,9 @@ def sweep(ctx: StepContext, message: str) -> tuple[tuple[str, str | None], ...]:
     workdir = declared(ctx)
     made: list[tuple[str, str | None]] = []
     if not workdir:
-        if git.status(root).strip():
+        # Read in `Git.stage`'s own scope: a submodule left dirty (an untracked scaffold) shows
+        # in a plain status but is never staged, so the commit would fail on every turn.
+        if git.status(root, ignore_submodules=True).strip():
             git.stage(root)
             made.append((ROOT_PATH, git.commit(root, message)))
         return tuple(made)
