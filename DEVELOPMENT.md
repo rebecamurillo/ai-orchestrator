@@ -250,10 +250,11 @@ building and pushing. `DEPLOY.md` §4 holds the reasons, this is the checklist.
    - the literal tag in the install commands of `INSTALL.md`, `README.md` and
      `guide/host/install.md`; `python3 scripts/check_guide.py --write` copies the guide page
      into `deploy/README.md`
-2. **Pull request, CI green, merge.** The merge commit on `main` gets its own `ci.yml` run;
-   wait for it to succeed. `release.yml` refuses a tag on a commit with no successful
-   `ci.yml` run for that exact SHA. Run `make test-deploy` locally before tagging (its
-   workflow is on manual dispatch for now).
+2. **Local gates, pull request, merge.** Run `make lint test` (and `make test-deploy`, whose
+   workflow is on manual dispatch) locally before tagging. `release.yml` no longer waits for
+   a green `ci.yml` run on the tagged commit (Operator, 2026-12-21), so the tag can follow the
+   merge at once; CI's run on the merge commit still reports, and a red one means a new
+   patch version, never a moved tag.
 3. **Tag the merge commit and push the tag:**
 
    ```bash
