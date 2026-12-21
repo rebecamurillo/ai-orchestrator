@@ -428,6 +428,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the instance overview */
+        get: operations["read_overview_api_v1_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ping": {
         parameters: {
             query?: never;
@@ -2459,6 +2476,17 @@ export interface components {
             /** Value */
             value?: string | null;
         };
+        /** EpicCountOut */
+        EpicCountOut: {
+            /** Frame */
+            frame: string;
+            /** Stories Done */
+            stories_done: number;
+            /** Stories Total */
+            stories_total: number;
+            /** Title */
+            title: string | null;
+        };
         /** EpicFilesOut */
         EpicFilesOut: {
             /** Files */
@@ -3238,6 +3266,11 @@ export interface components {
             /** Working */
             working: components["schemas"]["WorkingStepOut"][];
         };
+        /** InstanceOut */
+        InstanceOut: {
+            /** Name */
+            name: string | null;
+        };
         /** LatestAttemptOut */
         LatestAttemptOut: {
             /** Cost Provisional */
@@ -3522,6 +3555,81 @@ export interface components {
             /** Template Version */
             template_version: number;
         };
+        /** OverviewInitiativeOut */
+        OverviewInitiativeOut: {
+            /** Created At */
+            created_at: string;
+            /** Epics */
+            epics: components["schemas"]["EpicCountOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Slug */
+            slug: string;
+        };
+        /** OverviewOut */
+        OverviewOut: {
+            /** Initiatives */
+            initiatives: components["schemas"]["OverviewInitiativeOut"][];
+            instance: components["schemas"]["InstanceOut"];
+            /**
+             * Overview Contract
+             * @constant
+             */
+            overview_contract: 1;
+            /** Projects */
+            projects: components["schemas"]["OverviewProjectOut"][];
+            /** Read At */
+            read_at: string;
+            /** Runs */
+            runs: components["schemas"]["OverviewRunOut"][];
+        };
+        /** OverviewProjectOut */
+        OverviewProjectOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** OverviewRunOut */
+        OverviewRunOut: {
+            /** Cost Usd */
+            cost_usd: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Initiative Id */
+            initiative_id: string | null;
+            /** Label */
+            label: string;
+            park: components["schemas"]["ParkOut"] | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "needs_you";
+            /** Steps */
+            steps: components["schemas"]["RunningStepOut"][];
+        };
         /**
          * PackageIn
          * @description Where the package is: a folder of the Project's hub repository, at a branch.
@@ -3666,6 +3774,17 @@ export interface components {
             items: number[];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /** ParkOut */
+        ParkOut: {
+            /** Reason */
+            reason: string | null;
+            /** Since */
+            since: string | null;
+            /** Step Label */
+            step_label: string | null;
+            /** Step Path */
+            step_path: string | null;
         };
         /**
          * PlanErrorOut
@@ -4722,6 +4841,23 @@ export interface components {
             template: string;
             /** Version */
             version: number;
+        };
+        /** RunningStepOut */
+        RunningStepOut: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Model */
+            model: string | null;
+            /** Path */
+            path: string;
+            /** Started At */
+            started_at: string | null;
+            /** Story Id */
+            story_id: string | null;
+            /** Story Title */
+            story_title: string | null;
         };
         /** SameWorkOut */
         SameWorkOut: {
@@ -6823,6 +6959,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_ProjectSpendOut_"];
+                };
+            };
+            /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    read_overview_api_v1_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewOut"];
                 };
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */

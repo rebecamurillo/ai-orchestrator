@@ -2933,6 +2933,41 @@
         "title": "EnvVarIn",
         "type": "object"
       },
+      "EpicCountOut": {
+        "properties": {
+          "frame": {
+            "title": "Frame",
+            "type": "string"
+          },
+          "stories_done": {
+            "title": "Stories Done",
+            "type": "integer"
+          },
+          "stories_total": {
+            "title": "Stories Total",
+            "type": "integer"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "frame",
+          "title",
+          "stories_done",
+          "stories_total"
+        ],
+        "title": "EpicCountOut",
+        "type": "object"
+      },
       "EpicFilesOut": {
         "properties": {
           "files": {
@@ -5244,6 +5279,26 @@
         "title": "InstanceActivityOut",
         "type": "object"
       },
+      "InstanceOut": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "InstanceOut",
+        "type": "object"
+      },
       "LatestAttemptOut": {
         "properties": {
           "cost_provisional": {
@@ -6186,6 +6241,193 @@
         "title": "OriginOut",
         "type": "object"
       },
+      "OverviewInitiativeOut": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "epics": {
+            "items": {
+              "$ref": "#/components/schemas/EpicCountOut"
+            },
+            "title": "Epics",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "slug",
+          "created_at",
+          "epics"
+        ],
+        "title": "OverviewInitiativeOut",
+        "type": "object"
+      },
+      "OverviewOut": {
+        "properties": {
+          "initiatives": {
+            "items": {
+              "$ref": "#/components/schemas/OverviewInitiativeOut"
+            },
+            "title": "Initiatives",
+            "type": "array"
+          },
+          "instance": {
+            "$ref": "#/components/schemas/InstanceOut"
+          },
+          "overview_contract": {
+            "const": 1,
+            "title": "Overview Contract",
+            "type": "integer"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/OverviewProjectOut"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "read_at": {
+            "title": "Read At",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/OverviewRunOut"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "overview_contract",
+          "instance",
+          "read_at",
+          "projects",
+          "initiatives",
+          "runs"
+        ],
+        "title": "OverviewOut",
+        "type": "object"
+      },
+      "OverviewProjectOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "OverviewProjectOut",
+        "type": "object"
+      },
+      "OverviewRunOut": {
+        "properties": {
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "initiative_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initiative Id"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "park": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ParkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "needs_you"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RunningStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "initiative_id",
+          "status",
+          "label",
+          "cost_usd",
+          "steps",
+          "park"
+        ],
+        "title": "OverviewRunOut",
+        "type": "object"
+      },
       "PackageIn": {
         "additionalProperties": false,
         "description": "Where the package is: a folder of the Project's hub repository, at a branch.",
@@ -6613,6 +6855,62 @@
           "items"
         ],
         "title": "Page[int]",
+        "type": "object"
+      },
+      "ParkOut": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "step_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Label"
+          },
+          "step_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Path"
+          }
+        },
+        "required": [
+          "step_path",
+          "step_label",
+          "since",
+          "reason"
+        ],
+        "title": "ParkOut",
         "type": "object"
       },
       "PlanErrorOut": {
@@ -9508,6 +9806,77 @@
           "admitted_signals"
         ],
         "title": "RunSummaryOut",
+        "type": "object"
+      },
+      "RunningStepOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "story_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Story Id"
+          },
+          "story_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Story Title"
+          }
+        },
+        "required": [
+          "path",
+          "label",
+          "kind",
+          "story_id",
+          "story_title",
+          "model",
+          "started_at"
+        ],
+        "title": "RunningStepOut",
         "type": "object"
       },
       "SameWorkOut": {
@@ -13640,6 +14009,62 @@
         "summary": "Spend this month per project, both figures, cancelled Runs apart",
         "tags": [
           "metrics"
+        ]
+      }
+    },
+    "/api/v1/overview": {
+      "get": {
+        "operationId": "read_overview_api_v1_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The request carried no valid ORCHESTRATOR_TOKEN."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "The bearer is the read-only token and this operation is not on its allow-list."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read the instance overview",
+        "tags": [
+          "overview"
         ]
       }
     },

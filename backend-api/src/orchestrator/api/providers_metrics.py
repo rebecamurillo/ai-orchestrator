@@ -35,24 +35,29 @@ from orchestrator.infrastructure.db.repositories.run_records import SQLAlchemyRu
 from orchestrator.infrastructure.db.writers import SessionUnitOfWork
 
 
+def build_metrics_query_ports(scope: SQLAlchemyUnitOfWork) -> MetricsQueryPorts:
+    """The run-metrics reads over `scope`'s session; shared by every route that serves them."""
+    session = scope.session
+    return MetricsQueryPorts(
+        read=MetricsReadPorts(
+            runs=SQLAlchemyRunRepository(session),
+            steps=SQLAlchemyStepRunRepository(session),
+            attempts=SQLAlchemyAttemptRepository(session),
+            records=SQLAlchemyGateRecordRepository(session),
+            fact_sets=SQLAlchemyFactSetRepository(session),
+            gateway_reads=SQLAlchemyGatewayReadRepository(session),
+            run_records=SQLAlchemyRunRepositoryRecords(session),
+            clock=SystemClock(),
+        ),
+        versions=SQLAlchemyResultVersionRepository(session),
+        calculations=SQLAlchemyMetricCalculationRepository(session),
+    )
+
+
 def metrics_query_ports(request: Request) -> Iterator[MetricsQueryPorts]:
     """Reads only; the scope closes the session."""
     with SQLAlchemyUnitOfWork(from_state(request, SESSION_FACTORY)) as scope:
-        session = scope.session
-        yield MetricsQueryPorts(
-            read=MetricsReadPorts(
-                runs=SQLAlchemyRunRepository(session),
-                steps=SQLAlchemyStepRunRepository(session),
-                attempts=SQLAlchemyAttemptRepository(session),
-                records=SQLAlchemyGateRecordRepository(session),
-                fact_sets=SQLAlchemyFactSetRepository(session),
-                gateway_reads=SQLAlchemyGatewayReadRepository(session),
-                run_records=SQLAlchemyRunRepositoryRecords(session),
-                clock=SystemClock(),
-            ),
-            versions=SQLAlchemyResultVersionRepository(session),
-            calculations=SQLAlchemyMetricCalculationRepository(session),
-        )
+        yield build_metrics_query_ports(scope)
 
 
 def calculate_ports(request: Request) -> Iterator[CalculatePorts]:

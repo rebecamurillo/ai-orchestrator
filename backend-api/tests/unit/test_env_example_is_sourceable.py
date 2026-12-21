@@ -38,6 +38,8 @@ BLANK_BY_DESIGN = {
     "OPERATOR_TEMPLATES_DIR",
     # orchestrator-garden-dashboard 1.1, 2026-12-21: the optional read token ships blank.
     "ORCHESTRATOR_READ_TOKEN",
+    # orchestrator-garden-dashboard 1.2, 2026-12-21: the optional instance name ships blank.
+    "ORCHESTRATOR_INSTANCE_NAME",
 }
 
 pytestmark = pytest.mark.skipif(BASH is None, reason="bash not on PATH")

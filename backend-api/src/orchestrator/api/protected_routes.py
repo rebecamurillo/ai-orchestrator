@@ -16,6 +16,7 @@ from orchestrator.api.query_guard import refuse_unknown_query
 from orchestrator.api.routers import (
     metrics,
     metrics_catalogue,
+    overview,
     run_analyses,
     run_analysis,
     run_files_by_epic,
@@ -48,6 +49,7 @@ def install_metrics_routes(app: FastAPI) -> None:
     mount_protected(app, run_analysis.router)
     mount_protected(app, run_findings.router)
     mount_protected(app, run_gateway_reads.router)
+    mount_protected(app, overview.router)
     install_run_page_routes(app)
     initiative_routes.install_initiative_routes(app)
 

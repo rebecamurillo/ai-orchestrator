@@ -142,6 +142,7 @@ class Settings(BaseSettings):
     # ── Access (AD-4, AD-5) ──────────────────────────────────────────────────
     orchestrator_token: SecretStr
     orchestrator_read_token: SecretStr = SecretStr("")
+    orchestrator_instance_name: str = ""
     orchestrator_secret_key: SecretStr
 
     # ── Database (AD-6) ──────────────────────────────────────────────────────

@@ -15,15 +15,17 @@ from typing import Any
 import httpx
 import pytest
 from check_env_contract import check_deploy, env_example_variables
-from fastapi import APIRouter, FastAPI
+from fastapi import FastAPI
 from pydantic import ValidationError
 
 from orchestrator.api.mcp_mount import MCP_PATH
-from orchestrator.api.protected_routes import mount_protected
+from orchestrator.api.providers_overview import overview_ports
 from orchestrator.api.read_token import READ_TOKEN_OPERATIONS
+from orchestrator.application.use_cases.overview import OverviewPorts
 from orchestrator.infrastructure.settings import Settings
 from orchestrator.main import create_app
 from tests.unit.conftest import REPO_ROOT, parse_env_example
+from tests.unit.test_overview_use_case import World
 
 HTTP_OK = 200
 HTTP_UNAUTHORIZED = 401
@@ -74,14 +76,37 @@ def read_env(env: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
     return {**env, "ORCHESTRATOR_READ_TOKEN": READ_TOKEN}
 
 
-def _overview_router() -> APIRouter:
-    router = APIRouter()
+def _real_app() -> FastAPI:
+    """The real app, its overview reading empty shared fakes instead of the database."""
+    app = create_app(Settings())
+    world = World()
 
-    @router.get("/overview")
-    def read_overview() -> dict[str, bool]:
-        return {"overview": True}
+    def ports() -> OverviewPorts:
+        return world.ports
 
-    return router
+    app.dependency_overrides[overview_ports] = ports
+    return app
+
+
+async def _assert_refused_outside_the_allow_list(client: httpx.AsyncClient) -> None:
+    document = (await client.get("/openapi.json")).json()
+    operations = [
+        (method, path)
+        for method, path in _versioned_operations(document)
+        if document["paths"][path][method]["operationId"] not in READ_TOKEN_OPERATIONS
+    ]
+    assert operations
+    for method, path in operations:
+        response = await client.request(method, _concrete(path), headers=_bearer(READ_TOKEN))
+
+        where = f"{method} {path}"
+        assert response.status_code == HTTP_FORBIDDEN, where
+        assert response.headers["content-type"].startswith(PROBLEM_MEDIA), where
+        body = response.json()
+        assert body["title"] == "forbidden", where
+        assert body["code"] == CODE, where
+        assert body["guide"] == f"errors/{CODE}", where
+        assert READ_TOKEN not in response.text, where
 
 
 # ── the allow-list ───────────────────────────────────────────────────────────
@@ -93,8 +118,8 @@ def test_allow_list_is_exactly_the_overview() -> None:
 
 
 async def test_read_token_passes_on_the_allow_listed_operation(read_env: dict[str, str]) -> None:
-    app = create_app(Settings())
-    mount_protected(app, _overview_router())
+    # orchestrator-garden-dashboard 1.2, 2026-12-21: the fixture route gives way to the real one.
+    app = _real_app()
 
     async with _client(app) as client:
         response = await client.get(f"{API_PREFIX}/overview", headers=_bearer(READ_TOKEN))
@@ -103,28 +128,27 @@ async def test_read_token_passes_on_the_allow_listed_operation(read_env: dict[st
         )
 
     assert response.status_code == HTTP_OK, response.text
-    assert response.json() == {"overview": True}
+    assert response.json()["overview_contract"] == 1
     assert full.status_code == HTTP_OK
+    assert full.json()["overview_contract"] == 1
 
 
 async def test_read_token_is_refused_everywhere_else(read_env: dict[str, str]) -> None:
+    # orchestrator-garden-dashboard 1.2, 2026-12-21: every operation outside the allow-list.
     app = create_app(Settings())
 
     async with _client(app) as client:
-        document = (await client.get("/openapi.json")).json()
-        operations = _versioned_operations(document)
-        assert operations
-        for method, path in operations:
-            response = await client.request(method, _concrete(path), headers=_bearer(READ_TOKEN))
+        await _assert_refused_outside_the_allow_list(client)
 
-            where = f"{method} {path}"
-            assert response.status_code == HTTP_FORBIDDEN, where
-            assert response.headers["content-type"].startswith(PROBLEM_MEDIA), where
-            body = response.json()
-            assert body["title"] == "forbidden", where
-            assert body["code"] == CODE, where
-            assert body["guide"] == f"errors/{CODE}", where
-            assert READ_TOKEN not in response.text, where
+
+async def test_read_token_reads_the_real_overview(read_env: dict[str, str]) -> None:
+    app = _real_app()
+
+    async with _client(app) as client:
+        response = await client.get(f"{API_PREFIX}/overview", headers=_bearer(READ_TOKEN))
+        assert response.status_code == HTTP_OK, response.text
+        assert response.json()["instance"] == {"name": None}
+        await _assert_refused_outside_the_allow_list(client)
 
 
 # ── a blank read token ───────────────────────────────────────────────────────
