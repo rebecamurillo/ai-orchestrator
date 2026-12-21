@@ -393,7 +393,8 @@ async def test_every_refusal_an_operation_can_answer_is_published(api: Harness) 
     for (method, path), expected in DECLARED_REFUSALS.items():
         responses = set(document["paths"][path][method]["responses"])
 
-        assert responses - {"200", "201", "401"} == expected, f"{method} {path}"
+        # orchestrator-garden-dashboard 1.1, 2026-12-21: the read-token 403 is declared too.
+        assert responses - {"200", "201", "401", "403"} == expected, f"{method} {path}"
 
 
 async def test_every_published_refusal_is_the_problem_document_this_api_sends(

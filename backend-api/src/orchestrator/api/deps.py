@@ -103,6 +103,14 @@ def require_bearer(
         return
     if not token_matches(presented, settings.orchestrator_read_token.get_secret_value()):
         raise _unauthorized()
-    operation = getattr(request.scope.get("route"), "unique_id", None)
+    # Hazard: FastAPI >= 0.141 puts the un-prefixed original route in `scope["route"]`; the
+    # prefixed `unique_id` is only on the effective route context, an undocumented scope key.
+    # An upgrade that moves it makes every read-token call answer 403 (fails closed) and
+    # `test_read_token_passes_on_the_allow_listed_operation` turns red.
+    fastapi_scope = request.scope.get("fastapi")
+    effective = (
+        fastapi_scope.get("effective_route_context") if isinstance(fastapi_scope, dict) else None
+    )
+    operation = getattr(effective, "unique_id", None)
     if operation not in READ_TOKEN_OPERATIONS:
         raise _read_only()

@@ -118,7 +118,9 @@ class _BlankMeansUnset(EnvSettingsSource):
 class Settings(BaseSettings):
     """Typed view of the environment contract for backend-api."""
 
-    model_config = SettingsConfigDict(case_sensitive=False, extra="ignore", hide_input_in_errors=True)
+    model_config = SettingsConfigDict(
+        case_sensitive=False, extra="ignore", hide_input_in_errors=True
+    )
 
     @classmethod
     def settings_customise_sources(

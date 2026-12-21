@@ -36,6 +36,8 @@ BLANK_BY_DESIGN = {
     "NOTIFY_WEBHOOK_SECRET",
     "PUBLIC_BASE_URL",
     "OPERATOR_TEMPLATES_DIR",
+    # orchestrator-garden-dashboard 1.1, 2026-12-21: the optional read token ships blank.
+    "ORCHESTRATOR_READ_TOKEN",
 }
 
 pytestmark = pytest.mark.skipif(BASH is None, reason="bash not on PATH")
