@@ -81,10 +81,11 @@ A version is published only when the Operator asks for one. The checklist is `DE
   `deploy/kit/manifest.json`, `contracts/openapi.json` and the `orchestrator` entry of
   `backend-api/uv.lock` (PEP 440 form, `1.0.0b3` for `1.0.0-beta.3`); `make lint` checks the
   manifests.
-- The bump lands on `main` through a pull request with every CI job green. The tag is
-  `v<VERSION>` on that merge commit, pushed only after `ci.yml` succeeded for the merge
-  commit itself — `release.yml` refuses anything else, and a refused tag is deleted and
-  re-pushed, never worked around with `make push`.
+- The bump lands on `main` through a pull request, after `make lint test` passed locally.
+  The tag is `v<VERSION>` on that merge commit and may be pushed without waiting for `ci.yml`
+  (Operator revision 2026-12-21): `release.yml` checks only that the tag matches `VERSION`. A
+  red CI run on a released commit is fixed in a new patch version; a tag is never moved, and
+  `make push` is never a workaround.
 - Images come from `release.yml` alone (`ghcr.io/rebecamurillo/ai-orchestrator/*:<VERSION>`).
   Publishing never upgrades a host; upgrading a running instance stops it, so hard rule 9
   applies — the Operator's go-ahead in the current conversation, then `./install.sh upgrade
