@@ -1,70 +1,80 @@
-# Test Automation Summary — orchestrator-ui-rebuild / epic-5-run-metrics-page
+# Test Automation Summary — orchestrator-garden-dashboard / garden-1-instance-read
 
-Generated: 2026-12-15. Dispatched with an empty story id, so this covers the whole epic.
-Spec: `initiatives/orchestrator-ui-rebuild/epic-5-run-metrics-page/SPEC.md` (relative to the hub).
-Stories: 1, 2, 3 (through commit `13ad36a9`).
-Previous summary (orchestrator-ui-rebuild / epic-4-files): in git history.
+Generated: 2026-12-21. The story id was empty, so this covers the whole epic.
+Spec: `initiatives/orchestrator-garden-dashboard/garden-1-instance-read/SPEC.md` (relative to the hub).
+Stories: 1.1, 1.2, 1.3 (through commit `461e378a`).
+Previous summary (orchestrator-ui-rebuild / epic-5-run-metrics-page): in git history (`9eca9248`).
 
-Frameworks: Playwright (`web-client/tests/e2e`, the `make e2e-ui` gate) against the built
-server and the stub backend. Reads are mocked by `page.route()`, the same pattern as
-`run-metrics-page.spec.ts`.
+Framework: pytest + httpx (`backend-api/tests/e2e`, the `make e2e-api` gate), run against the
+disposable `aio-e2e` stack. The epic is back end and docs only, so there are no browser tests.
 
-Stories 2 and 3 had already landed browser tests for the e2e criteria they name:
-`run-metrics-page.spec.ts` (390 px, "All n run metrics ›", every entry point),
-`redirect-metrics.spec.ts` (308s, chart/all/v2, `recalculate=1`, an unknown `v`),
-`run-page-panes.spec.ts` (no Metrics tab) and `no-tokens.spec.ts › "metrics page"`. The rest of
-CAP-1 and CAP-2 was tested only in unit tests (jsdom). This run covers that in a real browser.
-No existing test file was touched, and no shipped template is read. The catalogue and every
-value are fixtures owned by the spec (hard rule 6). The run id is the one the stub backend
-already knows (`0193a000-…00c4`), so the page's SSR existence read answers 200.
+What the stories had already landed: unit tests for every acceptance criterion
+(`test_read_token.py`, `test_overview_use_case.py`, `test_overview_router.py`,
+`test_guide_several_instances.py`), and one e2e scenario,
+`tests/e2e/test_overview.py::test_counts_and_cost_from_the_database` (epic counts and the cost,
+on Postgres). The rest of the overview payload had been tested only over the shared fakes. This
+run tests it on the real database through the real app.
+
+No existing test file was touched and no shipped template is read (hard rules 1 and 6). Each
+test seeds its own Project, Repository, initiatives and Runs. Seeded Runs carry no engine
+reference, and each test sets its open Runs to `done` before it returns.
 
 ## Generated Tests
 
-### E2E tests — `web-client/tests/e2e/run-metrics-page-flows.spec.ts` (12 tests)
+### API tests — `backend-api/tests/e2e/test_overview_reads.py` (3 tests)
 
-First screen, ended run (CAP-1):
-- [x] "To review in the change" with its sub-line lists signals 3, then 1, then 0. Each has
-  "evidence ›": `#findings` for a SARIF-backed metric, `#metric-{id}` otherwise.
-- [x] "What it cost" lists exactly the catalogue's headline entries (a `D`-level cost entry is
-  left out). All four boxes are present.
-- [x] Gateway 1.00 and harness 1.02 show "differs · why?", which opens the catalogue's method text.
-- [x] Gateway 1.00 and harness 1.004 show no "differs".
-- [x] A gateway that never reported reads "not recorded" on the cost figure, with no "differs".
-- [x] ⋯ › Recalculate shows "runs the calculation again; writes result version 3; earlier
-  versions stay". Keep posts nothing; confirming posts `/metrics/calculate` once.
+- [x] `test_overview_refuses_a_missing_or_wrong_bearer` (CAP-1): `GET /api/v1/overview` with
+  no bearer, or with a random one, gets a 401 `application/problem+json`. Both bodies are
+  byte-identical.
+- [x] `test_open_runs_steps_and_park_from_the_database` (CAP-2, A-3, A-4):
+  - **Running Run:** a done Run is not listed. The running Run lists only its `running` row,
+    with label, kind, story id and a null `story_title` (no worktree). `model` and
+    `started_at` come from the open attempt (n=2), not the ended attempt (n=1). The
+    operator's label is served and `park` is null.
+  - **`needs_you` Run:** `steps: []`. Its label falls back to `base_branch`. `park.since` is
+    the newest gate record of its `park_kind`: a newer record with a different event and an
+    older one of the same kind are both ignored. `park` also carries the step label of
+    `park_path` and the reason.
+  - **`dependency` park with no path and a blank reason:** `step_path`, `step_label`, `since`
+    and `reason` are all null.
+- [x] `test_cancelled_initiatives_are_left_out` (A-1): an initiative with a stored
+  `cancelled_at` is left out. The kept one is served with exactly `{id, project_id, name,
+  slug, created_at, epics}`: no `status` field, and `epics: []` when it has no build Run.
 
-A run that has not ended (CAP-1):
-- [x] Running: the during-run sentence, "Measured when the run ends.", "values so far" in the
-  header, and no Recalculate in ⋯.
-- [x] Failed: "or with ⋯ › Recalculate" in both sentences.
+## Coverage (epic acceptance criteria at e2e level)
 
-One level down (CAP-2):
-- [x] Two repositories give two columns plus all (4 header cells with "signal") and "per 100".
-  A finding count links to `#findings-opengrep-repos-web` and to
-  `/api/runs/{id}/analysis/{aid}/sarif/opengrep`. No `tier n` text appears.
-- [x] The hint control opens the "how … is calculated" dialog. A value opens the origin drawer.
-- [x] A value whose API word is "not run in v2" reads "not run in v2", never 0.
-- [x] An analysis read that answers 500 shows "Code signals could not be read. The orchestrator
-  answered 500 at …" while the other run metrics still render.
+- `GET /api/v1/overview` fields: 6 of 6 top-level fields; `runs[]`, `steps[]` and `park` on
+  Postgres. The counts and cost come from the existing `test_overview.py`.
+- Read token (CAP-1): the 401 path is covered. The 200 and 403 paths with a real read token are
+  **not** covered at e2e level. The e2e stack's `.env.e2e` leaves `ORCHESTRATOR_READ_TOKEN`
+  blank. Setting it would mean changing `scripts/generate-env.sh` or
+  `docker-compose.e2e.yml`, which is infrastructure and outside a test-only change. These paths
+  stay covered in-process on the real app by `tests/unit/test_read_token.py`.
+- Spec titles from a workspace (AC 7, 19, 20): unit level only, because an e2e test would need a
+  real worktree that only a full Run creates.
+- Guide page (CAP-3): unit and lint level; it has no API surface.
 
-### API tests
+## Run results
 
-None generated. The epic is web-client only (SPEC: no new read and no new calculation), and
-every route it reads is covered by the existing `e2e-api` scenarios.
+- New file plus `test_overview.py` plus `test_schemathesis.py` on a fresh `aio-e2e` stack:
+  all passed (96 schemathesis subtests).
+- `make lint`: passed.
+- Full e2e-api suite on this machine: 376 passed, 23 failed, 175 errors. None of them are in
+  the overview tests. Every one fails because the backend container cannot see the fixture git
+  repositories the runner creates under `/work/e2e-fixtures/…`
+  (`fatal: '/work/e2e-fixtures/<id>.git' does not appear to be a git repository`). The test
+  process ran on the host shell here, not where the gate normally runs. This is an environment
+  limitation, not a regression.
+- Local build note: `.dockerignore` lists `.venv`, which matches only a `.venv` at the root of
+  the build context, not `backend-api/.venv`. On a checkout with a host `backend-api/.venv`,
+  the image copies it over its own environment and the backend exits 127 (`alembic: cannot
+  execute`). The run here worked around it by moving the venv aside for the build only. The
+  repository was not changed.
 
-## Coverage (epic success criteria with a browser test)
+## Next Steps
 
-- CAP-1: review order and evidence links, catalogue-driven boxes, harness "differs", "not
-  recorded", Recalculate behind ⋯, during-run and failed sentences: all covered (new spec).
-  Query parameters are covered by `redirect-metrics.spec.ts`.
-- CAP-2: the change by question, findings links and SARIF, hint, origin drawer, missing words,
-  a failed block read (new spec). 390 px and the anchor are covered by `run-metrics-page.spec.ts`.
-  Breakdown tables and "How these were measured" content are covered by unit tests only.
-- CAP-3: covered by the specs story 3 landed (entry points, 308s, panel tabs).
-
-## Verification
-
-- `run-metrics-page-flows.spec.ts --repeat-each=3`: 36 passed.
-- `E2E_PREVIEW_PORT=4396 E2E_STUB_BACKEND_PORT=8796 make e2e-ui`: 548 passed, 1 skipped
-  (`uj3.spec.ts`, which needs `E2E_BACKEND=real`). Bound off the default ports (hard rule 9).
-- `pnpm lint` (eslint, prettier, tsc, astro check, test pairs): green.
+- Consider giving the e2e stack a generated `ORCHESTRATOR_READ_TOKEN` so the read token's
+  200/403 behaviour can be proven over HTTP (an infrastructure change for the Operator to
+  decide).
+- Consider adding `backend-api/.venv` to `.dockerignore`.
+- Run `make e2e` where the fixture path is shared with the backend (CI or the usual gate host).
