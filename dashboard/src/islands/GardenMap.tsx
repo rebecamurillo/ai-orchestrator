@@ -15,6 +15,7 @@ import { layout, type Layout } from '../lib/layout';
 import { plantsOf } from '../lib/plant-geometry';
 import { buildWorld } from '../lib/world';
 import { $instances, startInstances } from '../stores/instances';
+import LabelLayer from './LabelLayer';
 
 const Scene = lazy(() => import('./scene/Scene'));
 
@@ -46,7 +47,7 @@ export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
     geometry: Geometry;
     gardeners: readonly Walker[];
   } | null>(null);
-  const { geometry, plants, gardeners } = useMemo(() => {
+  const { world, geometry, plants, gardeners } = useMemo(() => {
     const world = buildWorld(instances);
     const placed = layout(previous.current?.layout ?? null, world);
     const next = placeWorld(world, placed, previous.current?.geometry ?? null);
@@ -61,21 +62,29 @@ export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
       reducedMotion,
     );
     previous.current = { layout: placed, geometry: next, gardeners: walkers };
-    return { geometry: next, plants: plantsOf(world), gardeners: walkers };
+    return { world, geometry: next, plants: plantsOf(world), gardeners: walkers };
   }, [instances, reducedMotion]);
 
   const [unavailable, setUnavailable] = useState(false);
   const camera = useRef<CameraApi | null>(null);
+  const [api, setApi] = useState<CameraApi | null>(null);
+  // story 3.6 renders the card from it and adds pinning
+  const [open, setOpen] = useState<{ key: string; pinned: boolean } | null>(null);
+  const zoomIn = useRef<HTMLButtonElement>(null);
 
-  const onReady = useCallback((api: CameraApi) => {
+  const onReady = useCallback((ready: CameraApi) => {
     if (camera.current) return;
-    camera.current = api;
-    api.fitAll();
+    camera.current = ready;
+    setApi(ready);
+    ready.fitAll();
   }, []);
   const onUnavailable = useCallback(() => {
     camera.current = null;
+    setApi(null);
     setUnavailable(true);
   }, []);
+  const onOpen = useCallback((key: string) => setOpen({ key, pinned: false }), []);
+  const onFocusLost = useCallback(() => zoomIn.current?.focus(), []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -116,9 +125,23 @@ export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
           />
         </Suspense>
       )}
-      <div data-testid="labels" className="label-layer" />
+      <LabelLayer
+        world={world}
+        geometry={geometry}
+        gardeners={gardeners}
+        reducedMotion={reducedMotion}
+        api={api}
+        openKey={open?.key ?? null}
+        onOpen={onOpen}
+        onFocusLost={onFocusLost}
+      />
       <div className="map-controls">
-        <button type="button" aria-label="Zoom in" onClick={() => camera.current?.zoomBy(ZOOM_IN)}>
+        <button
+          ref={zoomIn}
+          type="button"
+          aria-label="Zoom in"
+          onClick={() => camera.current?.zoomBy(ZOOM_IN)}
+        >
           +
         </button>
         <button

@@ -25,6 +25,9 @@ export type GroundPoint = { x: number; z: number };
 export type View = { target: GroundPoint; distance: number };
 export type ZoomLimits = { minDistance: number; maxDistance: number };
 export type Fly = { from: View; to: View; durationMs: number };
+export type WorldPoint = { x: number; y: number; z: number };
+/** Pixels from the canvas's top left; `visible` = in front of the camera and inside the viewport. */
+export type ScreenPoint = { x: number; y: number; visible: boolean };
 
 export type CameraApi = {
   fitAll(): void;
@@ -32,6 +35,8 @@ export type CameraApi = {
   panBy(dx: number, dy: number): void;
   flyTo(target: GroundPoint): void;
   isFar(islandKey: string): boolean;
+  /** Optional: without it the label layer leaves its labels unplaced. */
+  project?(point: WorldPoint): ScreenPoint;
 };
 
 function halfFov(): number {

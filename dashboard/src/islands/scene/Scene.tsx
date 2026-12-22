@@ -212,6 +212,15 @@ function CameraRig({
         const island = latest.current.geometry.islands.find((i) => i.key === islandKey);
         return island ? isFar(current(), island, viewport()) : false;
       },
+      project(p) {
+        const { width, height } = viewport();
+        const v = new THREE.Vector3(p.x, p.y, p.z).project(latest.current.camera);
+        return {
+          x: ((v.x + 1) / 2) * width,
+          y: ((1 - v.y) / 2) * height,
+          visible: v.z > -1 && v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1,
+        };
+      },
     };
   }, []);
 
