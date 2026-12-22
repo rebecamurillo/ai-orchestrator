@@ -9,6 +9,7 @@ import { useStore } from '@nanostores/react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type CameraApi, PAN_STEP_PX } from '../lib/camera';
+import { cast, type Walker } from '../lib/gardener-motion';
 import { type Geometry, placeWorld } from '../lib/geometry';
 import { layout, type Layout } from '../lib/layout';
 import { plantsOf } from '../lib/plant-geometry';
@@ -39,16 +40,30 @@ export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
   useEffect(() => startInstances(pollSeconds), [pollSeconds]);
 
   const instances = useStore($instances);
-  const previous = useRef<{ layout: Layout; geometry: Geometry } | null>(null);
-  const { geometry, plants } = useMemo(() => {
+  const [reducedMotion] = useState(prefersReducedMotion);
+  const previous = useRef<{
+    layout: Layout;
+    geometry: Geometry;
+    gardeners: readonly Walker[];
+  } | null>(null);
+  const { geometry, plants, gardeners } = useMemo(() => {
     const world = buildWorld(instances);
     const placed = layout(previous.current?.layout ?? null, world);
     const next = placeWorld(world, placed, previous.current?.geometry ?? null);
-    previous.current = { layout: placed, geometry: next };
-    return { geometry: next, plants: plantsOf(world) };
-  }, [instances]);
+    // the store starts empty, so the read that first holds characters is the first draw
+    const before = previous.current?.gardeners;
+    const walkers = cast(
+      before?.length ? before : null,
+      world,
+      placed,
+      next,
+      performance.now(),
+      reducedMotion,
+    );
+    previous.current = { layout: placed, geometry: next, gardeners: walkers };
+    return { geometry: next, plants: plantsOf(world), gardeners: walkers };
+  }, [instances, reducedMotion]);
 
-  const [reducedMotion] = useState(prefersReducedMotion);
   const [unavailable, setUnavailable] = useState(false);
   const camera = useRef<CameraApi | null>(null);
 
@@ -94,6 +109,7 @@ export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
           <Scene
             geometry={geometry}
             plants={plants}
+            gardeners={gardeners}
             reducedMotion={reducedMotion}
             onReady={onReady}
             onUnavailable={onUnavailable}

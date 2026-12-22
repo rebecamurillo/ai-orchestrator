@@ -33,14 +33,17 @@ import {
   type IslandShape,
   type PlotShape,
 } from '../../lib/geometry';
+import type { Walker } from '../../lib/gardener-motion';
 import type { Growth } from '../../lib/growth';
 import type { PlantColour } from '../../lib/plant-geometry';
 import { hasWebGL } from '../../lib/webgl';
+import { type FigureColour, Gardeners } from './Gardener';
 import Plant from './Plant';
 
 export type SceneProps = {
   geometry: Geometry;
   plants: Readonly<Record<string, Growth>>;
+  gardeners: readonly Walker[];
   reducedMotion: boolean;
   onReady: (api: CameraApi) => void;
   onUnavailable: () => void;
@@ -63,6 +66,10 @@ const TOKENS = [
   'plant-twig',
   'plant-petal',
   'plant-bud',
+  'figure-body',
+  'figure-tool',
+  'figure-hat',
+  'figure-skin',
 ] as const;
 
 type Colours = Record<(typeof TOKENS)[number], string>;
@@ -88,6 +95,20 @@ const PLANT_TOKENS: readonly PlantColour[] = [
 function plantColours(colours: Colours): Record<PlantColour, string> {
   return Object.fromEntries(PLANT_TOKENS.map((token) => [token, colours[token]])) as Record<
     PlantColour,
+    string
+  >;
+}
+
+const FIGURE_TOKENS: readonly FigureColour[] = [
+  'figure-body',
+  'figure-tool',
+  'figure-hat',
+  'figure-skin',
+];
+
+function figureColours(colours: Colours): Record<FigureColour, string> {
+  return Object.fromEntries(FIGURE_TOKENS.map((token) => [token, colours[token]])) as Record<
+    FigureColour,
     string
   >;
 }
@@ -135,7 +156,7 @@ function CameraRig({
   geometry,
   reducedMotion,
   onReady,
-}: Omit<SceneProps, 'onUnavailable' | 'plants'>) {
+}: Omit<SceneProps, 'onUnavailable' | 'plants' | 'gardeners'>) {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const controls = useThree((s) => s.controls) as unknown as Controls | null;
@@ -409,14 +430,17 @@ function World({
   geometry,
   colours,
   plants,
+  gardeners,
   reducedMotion,
 }: {
   geometry: Geometry;
   colours: Colours;
   plants: Readonly<Record<string, Growth>>;
+  gardeners: readonly Walker[];
   reducedMotion: boolean;
 }) {
   const forPlants = useMemo(() => plantColours(colours), [colours]);
+  const forFigures = useMemo(() => figureColours(colours), [colours]);
   const { x0, x1, z0, z1 } = geometry.bounds;
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
@@ -454,6 +478,13 @@ function World({
           ))}
         </group>
       ))}
+      {/* world level, not per district: a leaving gardener's plot may be gone from `geometry` */}
+      <Gardeners
+        walkers={gardeners}
+        colours={forFigures}
+        reducedMotion={reducedMotion}
+        y={GRASS_HEIGHT}
+      />
     </>
   );
 }
@@ -485,6 +516,7 @@ function FixedAngleControls({ geometry }: { geometry: Geometry }) {
 export default function Scene({
   geometry,
   plants,
+  gardeners,
   reducedMotion,
   onReady,
   onUnavailable,
@@ -504,6 +536,7 @@ export default function Scene({
           geometry={geometry}
           colours={colours}
           plants={plants}
+          gardeners={gardeners}
           reducedMotion={reducedMotion}
         />
         <FixedAngleControls geometry={geometry} />
