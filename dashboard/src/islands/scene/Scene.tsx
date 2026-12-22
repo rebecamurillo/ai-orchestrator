@@ -33,10 +33,14 @@ import {
   type IslandShape,
   type PlotShape,
 } from '../../lib/geometry';
+import type { Growth } from '../../lib/growth';
+import type { PlantColour } from '../../lib/plant-geometry';
 import { hasWebGL } from '../../lib/webgl';
+import Plant from './Plant';
 
 export type SceneProps = {
   geometry: Geometry;
+  plants: Readonly<Record<string, Growth>>;
   reducedMotion: boolean;
   onReady: (api: CameraApi) => void;
   onUnavailable: () => void;
@@ -53,6 +57,12 @@ const TOKENS = [
   'map-wall',
   'map-roof',
   'map-soil',
+  'plant-stem',
+  'plant-leaf',
+  'plant-trunk',
+  'plant-twig',
+  'plant-petal',
+  'plant-bud',
 ] as const;
 
 type Colours = Record<(typeof TOKENS)[number], string>;
@@ -65,6 +75,22 @@ const HEDGE_THICKNESS = 0.4;
 const GATE_WIDTH = 1.6;
 const STREET_DEPTH = 1.4;
 const SOIL_HEIGHT = 0.2;
+
+const PLANT_TOKENS: readonly PlantColour[] = [
+  'plant-stem',
+  'plant-leaf',
+  'plant-trunk',
+  'plant-twig',
+  'plant-petal',
+  'plant-bud',
+];
+
+function plantColours(colours: Colours): Record<PlantColour, string> {
+  return Object.fromEntries(PLANT_TOKENS.map((token) => [token, colours[token]])) as Record<
+    PlantColour,
+    string
+  >;
+}
 
 function readColours(): Colours {
   const style = getComputedStyle(document.documentElement);
@@ -105,7 +131,11 @@ class CanvasBoundary extends Component<
   }
 }
 
-function CameraRig({ geometry, reducedMotion, onReady }: Omit<SceneProps, 'onUnavailable'>) {
+function CameraRig({
+  geometry,
+  reducedMotion,
+  onReady,
+}: Omit<SceneProps, 'onUnavailable' | 'plants'>) {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const controls = useThree((s) => s.controls) as unknown as Controls | null;
@@ -304,7 +334,19 @@ function DashedPlot({ plot, colour }: { plot: PlotShape; colour: string }) {
   );
 }
 
-function District({ district, colours }: { district: DistrictShape; colours: Colours }) {
+type PlantsProps = {
+  plants: Readonly<Record<string, Growth>>;
+  plantColours: Record<PlantColour, string>;
+  reducedMotion: boolean;
+};
+
+function District({
+  district,
+  colours,
+  plants,
+  plantColours,
+  reducedMotion,
+}: { district: DistrictShape; colours: Colours } & PlantsProps) {
   return (
     <group>
       <Box
@@ -347,11 +389,34 @@ function District({ district, colours }: { district: DistrictShape; colours: Col
           />
         ),
       )}
+      {district.plots.map((plot) => {
+        const growth = plot.dashed ? undefined : plants[plot.key];
+        return growth ? (
+          <Plant
+            key={`plant-${plot.key}`}
+            growth={growth}
+            at={[plot.x, GRASS_HEIGHT + SOIL_HEIGHT, plot.z]}
+            colours={plantColours}
+            reducedMotion={reducedMotion}
+          />
+        ) : null;
+      })}
     </group>
   );
 }
 
-function World({ geometry, colours }: { geometry: Geometry; colours: Colours }) {
+function World({
+  geometry,
+  colours,
+  plants,
+  reducedMotion,
+}: {
+  geometry: Geometry;
+  colours: Colours;
+  plants: Readonly<Record<string, Growth>>;
+  reducedMotion: boolean;
+}) {
+  const forPlants = useMemo(() => plantColours(colours), [colours]);
   const { x0, x1, z0, z1 } = geometry.bounds;
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
@@ -378,7 +443,14 @@ function World({ geometry, colours }: { geometry: Geometry; colours: Colours }) 
         <group key={island.key}>
           <Slab island={island} colours={colours} />
           {island.districts.map((district) => (
-            <District key={district.key} district={district} colours={colours} />
+            <District
+              key={district.key}
+              district={district}
+              colours={colours}
+              plants={plants}
+              plantColours={forPlants}
+              reducedMotion={reducedMotion}
+            />
           ))}
         </group>
       ))}
@@ -410,7 +482,13 @@ function FixedAngleControls({ geometry }: { geometry: Geometry }) {
   );
 }
 
-export default function Scene({ geometry, reducedMotion, onReady, onUnavailable }: SceneProps) {
+export default function Scene({
+  geometry,
+  plants,
+  reducedMotion,
+  onReady,
+  onUnavailable,
+}: SceneProps) {
   const available = useMemo(() => hasWebGL(() => document.createElement('canvas')), []);
   const colours = useMemo(() => (available ? readColours() : null), [available]);
 
@@ -422,7 +500,12 @@ export default function Scene({ geometry, reducedMotion, onReady, onUnavailable 
   return (
     <CanvasBoundary onError={onUnavailable}>
       <Canvas aria-hidden="true" shadows flat camera={{ fov: CAMERA_FOV, near: 0.5, far: 600 }}>
-        <World geometry={geometry} colours={colours} />
+        <World
+          geometry={geometry}
+          colours={colours}
+          plants={plants}
+          reducedMotion={reducedMotion}
+        />
         <FixedAngleControls geometry={geometry} />
         <CameraRig geometry={geometry} reducedMotion={reducedMotion} onReady={onReady} />
       </Canvas>

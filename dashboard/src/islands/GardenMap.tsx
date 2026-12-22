@@ -11,6 +11,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { type CameraApi, PAN_STEP_PX } from '../lib/camera';
 import { type Geometry, placeWorld } from '../lib/geometry';
 import { layout, type Layout } from '../lib/layout';
+import { plantsOf } from '../lib/plant-geometry';
 import { buildWorld } from '../lib/world';
 import { $instances, startInstances } from '../stores/instances';
 
@@ -39,12 +40,12 @@ export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
 
   const instances = useStore($instances);
   const previous = useRef<{ layout: Layout; geometry: Geometry } | null>(null);
-  const geometry = useMemo(() => {
+  const { geometry, plants } = useMemo(() => {
     const world = buildWorld(instances);
     const placed = layout(previous.current?.layout ?? null, world);
     const next = placeWorld(world, placed, previous.current?.geometry ?? null);
     previous.current = { layout: placed, geometry: next };
-    return next;
+    return { geometry: next, plants: plantsOf(world) };
   }, [instances]);
 
   const [reducedMotion] = useState(prefersReducedMotion);
@@ -92,6 +93,7 @@ export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
         <Suspense fallback={null}>
           <Scene
             geometry={geometry}
+            plants={plants}
             reducedMotion={reducedMotion}
             onReady={onReady}
             onUnavailable={onUnavailable}
