@@ -8,6 +8,7 @@ services:
       # compose interpolates GARDEN_PORT from this directory's .env; the server reads PORT
       PORT: ${GARDEN_PORT:-4380}
       # Garden stays on the host's loopback and is reached through a proxy (GARDEN_PUBLIC_ORIGIN)
+      # that keeps Host and sends X-Forwarded-Proto
       HOST: 127.0.0.1
       # overrides a relative GARDEN_DATA_DIR in .env, so the registry always lands in the volume
       GARDEN_DATA_DIR: /app/data

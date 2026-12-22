@@ -25,6 +25,7 @@ comment in `.env.example` (`node scripts/check-env.mjs` fails when the two diffe
 A blank `GARDEN_TOKEN`, `GARDEN_SESSION_SECRET` or `GARDEN_SECRET_KEY` refuses start-up.
 
 Behind a TLS proxy, set `GARDEN_PUBLIC_ORIGIN` to Garden's public origin (for example `https://garden.example`), or every write is refused as a foreign origin.
+The proxy keeps the `Host` header and sends `X-Forwarded-Proto: https`; Garden trusts the forwarded scheme and never a forwarded host.
 
 ## Running it as a Node process
 

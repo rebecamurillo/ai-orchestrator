@@ -16,7 +16,19 @@ export default defineConfig({
   integrations: [react()],
   // a config file cannot read `astro:env`; `astro dev` and `astro preview` bind loopback only
   server: { host: '127.0.0.1', port: Number(process.env.GARDEN_PORT ?? 4380) },
-  security: { checkOrigin: true },
+  security: {
+    checkOrigin: true,
+    // Behind a TLS-terminating proxy the socket is plain HTTP, so without this Astro builds
+    // `http://<host>` and its origin check refuses the browser's `Origin: https://<host>`
+    // (issue #81; epic 2 retro F1, Operator ruling 2026-12-22). The image is built before any
+    // host is known, so no real hostname can be listed here: this pattern makes Astro take the
+    // scheme from `X-Forwarded-Proto` (https only) while trusting no `X-Forwarded-Host` and so
+    // no `X-Forwarded-For` either — the origin is still the browser's own `Host` header, which
+    // a cross-site page cannot set. The hostname is upper case on purpose: WHATWG URL parsing
+    // lower-cases every hostname, so it can never equal one and the pattern matches no host.
+    // `checkOrigin` stays on.
+    allowedDomains: [{ protocol: 'https', hostname: 'NO-FORWARDED-HOST' }],
+  },
   vite: { plugins: [tailwindcss()] },
   env: {
     validateSecrets: true,
