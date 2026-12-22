@@ -1,4 +1,5 @@
-# ai-orchestrator — publish the two images to GHCR for a tagged release.
+# ai-orchestrator — publish the three images (backend-api, web-client, dashboard) to GHCR for a
+# tagged release.
 #
 # `ci.yml` decides whether a commit is good; this file decides what a commit is called and
 # where the artefact lives. It does not wait for `ci.yml` (Operator, 2026-12-21): whoever
@@ -15,8 +16,8 @@
 # The images are multi-arch (amd64 + arm64) and, like the repository, private: a client
 # pulls them with a GitHub token that can read the packages, which `deploy/install.sh`
 # hands to `docker login ghcr.io` (`deploy/README.md` is the client procedure). Who may
-# pull is a GHCR package setting — each client's GitHub user is granted read on both
-# packages in the GitHub UI, or the packages are flipped public; a workflow can set neither.
+# pull is a GHCR package setting — each client's GitHub user is granted read on every
+# package in the GitHub UI, or the packages are flipped public; a workflow can set neither.
 # The credential stays in the docker daemon's own config, never a container's environment,
 # so AD-5 is untouched either way.
 name: release
@@ -130,6 +131,17 @@ jobs:
             dockerfile: ./web-client/Dockerfile
             arch: arm64
             runner: ubuntu-24.04-arm
+          # Garden: its own context, like web-client
+          - component: dashboard
+            context: ./dashboard
+            dockerfile: ./dashboard/Dockerfile
+            arch: amd64
+            runner: ubuntu-24.04
+          - component: dashboard
+            context: ./dashboard
+            dockerfile: ./dashboard/Dockerfile
+            arch: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -143,7 +155,8 @@ jobs:
           password: ${{ github.token }}
 
       # the harness CLI pins the contract declares, passed as build args so a release bakes
-      # `.env.example`'s values; the web-client Dockerfile declares no such ARG and ignores them
+      # `.env.example`'s values; the web-client and dashboard Dockerfiles declare no such ARG and
+      # ignore them
       - name: Read the harness CLI pins from .env.example
         id: pins
         shell: bash
@@ -197,7 +210,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [backend-api, web-client]
+        component: [backend-api, web-client, dashboard]
     steps:
       - uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
 
@@ -248,4 +261,4 @@ jobs:
           gh release create "${{ github.ref_name }}" \
             --verify-tag \
             --title "${{ github.ref_name }}" \
-            --notes "Images: \`${IMAGE_NAMESPACE}/{backend-api,web-client}:${{ needs.verify.outputs.tag }}\` (linux/amd64, linux/arm64, private — a token with read:packages pulls them). Server install, on a machine with docker and that token: \`docker run --rm ${IMAGE_NAMESPACE}/backend-api:${{ needs.verify.outputs.tag }} kit bootstrap | tar x\`, then \`cd ai-orchestrator && ./install.sh\`; the procedure is the extracted \`README.md\`. Plug a project repository into a running instance with \`curl -fsSL -H \"Authorization: Bearer \$ORCHESTRATOR_TOKEN\" \"\$ORCHESTRATOR_BASE_URL/api/v1/kit/install.sh\" | bash -s -- --harness claude\`."
+            --notes "Images: \`${IMAGE_NAMESPACE}/{backend-api,web-client,dashboard}:${{ needs.verify.outputs.tag }}\` (linux/amd64, linux/arm64, private — a token with read:packages pulls them). Server install, on a machine with docker and that token: \`docker run --rm ${IMAGE_NAMESPACE}/backend-api:${{ needs.verify.outputs.tag }} kit bootstrap | tar x\`, then \`cd ai-orchestrator && ./install.sh\`; the procedure is the extracted \`README.md\`. Plug a project repository into a running instance with \`curl -fsSL -H \"Authorization: Bearer \$ORCHESTRATOR_TOKEN\" \"\$ORCHESTRATOR_BASE_URL/api/v1/kit/install.sh\" | bash -s -- --harness claude\`."

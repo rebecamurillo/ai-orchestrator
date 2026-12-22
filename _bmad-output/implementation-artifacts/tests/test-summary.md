@@ -1,70 +1,47 @@
-# Test Automation Summary — orchestrator-ui-rebuild / epic-5-run-metrics-page
+# Test Automation Summary — orchestrator-garden-dashboard / garden-3-map
 
-Generated: 2026-12-15. Dispatched with an empty story id, so this covers the whole epic.
-Spec: `initiatives/orchestrator-ui-rebuild/epic-5-run-metrics-page/SPEC.md` (relative to the hub).
-Stories: 1, 2, 3 (through commit `13ad36a9`).
-Previous summary (orchestrator-ui-rebuild / epic-4-files): in git history.
+Generated: 2026-12-22. The story id was empty, so this covers the whole epic.
+Spec: `initiatives/orchestrator-garden-dashboard/garden-3-map/SPEC.md` (relative to the hub).
+Stories: 3.1–3.10 (through commit `2359b88d`).
+Previous summary (garden-2-foundation): in git history.
 
-Frameworks: Playwright (`web-client/tests/e2e`, the `make e2e-ui` gate) against the built
-server and the stub backend. Reads are mocked by `page.route()`, the same pattern as
-`run-metrics-page.spec.ts`.
+Framework: Playwright (`@playwright/test` 1.62.1), Chromium with `--use-angle=swiftshader`,
+against the built Garden server and the stub instances server (`dashboard/playwright.config.ts`,
+ports 4391/4392 by default).
 
-Stories 2 and 3 had already landed browser tests for the e2e criteria they name:
-`run-metrics-page.spec.ts` (390 px, "All n run metrics ›", every entry point),
-`redirect-metrics.spec.ts` (308s, chart/all/v2, `recalculate=1`, an unknown `v`),
-`run-page-panes.spec.ts` (no Metrics tab) and `no-tokens.spec.ts › "metrics page"`. The rest of
-CAP-1 and CAP-2 was tested only in unit tests (jsdom). This run covers that in a real browser.
-No existing test file was touched, and no shipped template is read. The catalogue and every
-value are fixtures owned by the spec (hard rule 6). The run id is the one the stub backend
-already knows (`0193a000-…00c4`), so the page's SSR existence read answers 200.
+Already in place before this run: every acceptance criterion of epic 3 has its own vitest test
+under `dashboard/tests/unit` (jsdom, canvas test double, G-8), and `tests/e2e/demo.spec.ts`
+(story 3.10) walks the EXPERIENCE.md § 10 demo: register a/b/c, districts, the too-old sign,
+the running and dashed-plot cards, W to the waiting card and its step address, b down and back.
 
 ## Generated Tests
 
-### E2E tests — `web-client/tests/e2e/run-metrics-page-flows.spec.ts` (12 tests)
+### API Tests
+- None. Epic 3 adds no HTTP route. Garden's routes are covered by `tests/e2e/api.spec.ts` (epic 2).
 
-First screen, ended run (CAP-1):
-- [x] "To review in the change" with its sub-line lists signals 3, then 1, then 0. Each has
-  "evidence ›": `#findings` for a SARIF-backed metric, `#metric-{id}` otherwise.
-- [x] "What it cost" lists exactly the catalogue's headline entries (a `D`-level cost entry is
-  left out). All four boxes are present.
-- [x] Gateway 1.00 and harness 1.02 show "differs · why?", which opens the catalogue's method text.
-- [x] Gateway 1.00 and harness 1.004 show no "differs".
-- [x] A gateway that never reported reads "not recorded" on the cost figure, with no "differs".
-- [x] ⋯ › Recalculate shows "runs the calculation again; writes result version 3; earlier
-  versions stay". Keep posts nothing; confirming posts `/metrics/calculate` once.
+### E2E Tests
+- [x] `dashboard/tests/e2e/map.spec.ts`, which covers the map features the demo walk does not reach:
+  - **Empty map** (story 3.8). With no instance registered, the page shows "No instance registered", the explanation and "Add an instance" → `/instances`, and no map region.
+  - **Header readout and health popover** (story 3.7). "2 running", the "1 waiting on you" button, "2 of 2 instances connected". The popover has one row per instance with its state word, version, `serves “…”` (served name differs from the registry name), "read N s ago" and the Instances link. Esc closes it. The waiting button pins the waiting card.
+  - **Agents list and Esc order** (story 3.7). L opens "Agents on the map (3)" with the waiting row first. Enter on a row pins the card. The first Esc closes the card and puts focus back on its label; the second Esc closes the list.
+  - **Scene with WebGL** (story 3.2). Zoom in, Zoom out and Fit all are present. One canvas, and no "cannot draw" notice. Labels survive zoom, Fit all and key 0. No instance token appears in the page (AD-1).
+  - **Token-refused sign** (story 3.8). The registry fixture holds a sealed token the instance answers 401. Its sign has the title, the explanation and the "Instances › {name}" link. The cause line `GET …/api/v1/overview — 401` is hidden at Fit all and appears after zooming in. The island has no gardener, the other instance keeps its gardener, and the header shows a "token refused" chip.
+  - **Day and night** (story 3.9). With dark mode emulated, the page background is the night `bg` (`#0E1722`). Switching to light gives the day `bg` (`#F4F1EA`) without a reload, and the labels are still drawn.
 
-A run that has not ended (CAP-1):
-- [x] Running: the during-run sentence, "Measured when the run ends.", "values so far" in the
-  header, and no Recalculate in ⋯.
-- [x] Failed: "or with ⋯ › Recalculate" in both sentences.
+## Results
+- `playwright test tests/e2e/map.spec.ts`: 6/6 passed. With `--repeat-each=3`: 18/18 passed.
+- Whole Garden e2e suite (`playwright test`): 28/28 passed, so the new spec runs alongside the existing specs with no conflict.
+- `prettier --check`, `eslint`, `tsc --noEmit`, `check-test-pairs`, `e2e-spec-lists.test.ts`: all passed.
 
-One level down (CAP-2):
-- [x] Two repositories give two columns plus all (4 header cells with "signal") and "per 100".
-  A finding count links to `#findings-opengrep-repos-web` and to
-  `/api/runs/{id}/analysis/{aid}/sarif/opengrep`. No `tier n` text appears.
-- [x] The hint control opens the "how … is calculated" dialog. A value opens the origin drawer.
-- [x] A value whose API word is "not run in v2" reads "not run in v2", never 0.
-- [x] An analysis read that answers 500 shows "Code signals could not be read. The orchestrator
-  answered 500 at …" while the other run metrics still render.
+## Coverage (browser level, epic 3 features)
+- Map states: 5/7 covered (connected, empty, down, too old, token refused). Not covered: reading (the first read finishes faster than a test can catch it), and nothing running, which is covered by unit tests.
+- Header, W, Agents list, Esc, health popover: 5/5.
+- Hover card and Open in orchestrator: running, not recorded, waiting and the step link are covered by the demo spec. The "this step ended" card is covered by unit tests only.
+- Day and night: the HTML layer follows the computer. Scene lights are not checked, because that would need pixel assertions, which G-8 rules out.
+- The WebGL-missing notice is covered by unit tests only.
 
-### API tests
-
-None generated. The epic is web-client only (SPEC: no new read and no new calculation), and
-every route it reads is covered by the existing `e2e-api` scenarios.
-
-## Coverage (epic success criteria with a browser test)
-
-- CAP-1: review order and evidence links, catalogue-driven boxes, harness "differs", "not
-  recorded", Recalculate behind ⋯, during-run and failed sentences: all covered (new spec).
-  Query parameters are covered by `redirect-metrics.spec.ts`.
-- CAP-2: the change by question, findings links and SARIF, hint, origin drawer, missing words,
-  a failed block read (new spec). 390 px and the anchor are covered by `run-metrics-page.spec.ts`.
-  Breakdown tables and "How these were measured" content are covered by unit tests only.
-- CAP-3: covered by the specs story 3 landed (entry points, 308s, panel tabs).
-
-## Verification
-
-- `run-metrics-page-flows.spec.ts --repeat-each=3`: 36 passed.
-- `E2E_PREVIEW_PORT=4396 E2E_STUB_BACKEND_PORT=8796 make e2e-ui`: 548 passed, 1 skipped
-  (`uj3.spec.ts`, which needs `E2E_BACKEND=real`). Bound off the default ports (hard rule 9).
-- `pnpm lint` (eslint, prettier, tsc, astro check, test pairs): green.
+## Next Steps
+- `make e2e-garden` and the CI job run only `tests/e2e/demo.spec.ts`
+  (`backend-api/tests/unit/test_makefile_e2e_garden.py` pins that path). To run `map.spec.ts` in CI,
+  the Operator would need to widen the recipe, for example to `playwright test` for the whole suite.
+  This run did not change it.

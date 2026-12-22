@@ -2,9 +2,10 @@
 """Prove that every manifest names the version in `VERSION` (agent-delivery-kit plan §3).
 
 `VERSION` at the repository root is the release number: the image tag, what release.yml
-checks the git tag against, and what `/api/v1/version` reports. Four other files carry a
+checks the git tag against, and what `/api/v1/version` reports. Five other files carry a
 version field and would drift on their own — `backend-api/pyproject.toml` (the distribution
-`/healthz` and `/api/v1/version` read), `web-client/package.json`, the kit's
+`/healthz` and `/api/v1/version` read), `web-client/package.json`, `dashboard/package.json`
+(Garden releases with the orchestrator's number), the kit's
 `deploy/kit/.claude-plugin/plugin.json` and `deploy/kit/manifest.json` (the number a
 project's installed kit records and the handshake compares). `make lint` runs this; a
 mismatch names every file that disagrees and what it says.
@@ -32,6 +33,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 VERSION_FILE = "VERSION"
 PYPROJECT = "backend-api/pyproject.toml"
 PACKAGE_JSON = "web-client/package.json"
+DASHBOARD_PACKAGE_JSON = "dashboard/package.json"
 PLUGIN_JSON = "deploy/kit/.claude-plugin/plugin.json"
 KIT_MANIFEST = "deploy/kit/manifest.json"
 
@@ -65,6 +67,7 @@ def declared_versions(root: Path) -> list[tuple[str, str | None]]:
     found.append((PYPROJECT, match.group(1) if match else None))
     for relative, keys in (
         (PACKAGE_JSON, ("version",)),
+        (DASHBOARD_PACKAGE_JSON, ("version",)),
         (PLUGIN_JSON, ("version",)),
         (KIT_MANIFEST, ("kit_version",)),
     ):

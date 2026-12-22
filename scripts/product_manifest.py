@@ -3,7 +3,8 @@
 Usage: product_manifest.py <deploy_dir> <version_file>
 
 Lists every regular file the client archive carries, minus `llm-platform/` (kept in the
-repository for development, never shipped), this manifest itself, and the folder's own
+repository for development, never shipped), `garden/` (Garden's own deployment, a separate
+install that an orchestrator upgrade must not touch), this manifest itself, and the folder's own
 VERSION, which is replaced by the entry hashed from <version_file>.
 """
 
@@ -15,7 +16,7 @@ import os
 import sys
 
 SEEDS = ("compose.override.yml", "setup/bmad.choice")
-SKIPPED_TOP = ("llm-platform",)
+SKIPPED_TOP = ("llm-platform", "garden")
 SKIPPED_FILES = ("product-files.json", "VERSION")
 ARGC = 3
 

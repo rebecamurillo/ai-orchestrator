@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from check_version import (
+    DASHBOARD_PACKAGE_JSON,
     KIT_MANIFEST,
     PACKAGE_JSON,
     PLUGIN_JSON,
@@ -41,6 +42,12 @@ def tree(tmp_path: Path) -> Path:
         'version = "2.0.0-rc.1"\n\n[tool.other]\nversion = "9.9.9"\n',
     )
     _write(tmp_path, PACKAGE_JSON, json.dumps({"name": "web-client", "version": "2.0.0-rc.1"}))
+    # orchestrator-garden-dashboard 2.7, 2026-12-21 (R3): Garden's own number
+    _write(
+        tmp_path,
+        DASHBOARD_PACKAGE_JSON,
+        json.dumps({"name": "dashboard", "version": "2.0.0-rc.1"}),
+    )
     _write(tmp_path, PLUGIN_JSON, json.dumps({"name": "orchestrator", "version": "2.0.0-rc.1"}))
     _write(tmp_path, KIT_MANIFEST, json.dumps({"kit_version": "2.0.0-rc.1", "skills": []}))
     return tmp_path
@@ -48,13 +55,17 @@ def tree(tmp_path: Path) -> Path:
 
 def test_a_tree_at_one_version_passes(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--root", str(tree)]) == 0
+    # orchestrator-garden-dashboard 2.7, 2026-12-21 (R3): dashboard after web-client
     assert capsys.readouterr().out == (
-        f"version: 2.0.0-rc.1 in VERSION, {PYPROJECT}, {PACKAGE_JSON}, {PLUGIN_JSON}, "
-        f"{KIT_MANIFEST}\n"
+        f"version: 2.0.0-rc.1 in VERSION, {PYPROJECT}, {PACKAGE_JSON}, "
+        f"{DASHBOARD_PACKAGE_JSON}, {PLUGIN_JSON}, {KIT_MANIFEST}\n"
     )
 
 
-@pytest.mark.parametrize("relative", [PYPROJECT, PACKAGE_JSON, PLUGIN_JSON, KIT_MANIFEST])
+# orchestrator-garden-dashboard 2.7, 2026-12-21 (R3): the dashboard manifest can drift too
+@pytest.mark.parametrize(
+    "relative", [PYPROJECT, PACKAGE_JSON, DASHBOARD_PACKAGE_JSON, PLUGIN_JSON, KIT_MANIFEST]
+)
 def test_one_drifted_manifest_fails_and_is_named(
     tree: Path, relative: str, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -22,12 +22,14 @@ MAKEFILE = REPO_ROOT / "Makefile"
 README = REPO_ROOT / "README.md"
 
 #: AD-18, in order. The value is the `make` target the job must run.
-GATES = ("lint", "unit", "e2e-api", "e2e-ui", "images")
+# orchestrator-garden-dashboard 3.10, 2026-12-22: new gate e2e-garden (ARCHITECTURE § 13)
+GATES = ("lint", "unit", "e2e-api", "e2e-ui", "e2e-garden", "images")
 GATE_TARGETS = {
     "lint": "lint",
     "unit": "test",
     "e2e-api": "e2e-api",
     "e2e-ui": "e2e-ui",
+    "e2e-garden": "e2e-garden",
     "images": "images",
 }
 
@@ -109,6 +111,8 @@ def test_the_lint_job_proves_the_contract_is_current(jobs: dict[str, Any]) -> No
     assert "git diff --exit-code" in script
     assert "contracts" in script
     assert "web-client/src/api/schema.d.ts" in script
+    # orchestrator-garden-dashboard 2.1, 2026-12-21 (C4): Garden's generated schema too
+    assert "dashboard/src/api/schema.d.ts" in script
 
 
 def test_the_unit_job_also_runs_the_changed_lines_gate(jobs: dict[str, Any]) -> None:

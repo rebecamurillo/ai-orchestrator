@@ -1,0 +1,29 @@
+---
+import { GARDEN_POLL_SECONDS } from 'astro:env/server';
+
+import InstancesPage from '../islands/InstancesPage';
+import '../styles/garden.css';
+
+export const prerender = false;
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Instances · Garden</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <span class="brand">Garden</span>
+      <nav>
+        <a href="/">Gardens</a>
+        <a href="/instances" aria-current="page">Instances</a>
+        <form method="post" action="/logout"><button type="submit">Log out</button></form>
+      </nav>
+    </header>
+    <main>
+      <InstancesPage client:load pollSeconds={GARDEN_POLL_SECONDS} />
+    </main>
+  </body>
+</html>

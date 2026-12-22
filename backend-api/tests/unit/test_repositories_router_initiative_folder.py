@@ -96,5 +96,6 @@ async def test_the_operation_id_is_the_one_the_tool_allow_list_names(api: Harnes
     assert operation["operationId"] == (
         "set_initiative_folder_api_v1_repositories__repository_id__initiative_folder_put"
     )
-    assert set(operation["responses"]) - {"200", "401"} == {"404", "422"}
+    # orchestrator-garden-dashboard 1.1, 2026-12-21: the read-token 403 is declared too.
+    assert set(operation["responses"]) - {"200", "401", "403"} == {"404", "422"}
     assert UUID(UNKNOWN_ID)
