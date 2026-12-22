@@ -1,0 +1,118 @@
+/**
+ * The map (SPEC CAP-2, EXPERIENCE § 4): starts the one poller, turns the store into a world, a
+ * stable layout (G-10) and ground geometry, and hands that to the one `<Canvas>` module. The
+ * HTML layer (labels, controls, notices) needs no WebGL.
+ *
+ * The camera opens on Fit all once, when the scene is ready; a refresh never moves it.
+ */
+import { useStore } from '@nanostores/react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { type CameraApi, PAN_STEP_PX } from '../lib/camera';
+import { placeWorld } from '../lib/geometry';
+import { layout, type Layout } from '../lib/layout';
+import { buildWorld } from '../lib/world';
+import { $instances, startInstances } from '../stores/instances';
+
+const Scene = lazy(() => import('./scene/Scene'));
+
+const ZOOM_IN = 1.25;
+const ZOOM_OUT = 0.8;
+const NOTICE = 'This browser cannot draw the 3D map.';
+
+function typing(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
+    target.isContentEditable ||
+    // jsdom has no isContentEditable
+    target.closest('[contenteditable]:not([contenteditable="false"])') !== null
+  );
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
+
+export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
+  useEffect(() => startInstances(pollSeconds), [pollSeconds]);
+
+  const instances = useStore($instances);
+  const previous = useRef<Layout | null>(null);
+  const geometry = useMemo(() => {
+    const world = buildWorld(instances);
+    const placed = layout(previous.current, world);
+    previous.current = placed;
+    return placeWorld(world, placed);
+  }, [instances]);
+
+  const [reducedMotion] = useState(prefersReducedMotion);
+  const [unavailable, setUnavailable] = useState(false);
+  const camera = useRef<CameraApi | null>(null);
+
+  const onReady = useCallback((api: CameraApi) => {
+    if (camera.current) return;
+    camera.current = api;
+    api.fitAll();
+  }, []);
+  const onUnavailable = useCallback(() => {
+    camera.current = null;
+    setUnavailable(true);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const api = camera.current;
+      if (!api || event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return;
+      const actions: Record<string, () => void> = {
+        ArrowLeft: () => api.panBy(PAN_STEP_PX, 0),
+        ArrowRight: () => api.panBy(-PAN_STEP_PX, 0),
+        ArrowUp: () => api.panBy(0, PAN_STEP_PX),
+        ArrowDown: () => api.panBy(0, -PAN_STEP_PX),
+        '+': () => api.zoomBy(ZOOM_IN),
+        '=': () => api.zoomBy(ZOOM_IN),
+        '-': () => api.zoomBy(ZOOM_OUT),
+        '0': () => api.fitAll(),
+      };
+      const action = actions[event.key];
+      if (!action) return;
+      event.preventDefault();
+      action();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  return (
+    <section role="region" aria-label="Garden map" className="map-area">
+      {unavailable ? (
+        <p className="map-notice">{NOTICE}</p>
+      ) : (
+        <Suspense fallback={null}>
+          <Scene
+            geometry={geometry}
+            reducedMotion={reducedMotion}
+            onReady={onReady}
+            onUnavailable={onUnavailable}
+          />
+        </Suspense>
+      )}
+      <div data-testid="labels" className="label-layer" />
+      <div className="map-controls">
+        <button type="button" aria-label="Zoom in" onClick={() => camera.current?.zoomBy(ZOOM_IN)}>
+          +
+        </button>
+        <button
+          type="button"
+          aria-label="Zoom out"
+          onClick={() => camera.current?.zoomBy(ZOOM_OUT)}
+        >
+          −
+        </button>
+        <button type="button" onClick={() => camera.current?.fitAll()}>
+          Fit all
+        </button>
+      </div>
+    </section>
+  );
+}

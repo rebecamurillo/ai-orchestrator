@@ -1,17 +1,29 @@
 ---
+import { GARDEN_POLL_SECONDS } from 'astro:env/server';
+
+import GardenMap from '../islands/GardenMap';
 import '../styles/garden.css';
+
+export const prerender = false;
 ---
 
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Garden</title>
+    <title>Gardens · Garden</title>
   </head>
   <body>
-    <main class="p-6">
-      <h1 class="text-2xl font-semibold">Garden</h1>
-      <form method="post" action="/logout"><button type="submit">Log out</button></form>
+    <header class="site-header">
+      <span class="brand">Garden</span>
+      <nav>
+        <a href="/" aria-current="page">Gardens</a>
+        <a href="/instances">Instances</a>
+        <form method="post" action="/logout"><button type="submit">Log out</button></form>
+      </nav>
+    </header>
+    <main class="map-main">
+      <GardenMap client:only="react" pollSeconds={GARDEN_POLL_SECONDS} />
     </main>
   </body>
 </html>
