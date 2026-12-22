@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef } from 'react';
 
+import { CLICK_PX } from '../../lib/camera';
 import { type Walker, pose } from '../../lib/gardener-motion';
 
 export type FigureColour = 'figure-body' | 'figure-tool' | 'figure-hat' | 'figure-skin';
@@ -20,7 +21,16 @@ type Movable = {
   visible: boolean;
 };
 
-type Props = { colours: Colours; reducedMotion: boolean; y: number };
+/** Fiber's pointer event: `delta` is the pointer's travel since the press, in pixels. */
+type PointerLike = { delta?: number; stopPropagation(): void };
+
+type Props = {
+  colours: Colours;
+  reducedMotion: boolean;
+  y: number;
+  onHover?(key: string | null): void;
+  onPick?(key: string): void;
+};
 
 function Material({ colour }: { colour: string }) {
   return <meshLambertMaterial color={colour} flatShading />;
@@ -33,6 +43,8 @@ export default function Gardener({
   colours,
   reducedMotion,
   y,
+  onHover,
+  onPick,
 }: Props & { walker: Walker }) {
   const root = useRef<Movable | null>(null);
   const body = useRef<Movable | null>(null);
@@ -69,6 +81,19 @@ export default function Gardener({
       position={[p0.x, y + p0.bob, p0.z]}
       rotation={[0, p0.facing, 0]}
       visible={!p0.gone}
+      onPointerOver={(e: PointerLike) => {
+        e.stopPropagation();
+        onHover?.(walker.key);
+      }}
+      onPointerOut={(e: PointerLike) => {
+        e.stopPropagation();
+        onHover?.(null);
+      }}
+      onClick={(e: PointerLike) => {
+        e.stopPropagation();
+        // a drag that ends on a figure is no click; no `delta` (a DOM event) counts as one
+        if (!((e.delta ?? 0) >= CLICK_PX)) onPick?.(walker.key);
+      }}
     >
       <group
         ref={(g: Movable | null) => {

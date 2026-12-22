@@ -42,6 +42,8 @@ export type LabelLayerProps = {
   openKey: string | null;
   onOpen(key: string): void;
   onFocusLost(): void;
+  onHover?(key: string | null): void;
+  onPick?(key: string): void;
 };
 
 const px = (size: number): CSSProperties => ({ fontSize: `${size}px` });
@@ -114,6 +116,8 @@ export default function LabelLayer({
   openKey,
   onOpen,
   onFocusLost,
+  onHover,
+  onPick,
 }: LabelLayerProps) {
   const labels = useMemo(() => labelsOf(world, geometry), [world, geometry]);
   const [far, setFar] = useState<ReadonlySet<string>>(() => new Set());
@@ -211,9 +215,13 @@ export default function LabelLayer({
               <button
                 type="button"
                 aria-label={label.name}
+                aria-expanded={label.key === openKey}
                 ref={keep(label.key, buttons.current as Map<string, HTMLElement>)}
                 onFocus={() => onFocus(label)}
                 onBlur={(event) => onBlur(label.key, event)}
+                onPointerEnter={() => onHover?.(label.key)}
+                onPointerLeave={() => onHover?.(null)}
+                onClick={() => onPick?.(label.key)}
               >
                 <span className={`mark mark-${label.state}`}>{label.glyph}</span>
                 {mode !== 'mark' && <span className="step">{label.text}</span>}

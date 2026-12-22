@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import {
   CAMERA_FOV,
   CAMERA_POLAR,
+  CLICK_PX,
   type CameraApi,
   type Fly,
   type GroundPoint,
@@ -47,6 +48,10 @@ export type SceneProps = {
   reducedMotion: boolean;
   onReady: (api: CameraApi) => void;
   onUnavailable: () => void;
+  /** A figure under the pointer, by character key; null when it leaves. */
+  onHover?(key: string | null): void;
+  /** A click on a figure, by character key; null for a click on empty map. */
+  onPick?(key: string | null): void;
 };
 
 const TOKENS = [
@@ -441,12 +446,16 @@ function World({
   plants,
   gardeners,
   reducedMotion,
+  onHover,
+  onPick,
 }: {
   geometry: Geometry;
   colours: Colours;
   plants: Readonly<Record<string, Growth>>;
   gardeners: readonly Walker[];
   reducedMotion: boolean;
+  onHover?(key: string | null): void;
+  onPick?(key: string | null): void;
 }) {
   const forPlants = useMemo(() => plantColours(colours), [colours]);
   const forFigures = useMemo(() => figureColours(colours), [colours]);
@@ -455,7 +464,12 @@ function World({
   const cz = (z0 + z1) / 2;
   const span = Math.max(x1 - x0, z1 - z0) / 2 + 10;
   return (
-    <>
+    // a click on water, slab, house or plant is a click on empty map; figures stop their own
+    <group
+      onClick={(e: { delta: number }) => {
+        if (e.delta < CLICK_PX) onPick?.(null);
+      }}
+    >
       <ambientLight intensity={0.65} />
       <directionalLight
         castShadow
@@ -493,8 +507,10 @@ function World({
         colours={forFigures}
         reducedMotion={reducedMotion}
         y={GRASS_HEIGHT}
+        onHover={onHover}
+        onPick={onPick}
       />
-    </>
+    </group>
   );
 }
 
@@ -529,6 +545,8 @@ export default function Scene({
   reducedMotion,
   onReady,
   onUnavailable,
+  onHover,
+  onPick,
 }: SceneProps) {
   const available = useMemo(() => hasWebGL(() => document.createElement('canvas')), []);
   const colours = useMemo(() => (available ? readColours() : null), [available]);
@@ -540,13 +558,21 @@ export default function Scene({
   if (!available || !colours) return null;
   return (
     <CanvasBoundary onError={onUnavailable}>
-      <Canvas aria-hidden="true" shadows flat camera={{ fov: CAMERA_FOV, near: 0.5, far: 600 }}>
+      <Canvas
+        aria-hidden="true"
+        shadows
+        flat
+        camera={{ fov: CAMERA_FOV, near: 0.5, far: 600 }}
+        onPointerMissed={() => onPick?.(null)}
+      >
         <World
           geometry={geometry}
           colours={colours}
           plants={plants}
           gardeners={gardeners}
           reducedMotion={reducedMotion}
+          onHover={onHover}
+          onPick={onPick}
         />
         <FixedAngleControls geometry={geometry} />
         <CameraRig geometry={geometry} reducedMotion={reducedMotion} onReady={onReady} />
