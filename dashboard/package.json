@@ -14,7 +14,8 @@
     "preview": "node ./dist/server/entry.mjs",
     "gen:api": "node scripts/gen-api.mjs",
     "lint": "astro sync && astro check && tsc --noEmit && eslint . && prettier --check . && node scripts/check-test-pairs.mjs && node scripts/check-env.mjs",
-    "test": "vitest run --coverage"
+    "test": "vitest run --coverage",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@astrojs/node": "11.1.5",
