@@ -34,6 +34,9 @@ COMPOSE = REPO_ROOT / "docker-compose.yml"
 pytestmark = pytest.mark.skipif(shutil.which("make") is None, reason="make not on PATH")
 
 DOCKERFILES = ("backend-api/Dockerfile", "web-client/Dockerfile")
+# orchestrator-garden-dashboard 2.7, 2026-12-21 (R4): Garden builds from its own
+# Dockerfile, outside the root compose file, so `DOCKERFILES` stays the compose-built pair
+GARDEN_DOCKERFILE = "dashboard/Dockerfile"
 
 
 def _make(*args: str) -> subprocess.CompletedProcess[str]:
@@ -72,9 +75,19 @@ def test_the_target_no_longer_refuses_as_an_unlanded_gate() -> None:
     assert "not available until story" not in result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("dockerfile", DOCKERFILES)
+# orchestrator-garden-dashboard 2.7, 2026-12-21 (R4): the dashboard Dockerfile is committed too
+@pytest.mark.parametrize("dockerfile", (*DOCKERFILES, GARDEN_DOCKERFILE))
 def test_the_dockerfile_is_committed(dockerfile: str) -> None:
     assert (REPO_ROOT / dockerfile).is_file(), f"{dockerfile} is missing"
+
+
+def test_the_recipe_builds_the_dashboard_image() -> None:
+    """Story 2.7 (R4, 2026-12-21): Garden is not in the root compose file, so `images`
+    builds it from its own context beside `docker compose build`."""
+    result = _make("-n", "images")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "docker build -t dashboard:dev dashboard" in result.stdout
 
 
 def test_every_build_stanza_resolves_to_a_file_on_disk() -> None:

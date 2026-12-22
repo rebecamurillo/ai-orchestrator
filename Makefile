@@ -134,11 +134,13 @@ e2e-ui:
 	$(NODE_RUN) build
 	$(NODE_RUN) e2e
 
-## images — build both container images without starting anything
-## `make up` builds them too, but only as a side effect of running the stack; this is the
-## gate that proves a Dockerfile still builds, on a runner with no ports to bind
+## images — build the three container images without starting anything
+## `make up` builds the two compose images too, but only as a side effect of running the stack;
+## this is the gate that proves a Dockerfile still builds, on a runner with no ports to bind.
+## Garden is not in the root compose file (R3), so its image is built from its own Dockerfile.
 images:
 	docker compose build
+	docker build -t dashboard:dev $(GARDEN)
 
 ## ── the release version: one file, reused everywhere ────────────────────────
 ## `VERSION` at the repository root is the image tag (`ghcr.io/…/backend-api:$(TAG)`), the
