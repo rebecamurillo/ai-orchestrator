@@ -1,126 +1,47 @@
-# Test Automation Summary — orchestrator-garden-dashboard / garden-2-foundation
+# Test Automation Summary — orchestrator-garden-dashboard / garden-3-map
 
 Generated: 2026-12-22. The story id was empty, so this covers the whole epic.
-Spec: `initiatives/orchestrator-garden-dashboard/garden-2-foundation/SPEC.md` (relative to the hub).
-Stories: 2.1–2.7 (through commit `e569d703`).
-Previous summary (garden-1-instance-read): in git history (`19ae2ef8`).
+Spec: `initiatives/orchestrator-garden-dashboard/garden-3-map/SPEC.md` (relative to the hub).
+Stories: 3.1–3.10 (through commit `2359b88d`).
+Previous summary (garden-2-foundation): in git history.
 
-Framework: Playwright (`@playwright/test` 1.62.1, already pinned in `dashboard/package.json`),
-Chromium, against the **built** Garden server (`node dist/server/entry.mjs`, the process the image
-runs) and a stub instance server. This is the setup ARCHITECTURE.md G-8 describes for
-`make e2e-garden`.
+Framework: Playwright (`@playwright/test` 1.62.1), Chromium with `--use-angle=swiftshader`,
+against the built Garden server and the stub instances server (`dashboard/playwright.config.ts`,
+ports 4391/4392 by default).
 
-What the stories had already landed: 30 vitest files / 625 tests under `dashboard/tests/unit`,
-one for each acceptance criterion. Every one of them runs in-process: the routes are called as
-functions, the instance client gets a stubbed `fetch`, and the island renders in jsdom. This run
-adds the first tests that go through real HTTP, the Astro middleware, the built bundle, a real
-browser and a real network hop to an instance.
-
-## Files added
-
-- `dashboard/playwright.config.ts`: two web servers, the stub and the built Garden. Ports come
-  from `GARDEN_E2E_PORT` (default 4391) and `GARDEN_E2E_STUB_PORT` (default 4392), per
-  ARCHITECTURE.md § 7. Neither is in the forbidden set (4321, 4322, 4340, 4396, 4398, 8000,
-  8010). `GARDEN_POLL_SECONDS=1`. The registry lives in a fresh `mkdtemp` folder for each run,
-  never in `dashboard/data/`. One worker.
-- `dashboard/tests/e2e/config.ts`: ports, URLs and placeholder tokens. The tokens are deliberately
-  unmistakable so a spec can grep for them.
-- `dashboard/tests/e2e/stub-instance.mjs`: one Node server with five instance scenarios under
-  `/i/{scenario}`: `connected` (it serves the name `served-east`), `old`, `unconfirmed`, `silent`
-  and `flaky`. It answers only `/healthz`, `/api/v1/overview` and `/api/v1/ping`. It also has a
-  request log (`/control/log`) and a down/up switch for `flaky`.
-- `dashboard/tests/e2e/garden.ts`: helpers for login, clearing the registry, registering, the
-  stub log and the switch.
-- `dashboard/package.json`: a new script, `"e2e": "playwright test"`. No dependency changed.
-
-No existing test file was touched (hard rule 1). No shipped template is read (hard rule 6). No
-running service was stopped or called (hard rule 9).
+Already in place before this run: every acceptance criterion of epic 3 has its own vitest test
+under `dashboard/tests/unit` (jsdom, canvas test double, G-8), and `tests/e2e/demo.spec.ts`
+(story 3.10) walks the EXPERIENCE.md § 10 demo: register a/b/c, districts, the too-old sign,
+the running and dashed-plot cards, W to the waiting card and its step address, b down and back.
 
 ## Generated Tests
 
-### API tests — `dashboard/tests/e2e/api.spec.ts` (12 tests)
+### API Tests
+- None. Epic 3 adds no HTTP route. Garden's routes are covered by `tests/e2e/api.spec.ts` (epic 2).
 
-- [x] Without a session, `/api/health` answers `{status: ok, version: <package version>}` and
-  `/api/instances` answers 401 `{"title":"unauthorized"}` (2.2 AC 5).
-- [x] A write with a foreign `Origin`, or with none, gets 403 `forbidden origin`. Nothing is
-  written and no instance is called (2.2 AC 6, 2.3 AC 10).
-- [x] A writing token (the ping answers 200) is refused on `token` with the writing-token line.
-  `read.instance_id` is `""`, the body never contains the token, and nothing is saved (2.3 AC 7,
-  R9).
-- [x] Three tests, each refused with its own field and line and nothing saved (2.3 AC 7, ux-g9):
-  a `silent` instance (`api_url`, "No answer…"), an `old` one (`api_url`, "runs 0.9.0, too
-  old…") and an `unconfirmed` one (`token`, "could not confirm…").
-- [x] A token the instance refuses is not saved and gets "The instance refused this token."
-- [x] A checked read token is saved (201, `has_token: true`, with the new id in
-  `read.instance_id`). Neither the list nor the read route ever contains the token. The read
-  comes back `connected` with the version and the served name. The stub's log shows only `GET`,
-  only to that instance's address, and `/healthz` never with a bearer (2.3 AC 4, 2.4 AC 3,
-  AC-12).
-- [x] An instance whose `/healthz` starts answering 503 reads as `not_answering`, with failure
-  `{call: healthz, kind: status, status: 503}` (2.4 AC 2).
-- [x] An unknown id gets 404 and calls no instance (2.4 AC 1).
-- [x] An Edit to another API address with no token gets 422 on `token`. Adding only a trailing
-  slash counts as the same address: the saved token is used and the rename is saved (2.3 AC 5,
-  6).
-- [x] Delete answers 204 and the entry is gone. A second delete answers 404 (2.3 AC 9).
+### E2E Tests
+- [x] `dashboard/tests/e2e/map.spec.ts`, which covers the map features the demo walk does not reach:
+  - **Empty map** (story 3.8). With no instance registered, the page shows "No instance registered", the explanation and "Add an instance" → `/instances`, and no map region.
+  - **Header readout and health popover** (story 3.7). "2 running", the "1 waiting on you" button, "2 of 2 instances connected". The popover has one row per instance with its state word, version, `serves “…”` (served name differs from the registry name), "read N s ago" and the Instances link. Esc closes it. The waiting button pins the waiting card.
+  - **Agents list and Esc order** (story 3.7). L opens "Agents on the map (3)" with the waiting row first. Enter on a row pins the card. The first Esc closes the card and puts focus back on its label; the second Esc closes the list.
+  - **Scene with WebGL** (story 3.2). Zoom in, Zoom out and Fit all are present. One canvas, and no "cannot draw" notice. Labels survive zoom, Fit all and key 0. No instance token appears in the page (AD-1).
+  - **Token-refused sign** (story 3.8). The registry fixture holds a sealed token the instance answers 401. Its sign has the title, the explanation and the "Instances › {name}" link. The cause line `GET …/api/v1/overview — 401` is hidden at Fit all and appears after zooming in. The island has no gardener, the other instance keeps its gardener, and the header shows a "token refused" chip.
+  - **Day and night** (story 3.9). With dark mode emulated, the page background is the night `bg` (`#0E1722`). Switching to light gives the day `bg` (`#F4F1EA`) without a reload, and the labels are still drawn.
 
-### E2E tests — `dashboard/tests/e2e/login.spec.ts` (3 tests)
+## Results
+- `playwright test tests/e2e/map.spec.ts`: 6/6 passed. With `--repeat-each=3`: 18/18 passed.
+- Whole Garden e2e suite (`playwright test`): 28/28 passed, so the new spec runs alongside the existing specs with no conflict.
+- `prettier --check`, `eslint`, `tsc --noEmit`, `check-test-pairs`, `e2e-spec-lists.test.ts`: all passed.
 
-- [x] Without a session, `/instances` leads to the login form only: the lead, a password field,
-  and no header links or Log out (2.2 AC 1).
-- [x] A wrong token shows "Token not accepted.", stays on `/login` and sets no cookie (2.2 AC 3).
-- [x] The Garden token sets `garden_session` (HttpOnly, `SameSite=Strict`, the token not in its
-  value) and redirects to `/`. `/instances` then opens. Log out returns to `/login`, after which
-  `/instances` redirects again (2.2 AC 2).
-
-### E2E tests — `dashboard/tests/e2e/instances.spec.ts` (6 tests)
-
-- [x] With an empty registry the page shows "No instance registered", the EXPERIENCE § 6 line,
-  "Add an instance" and the lead with the configured interval (`every 1 s`) (2.6 AC 10, 12).
-- [x] Add and read: the row shows "connected · 1.0.0-beta.14", the served name `served-east`
-  beside the registry name, and "saved". This survives a reload, and the page never contains the
-  token (2.6 AC 1, 7, 9).
-- [x] Five refusals in turn, each shown on its field: writing token, refused token, unconfirmed
-  probe, no answer and too old. The token field is empty after each and no row appears (2.6 AC
-  2, 3).
-- [x] Edit opens with the token empty and its "saved — paste a new one" placeholder. Changing
-  the address with no token is refused in the page with the address-changed line. With only a
-  trailing slash added, the rename and new web address save on the saved token (2.6 AC 4, 5, 6).
-- [x] Remove… names the instance, Keep keeps it, and "Remove east" removes it, leaving the empty
-  state (2.6 AC 8).
-- [x] Polling in the real browser: a connected instance turns "not answering" after it misses
-  reads and turns "connected" again when it answers (2.5 AC 2, P-1).
-
-## Coverage (epic acceptance criteria at e2e level)
-
-- Garden routes: 6 of 6 covered over HTTP: `/login` (POST), `/logout`, `/api/health`,
-  `GET|POST /api/instances`, `PUT|DELETE /api/instances/{id}` and
-  `GET /api/instances/{id}/read`.
-- Pages: `/login` and `/instances` are walked in Chromium. `/` is still the placeholder; the map
-  is epic 3.
-- Not covered at e2e level, and why:
-  - A `too_old` or `token_refused` result from the read route. Registration refuses both, so
-    reaching them needs a registry edited by hand or an instance that changes after it is saved.
-    They are covered in-process by `read-route.test.ts` and `instances-store.test.ts`.
-  - An unreadable `instances.json` and a token sealed with another key. Both need the registry
-    file rewritten under a running server; unit tests cover them.
-  - `GARDEN_PUBLIC_ORIGIN` behind a TLS proxy: unit tests in `middleware.test.ts`.
-  - CAP-1 and CAP-6 (the build gates, the image, compose and release wiring): these are file and
-    gate checks with no runtime surface, and they stay with `make lint` and `make test`.
-
-## Run results
-
-- `pnpm --dir dashboard build` (with placeholder secrets), then `pnpm --dir dashboard e2e`: **21
-  passed** (5.6 s), run twice.
-- `pnpm --dir dashboard lint` (astro check, tsc, eslint, prettier, test pairs, check-env): green.
-- `pnpm --dir dashboard test`: 30 files, 625 tests passed. The vitest config already excludes
-  `tests/e2e/**`.
-- The backend unit tests that mention `dashboard`: 191 passed.
+## Coverage (browser level, epic 3 features)
+- Map states: 5/7 covered (connected, empty, down, too old, token refused). Not covered: reading (the first read finishes faster than a test can catch it), and nothing running, which is covered by unit tests.
+- Header, W, Agents list, Esc, health popover: 5/5.
+- Hover card and Open in orchestrator: running, not recorded, waiting and the step link are covered by the demo spec. The "this step ended" card is covered by unit tests only.
+- Day and night: the HTML layer follows the computer. Scene lights are not checked, because that would need pixel assertions, which G-8 rules out.
+- The WebGL-missing notice is covered by unit tests only.
 
 ## Next Steps
-
-- Story 3.10 lands `make e2e-garden` and its CI job. Those can run this suite as it is: build,
-  then `pnpm --dir dashboard e2e`. It also owns the EXPERIENCE § 10 map flows.
-- `dashboard/.dockerignore` lists `vitest.config.ts` but not `playwright.config.ts`. That is
-  harmless, since `tests/` is already excluded, but it could be listed when 3.10 touches the
-  wiring.
+- `make e2e-garden` and the CI job run only `tests/e2e/demo.spec.ts`
+  (`backend-api/tests/unit/test_makefile_e2e_garden.py` pins that path). To run `map.spec.ts` in CI,
+  the Operator would need to widen the recipe, for example to `playwright test` for the whole suite.
+  This run did not change it.
