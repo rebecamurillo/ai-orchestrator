@@ -47,6 +47,11 @@ function instance(runs: ReturnType<typeof run>[]): InstanceView {
   );
 }
 
+/** The same instance answering a later read (its `last_answer_at` moves). */
+function answeredAt(v: InstanceView, at: string): InstanceView {
+  return { ...v, last_read_at: at, last_answer_at: at };
+}
+
 function working(...paths: string[]) {
   return run('r1', 'p1', { initiative_id: 'i1', steps: paths.map((p) => step(p)) });
 }
@@ -145,7 +150,7 @@ it('leaves', () => {
   expect(at(p)).toEqual(leaving.door);
   expect(p.gone).toBe(true);
 
-  const r3 = read([instance([working()])], r2);
+  const r3 = read([answeredAt(instance([working()]), '2026-12-22T10:01:00Z')], r2);
   const walkers3 = cast(walkers2, r3.world, r3.placed, r3.geometry, 60_000, false);
   expect(walkers3.find((w) => w.key === key)).toBeUndefined();
   const later = cast(walkers2, r3.world, r3.placed, r3.geometry, 31_000, false);
@@ -333,5 +338,77 @@ describe('coverage', () => {
   it('skips nothing in an empty world', () => {
     const r = read([]);
     expect(first(r)).toEqual([]);
+  });
+});
+
+describe('a leaving walker between publishes (senior decision 2026-12-22)', () => {
+  function islandB(): InstanceView {
+    return view(
+      'b',
+      'connected',
+      overview({
+        projects: [project('p9', 'nine')],
+        initiatives: [initiative('i9', 'p9')],
+        runs: [run('r9', 'p9', { initiative_id: 'i9', steps: [step('t9')] })],
+      }),
+    );
+  }
+
+  function leavingFromA() {
+    const r1 = read([instance([working('s1')]), islandB()]);
+    const walkers1 = first(r1);
+    const r2 = read([instance([working()]), islandB()], r1);
+    const walkers2 = cast(walkers1, r2.world, r2.placed, r2.geometry, 30_000, false);
+    const gone = walkers1.find((w) => w.island === 'a')!;
+    const leaving = walkers2.find((w) => w.key === gone.key)!;
+    expect(leaving.leaveAt).toBe(30_000);
+    expect(walkers2.find((w) => w.island === 'b')!.leaveAt).toBeNull();
+    return { r2, walkers2, leaving };
+  }
+
+  it('records the island and its last answer on each walker', () => {
+    const walkers = first(read([instance([working('s1')]), islandB()]));
+    expect(new Set(walkers.map((w) => w.island))).toEqual(new Set(['a', 'b']));
+    expect(walkers.every((w) => w.seen === '2026-12-22T10:00:00Z')).toBe(true);
+  });
+
+  it("survives another island's read and the same world, and walks home", () => {
+    const { r2, walkers2, leaving } = leavingFromA();
+    const r3 = read([instance([working()]), answeredAt(islandB(), '2026-12-22T10:00:30Z')], r2);
+    const walkers3 = cast(walkers2, r3.world, r3.placed, r3.geometry, 30_050, false);
+    expect(walkers3.find((w) => w.key === leaving.key)).toEqual(leaving);
+    const same = cast(walkers3, r3.world, r3.placed, r3.geometry, 30_100, false);
+    expect(same.find((w) => w.key === leaving.key)).toEqual(leaving);
+
+    const mid = pose(leaving, 30_000 + WALK_MS / 2, false);
+    expect(mid.pose).toBe('walk');
+    const from = pose(leaving, 29_999, false);
+    expect(mid.x).toBeCloseTo((from.x + leaving.door.x) / 2);
+    expect(mid.z).toBeCloseTo((from.z + leaving.door.z) / 2);
+  });
+
+  it("is dropped at its own island's next read, before reaching the door (AC-8, 1 s poll)", () => {
+    const { r2, walkers2, leaving } = leavingFromA();
+    const r3 = read([answeredAt(instance([working()]), '2026-12-22T10:00:31Z'), islandB()], r2);
+    const walkers3 = cast(walkers2, r3.world, r3.placed, r3.geometry, 30_500, false);
+    expect(walkers3.find((w) => w.key === leaving.key)).toBeUndefined();
+    expect(walkers3.filter((w) => w.island === 'b')).toHaveLength(1);
+  });
+
+  it('is dropped once it reaches the door, with nothing changed', () => {
+    const { r2, walkers2, leaving } = leavingFromA();
+    const just = cast(walkers2, r2.world, r2.placed, r2.geometry, 30_000 + WALK_MS - 1, false);
+    expect(just.find((w) => w.key === leaving.key)).toBeDefined();
+    const door = cast(walkers2, r2.world, r2.placed, r2.geometry, 30_000 + WALK_MS, false);
+    expect(door.find((w) => w.key === leaving.key)).toBeUndefined();
+  });
+
+  it('is dropped at the door when its island is gone from the registry', () => {
+    const { r2, walkers2, leaving } = leavingFromA();
+    const r3 = read([islandB()], r2);
+    const soon = cast(walkers2, r3.world, r3.placed, r3.geometry, 30_100, false);
+    expect(soon.find((w) => w.key === leaving.key)).toEqual(leaving);
+    const late = cast(soon, r3.world, r3.placed, r3.geometry, 30_000 + WALK_MS, false);
+    expect(late.find((w) => w.key === leaving.key)).toBeUndefined();
   });
 });

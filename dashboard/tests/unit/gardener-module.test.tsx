@@ -26,6 +26,8 @@ function walker(key: string, state: Walker['state']): Walker {
   return {
     key,
     plot: 'plot',
+    island: 'a',
+    seen: null,
     state,
     centre,
     door: { x: 0, z: 0 },

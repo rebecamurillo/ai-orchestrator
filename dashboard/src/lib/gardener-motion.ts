@@ -2,8 +2,11 @@
  * Gardeners (SPEC CAP-2, EXPERIENCE § 4.3): one walker per character of the world, and its pose
  * at a given instant. Pure: no three, no clock (`now` is always a parameter).
  *
- * A walker absent from a read leaves at that read and is dropped at the next one, whatever the
- * poll interval, so a gone character is off the map within one read (AC-8).
+ * A walker absent from a read leaves at that read and is dropped at its own instance's next read
+ * (a new `last_answer_at`) or once it reaches the door, whichever comes first. The store publishes
+ * once per instance read and per registry answer, so "the next cast" is not "the next read"; this
+ * keeps a gone character off the map within one read (AC-8) at any poll interval while it still
+ * walks home between reads (senior decision 2026-12-22, story 3.4).
  */
 import type { Geometry } from './geometry';
 import type { Layout } from './layout';
@@ -23,6 +26,10 @@ export type Vec = { x: number; z: number };
 export type Walker = {
   key: string;
   plot: string;
+  /** Key of the island the character was found under. */
+  island: string;
+  /** That island's `last_answer_at` at the cast that built or last refreshed the walker. */
+  seen: string | null;
   state: 'running' | 'waiting';
   centre: Vec;
   door: Vec;
@@ -90,6 +97,8 @@ function present(world: World, layout: Layout, geometry: Geometry): Present[] {
           result.push({
             key: c.key,
             plot: plot.key,
+            island: island.key,
+            seen: island.last_answer_at,
             state: c.state,
             centre,
             door,
@@ -121,6 +130,7 @@ export function cast(
     }));
   }
   const staying = new Map(previous.filter((w) => w.leaveAt === null).map((w) => [w.key, w]));
+  const answered = new Map(world.islands.map((i) => [i.key, i.last_answer_at]));
   const walkers: Walker[] = here.map((w) => {
     const kept = staying.get(w.key);
     return {
@@ -131,8 +141,14 @@ export function cast(
   });
   if (reducedMotion) return walkers;
   const keys = new Set(here.map((w) => w.key));
-  for (const w of staying.values()) {
-    if (!keys.has(w.key)) walkers.push({ ...w, leaveAt: now });
+  for (const w of previous) {
+    if (keys.has(w.key)) continue;
+    if (w.leaveAt === null) {
+      walkers.push({ ...w, leaveAt: now });
+      continue;
+    }
+    const readAgain = answered.has(w.island) && answered.get(w.island) !== w.seen;
+    if (!readAgain && now < w.leaveAt + WALK_MS) walkers.push(w);
   }
   return walkers;
 }
