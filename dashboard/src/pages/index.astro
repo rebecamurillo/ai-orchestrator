@@ -14,16 +14,6 @@ export const prerender = false;
     <title>Gardens · Garden</title>
   </head>
   <body>
-    <header class="site-header">
-      <span class="brand">Garden</span>
-      <nav>
-        <a href="/" aria-current="page">Gardens</a>
-        <a href="/instances">Instances</a>
-        <form method="post" action="/logout"><button type="submit">Log out</button></form>
-      </nav>
-    </header>
-    <main class="map-main">
-      <GardenMap client:only="react" pollSeconds={GARDEN_POLL_SECONDS} />
-    </main>
+    <GardenMap client:only="react" pollSeconds={GARDEN_POLL_SECONDS} />
   </body>
 </html>
