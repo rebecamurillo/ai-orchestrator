@@ -97,3 +97,161 @@ body {
   background: var(--bg);
   color: var(--text);
 }
+
+/* The Instances page. A state's colour always comes with its word and mark (BR-12). */
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.site-header .brand {
+  font-weight: 600;
+  color: var(--accent);
+}
+.site-header nav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.site-header a[aria-current='page'] {
+  font-weight: 600;
+  text-decoration: underline;
+}
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px;
+}
+.page h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.page h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.page .lead,
+.page .sub,
+.page .help,
+.page .note {
+  color: var(--text-3);
+}
+.page .lead {
+  margin-top: 6px;
+  color: var(--text-2);
+}
+.page button {
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+.page button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 600;
+}
+.page button.danger {
+  border-color: var(--state-failed);
+  color: var(--state-failed);
+}
+.page button:disabled {
+  opacity: 0.6;
+}
+.registry {
+  width: 100%;
+  margin-top: 20px;
+  border-collapse: collapse;
+}
+.registry th,
+.registry td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.registry .mono {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+.registry .actions {
+  white-space: nowrap;
+}
+.registry .actions button + button {
+  margin-left: 6px;
+}
+.state,
+.message,
+.confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.st-neutral {
+  color: var(--text);
+}
+.st-failed,
+.message {
+  color: var(--state-failed);
+}
+.st-idle {
+  color: var(--state-idle);
+}
+.confirm {
+  display: flex;
+  gap: 10px;
+}
+.confirm p {
+  flex: 1;
+}
+.empty,
+.instance-form,
+.page .add {
+  margin-top: 20px;
+}
+.empty p,
+.empty button {
+  margin-top: 8px;
+}
+.instance-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 520px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.field label {
+  font-weight: 500;
+}
+.field input {
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+.field.error input {
+  border-color: var(--state-failed);
+}
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

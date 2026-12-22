@@ -54,6 +54,9 @@ type Run = {
 
 export const $instances = atom<InstanceView[]>([]);
 
+/** False until the current run's first registry answer: an empty list before it means nothing. */
+export const $registryRead = atom<boolean>(false);
+
 let current: Run | null = null;
 
 function toView(entry: Entry): InstanceView {
@@ -128,6 +131,7 @@ function applyRegistry(run: Run, items: RegistryItem[]): void {
   }
   run.order = items.map((item) => item.id);
   publish(run);
+  if (run === current) $registryRead.set(true);
   for (const id of added) void readOne(run, id);
 }
 
@@ -171,6 +175,7 @@ export function startInstances(pollSeconds: number, deps: Deps = {}): () => void
     registryAnswered: 0,
   };
   current = run;
+  $registryRead.set(false);
   void refresh(run);
   return () => stopRun(run);
 }
@@ -183,4 +188,5 @@ export function consecutiveMisses(id: string): number | undefined {
 export function resetInstances(): void {
   if (current) stopRun(current);
   $instances.set([]);
+  $registryRead.set(false);
 }

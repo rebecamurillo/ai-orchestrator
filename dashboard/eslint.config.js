@@ -32,7 +32,8 @@ const restrictions = {
         { name: 'astro:env/server', message: NO_SERVER_MODULE },
         { name: 'astro:env', message: NO_SERVER_MODULE },
       ],
-      patterns: [{ regex: '(^|/)instances(/|$)', message: NO_SERVER_MODULE }],
+      // the lookbehind opens `stores/instances` (the instances store) and nothing else
+      patterns: [{ regex: '(^|/)(?<!stores/)instances(/|$)', message: NO_SERVER_MODULE }],
     },
   ],
   // the two rules above see neither `window.fetch` nor `import()`
