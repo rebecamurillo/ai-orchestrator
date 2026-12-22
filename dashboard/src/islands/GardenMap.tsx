@@ -17,7 +17,9 @@ import { type CardModel, cardOf, characterPoint, HOVER_CLOSE_MS } from '../lib/c
 import { cast, type Walker } from '../lib/gardener-motion';
 import { type Geometry, placeWorld } from '../lib/geometry';
 import { layout, type Layout } from '../lib/layout';
+import { lights } from '../lib/lights';
 import { mapView, readingNote, withoutClosed } from '../lib/map-states';
+import { type ColourView, followScheme, SCHEME_QUERY, viewOf } from '../lib/palette';
 import { plantsOf } from '../lib/plant-geometry';
 import { buildWorld } from '../lib/world';
 import { $instances, $registryRead, startInstances } from '../stores/instances';
@@ -70,6 +72,16 @@ export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
     previous.current = { layout: placed, geometry: next, gardeners: walkers };
     return { world, geometry: next, plants: plantsOf(world), gardeners: walkers };
   }, [instances, reducedMotion]);
+
+  const [colourView, setColourView] = useState<ColourView>(() =>
+    viewOf(window.matchMedia?.(SCHEME_QUERY)?.matches ?? false),
+  );
+  useEffect(() => {
+    const followed = followScheme(window.matchMedia?.bind(window), setColourView);
+    setColourView(followed.view);
+    return followed.stop;
+  }, []);
+  const lit = useMemo(() => lights({ world, geometry }, colourView), [world, geometry, colourView]);
 
   const [unavailable, setUnavailable] = useState(false);
   const camera = useRef<CameraApi | null>(null);
@@ -301,6 +313,8 @@ export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
                 plants={plants}
                 gardeners={gardeners}
                 reducedMotion={reducedMotion}
+                view={colourView}
+                lights={lit}
                 onReady={onReady}
                 onUnavailable={onUnavailable}
                 onHover={hover}

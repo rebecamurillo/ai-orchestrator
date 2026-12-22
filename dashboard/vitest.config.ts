@@ -23,6 +23,8 @@ export default getViteConfig({
     // Playwright specs are `make e2e-garden`'s and never run under vitest
     exclude: ['node_modules/**', 'dist/**', 'tests/e2e/**'],
     testTimeout: 30_000,
+    // without it every CSS import, `?raw` included, is an empty string and `palette.ts` is empty
+    css: { include: [/garden\.css/] },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary'],

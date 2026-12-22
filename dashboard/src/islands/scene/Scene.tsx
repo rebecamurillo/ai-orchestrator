@@ -3,7 +3,8 @@
  * drei, so tests replace it with a double. Nothing from three may run at module top level:
  * `tests/unit/scene-module.test.tsx` imports this file with bare mocks.
  *
- * Every map piece is built from primitives; colours are read from the CSS tokens at mount.
+ * Every map piece is built from primitives; colours come from `palette.ts` for the current view,
+ * and a change of view recolours the scene without remounting it.
  */
 import { MapControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -35,8 +36,18 @@ import {
   type PlotShape,
 } from '../../lib/geometry';
 import type { Walker } from '../../lib/gardener-motion';
+import {
+  GRASS_HEIGHT,
+  HOUSE_DOOR,
+  HOUSE_WINDOW,
+  type Light,
+  type Point3,
+  WATER_Y,
+  lampPosts,
+} from '../../lib/lights';
 import type { Growth } from '../../lib/growth';
 import { rimPoints } from '../../lib/map-states';
+import { type ColourView, variables } from '../../lib/palette';
 import type { PlantColour } from '../../lib/plant-geometry';
 import { hasWebGL } from '../../lib/webgl';
 import { type FigureColour, Gardeners } from './Gardener';
@@ -47,6 +58,8 @@ export type SceneProps = {
   plants: Readonly<Record<string, Growth>>;
   gardeners: readonly Walker[];
   reducedMotion: boolean;
+  view: ColourView;
+  lights: readonly Light[];
   onReady: (api: CameraApi) => void;
   onUnavailable: () => void;
   /** A figure under the pointer, by character key; null when it leaves. */
@@ -78,13 +91,17 @@ const TOKENS = [
   'figure-tool',
   'figure-hat',
   'figure-skin',
+  'text',
+  'text-2',
 ] as const;
 
-type Colours = Record<(typeof TOKENS)[number], string>;
+/** Tokens that exist in one view only: lamps are unlit by day, lit at night. */
+const VIEW_TOKENS = ['map-lamp-off', 'light-lamp', 'light-window', 'light-firefly'] as const;
 
-const WATER_Y = -1.2;
+type Colours = Record<(typeof TOKENS)[number], string> &
+  Partial<Record<(typeof VIEW_TOKENS)[number], string>>;
+
 const SLAB_HEIGHT = 1.2;
-const GRASS_HEIGHT = 0.15;
 const HEDGE_HEIGHT = 0.8;
 const HEDGE_THICKNESS = 0.4;
 const GATE_WIDTH = 1.6;
@@ -96,6 +113,10 @@ const RAIL_HEIGHT = 0.5;
 const RAIL_THICKNESS = 0.06;
 const FENCE_INSET = 0.5;
 const RIM_POINTS = 48;
+const LAMP_POST_SIZE = 0.12;
+const LAMP_HEAD_RADIUS = 0.22;
+const LAMP_POOL_RADIUS = 1.1;
+const FIREFLY_SIZE = 0.07;
 
 const PLANT_TOKENS: readonly PlantColour[] = [
   'plant-stem',
@@ -127,10 +148,12 @@ function figureColours(colours: Colours): Record<FigureColour, string> {
   >;
 }
 
-function readColours(): Colours {
-  const style = getComputedStyle(document.documentElement);
+function coloursOf(view: ColourView): Colours {
+  const values = variables(view);
   return Object.fromEntries(
-    TOKENS.map((token) => [token, style.getPropertyValue(`--${token}`).trim()]),
+    [...TOKENS, ...VIEW_TOKENS].flatMap((token) =>
+      values[token] === undefined ? [] : [[token, values[token]]],
+    ),
   ) as Colours;
 }
 
@@ -170,7 +193,7 @@ function CameraRig({
   geometry,
   reducedMotion,
   onReady,
-}: Omit<SceneProps, 'onUnavailable' | 'plants' | 'gardeners'>) {
+}: Pick<SceneProps, 'geometry' | 'reducedMotion' | 'onReady'>) {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const controls = useThree((s) => s.controls) as unknown as Controls | null;
@@ -392,8 +415,17 @@ function Hedge({ district, colour }: { district: DistrictShape; colour: string }
   );
 }
 
-function House({ at, colours }: { at: { x: number; z: number }; colours: Colours }) {
+function House({
+  at,
+  colours,
+  night,
+}: {
+  at: { x: number; z: number };
+  colours: Colours;
+  night: boolean;
+}) {
   const wallHeight = 1.8;
+  const lit = night ? colours['light-window'] : undefined;
   return (
     <group position={[at.x, GRASS_HEIGHT, at.z]}>
       <Box at={[0, wallHeight / 2, 0]} size={[2.4, wallHeight, 2.2]} colour={colours['map-wall']} />
@@ -401,14 +433,21 @@ function House({ at, colours }: { at: { x: number; z: number }; colours: Colours
         <coneGeometry args={[2.0, 1.2, 4]} />
         <meshLambertMaterial color={colours['map-roof']} flatShading />
       </mesh>
+      {lit ? (
+        <mesh position={[HOUSE_WINDOW.x, HOUSE_WINDOW.y, HOUSE_WINDOW.z]}>
+          <boxGeometry args={[0.5, 0.5, 0.05]} />
+          <meshLambertMaterial color={lit} emissive={lit} emissiveIntensity={0.9} />
+        </mesh>
+      ) : (
+        <Box
+          at={[HOUSE_WINDOW.x, HOUSE_WINDOW.y, HOUSE_WINDOW.z]}
+          size={[0.5, 0.5, 0.05]}
+          colour={colours['map-water-deep']}
+          shadow={false}
+        />
+      )}
       <Box
-        at={[0.6, 1.1, 1.12]}
-        size={[0.5, 0.5, 0.05]}
-        colour={colours['map-water-deep']}
-        shadow={false}
-      />
-      <Box
-        at={[-0.5, 0.5, 1.12]}
+        at={[HOUSE_DOOR.x, HOUSE_DOOR.y, HOUSE_DOOR.z]}
         size={[0.5, 1.0, 0.05]}
         colour={colours['map-roof']}
         shadow={false}
@@ -439,13 +478,195 @@ type PlantsProps = {
   reducedMotion: boolean;
 };
 
+/** Lamp posts stand day and night; their heads are lit only at night. */
+function LampPosts({ geometry, colours }: { geometry: Geometry; colours: Colours }) {
+  const posts = useMemo(() => lampPosts(geometry), [geometry]);
+  const lit = colours['light-lamp'];
+  const head = lit ?? colours['map-lamp-off'] ?? colours['map-fence'];
+  return (
+    <group>
+      {posts.map((p, n) => (
+        <group key={n}>
+          <Box
+            at={[p.x, (GRASS_HEIGHT + p.y) / 2, p.z]}
+            size={[LAMP_POST_SIZE, p.y - GRASS_HEIGHT, LAMP_POST_SIZE]}
+            colour={colours['map-fence']}
+          />
+          <mesh position={[p.x, p.y, p.z]}>
+            <icosahedronGeometry args={[LAMP_HEAD_RADIUS, 0]} />
+            {lit ? (
+              <meshLambertMaterial color={lit} emissive={lit} emissiveIntensity={1} flatShading />
+            ) : (
+              <meshLambertMaterial color={head} flatShading />
+            )}
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function Fireflies({
+  flies,
+  colour,
+  reducedMotion,
+}: {
+  flies: readonly Extract<Light, { kind: 'firefly' }>[];
+  colour: string;
+  reducedMotion: boolean;
+}) {
+  const meshes = useRef<(THREE.Mesh | null)[]>([]);
+  useFrame(({ clock }) => {
+    if (reducedMotion) return;
+    const t = clock.getElapsedTime();
+    flies.forEach((fly, n) => {
+      const mesh = meshes.current[n];
+      if (!mesh) return;
+      const w = t * 0.8 + fly.phase;
+      mesh.position.set(
+        fly.at.x + 0.3 * Math.sin(w),
+        fly.at.y + 0.15 * Math.sin(w * 1.7),
+        fly.at.z + 0.3 * Math.cos(w * 1.3),
+      );
+    });
+  });
+  return (
+    <group>
+      {flies.map((fly, n) => (
+        <mesh
+          key={`${fly.plot}-${fly.phase}`}
+          ref={(mesh) => {
+            meshes.current[n] = mesh;
+          }}
+          position={[fly.at.x, fly.at.y, fly.at.z]}
+        >
+          <sphereGeometry args={[FIREFLY_SIZE, 6, 4]} />
+          <meshBasicMaterial color={colour} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** A flat additive disc lying on the ground or the water. */
+function Pool({
+  at,
+  radius,
+  colour,
+  opacity,
+  scale = [1, 1, 1],
+}: {
+  at: Point3;
+  radius: number;
+  colour: string;
+  opacity: number;
+  scale?: [number, number, number];
+}) {
+  return (
+    <mesh position={[at.x, at.y, at.z]} rotation={[-Math.PI / 2, 0, 0]} scale={scale}>
+      <circleGeometry args={[radius, 24]} />
+      <meshBasicMaterial
+        color={colour}
+        transparent
+        opacity={opacity}
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+      />
+    </mesh>
+  );
+}
+
+/**
+ * Night only. Lamps light the street with additive pools, not a light each: a point light per
+ * lamp would cost a shader recompile and a pass for every lamp.
+ */
+function NightLights({
+  lights,
+  colours,
+  reducedMotion,
+}: {
+  lights: readonly Light[];
+  colours: Colours;
+  reducedMotion: boolean;
+}) {
+  const lamp = colours['light-lamp'];
+  const firefly = colours['light-firefly'];
+  const flies = useMemo(
+    () => lights.filter((l): l is Extract<Light, { kind: 'firefly' }> => l.kind === 'firefly'),
+    [lights],
+  );
+  if (!lamp) return null;
+  return (
+    <group>
+      {lights.map((light, n) => {
+        const { x, y, z } = light.at;
+        switch (light.kind) {
+          case 'lamp':
+            return (
+              <Pool
+                key={n}
+                at={{ x, y: GRASS_HEIGHT + 0.03, z }}
+                radius={LAMP_POOL_RADIUS}
+                colour={lamp}
+                opacity={0.22}
+              />
+            );
+          case 'door':
+            return (
+              <pointLight
+                key={n}
+                position={[x, y, z + 0.6]}
+                color={lamp}
+                intensity={6}
+                distance={9}
+                decay={2}
+              />
+            );
+          case 'glow':
+            return (
+              <pointLight
+                key={n}
+                position={[x, y, z]}
+                color={lamp}
+                intensity={8}
+                distance={7}
+                decay={2}
+              />
+            );
+          case 'glade':
+            return (
+              <group key={n}>
+                {[0, 1, 2].map((k) => (
+                  <Pool
+                    key={k}
+                    at={{ x, y: y + 0.005 * k, z }}
+                    radius={3 - 0.8 * k}
+                    colour={colours.text}
+                    opacity={0.05}
+                    scale={[2.4, 1, 1]}
+                  />
+                ))}
+              </group>
+            );
+          case 'glint':
+            return <Pool key={n} at={light.at} radius={0.12} colour={colours.text} opacity={0.6} />;
+          default:
+            return null;
+        }
+      })}
+      {firefly && <Fireflies flies={flies} colour={firefly} reducedMotion={reducedMotion} />}
+    </group>
+  );
+}
+
 function District({
   district,
   colours,
   plants,
   plantColours,
   reducedMotion,
-}: { district: DistrictShape; colours: Colours } & PlantsProps) {
+  night,
+}: { district: DistrictShape; colours: Colours; night: boolean } & PlantsProps) {
   return (
     <group>
       <Box
@@ -474,7 +695,7 @@ function District({
           ) : null,
         )}
       <Hedge district={district} colour={colours['map-hedge']} />
-      <House at={district.house} colours={colours} />
+      <House at={district.house} colours={colours} night={night} />
       {district.plots.map((plot) =>
         plot.dashed ? (
           <DashedPlot key={plot.key} plot={plot} colour={colours['map-soil']} />
@@ -510,6 +731,8 @@ function World({
   plants,
   gardeners,
   reducedMotion,
+  view,
+  lights,
   onHover,
   onPick,
 }: {
@@ -518,6 +741,8 @@ function World({
   plants: Readonly<Record<string, Growth>>;
   gardeners: readonly Walker[];
   reducedMotion: boolean;
+  view: ColourView;
+  lights: readonly Light[];
   onHover?(key: string | null): void;
   onPick?(key: string | null): void;
 }) {
@@ -527,6 +752,7 @@ function World({
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
   const span = Math.max(x1 - x0, z1 - z0) / 2 + 10;
+  const night = view === 'night';
   return (
     // a click on water, slab, house or plant is a click on empty map; figures stop their own
     <group
@@ -534,11 +760,15 @@ function World({
         if (e.delta < CLICK_PX) onPick?.(null);
       }}
     >
-      <ambientLight intensity={0.65} />
+      <ambientLight
+        intensity={night ? 0.35 : 0.65}
+        color={night ? colours['text-2'] : colours['map-lamp-off']}
+      />
       <directionalLight
         castShadow
-        intensity={1.6}
-        position={[cx + 30, 60, cz + 40]}
+        intensity={night ? 1.05 : 1.6}
+        color={night ? colours.text : colours['map-lamp-off']}
+        position={night ? [cx - 30, 50, cz - 20] : [cx + 30, 60, cz + 40]}
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-span}
         shadow-camera-right={span}
@@ -565,10 +795,13 @@ function World({
               plants={plants}
               plantColours={forPlants}
               reducedMotion={reducedMotion}
+              night={night}
             />
           ))}
         </group>
       ))}
+      <LampPosts geometry={geometry} colours={colours} />
+      {night && <NightLights lights={lights} colours={colours} reducedMotion={reducedMotion} />}
       {/* world level, not per district: a leaving gardener's plot may be gone from `geometry` */}
       <Gardeners
         walkers={gardeners}
@@ -611,19 +844,21 @@ export default function Scene({
   plants,
   gardeners,
   reducedMotion,
+  view,
+  lights,
   onReady,
   onUnavailable,
   onHover,
   onPick,
 }: SceneProps) {
   const available = useMemo(() => hasWebGL(() => document.createElement('canvas')), []);
-  const colours = useMemo(() => (available ? readColours() : null), [available]);
+  const colours = useMemo(() => coloursOf(view), [view]);
 
   useEffect(() => {
     if (!available) onUnavailable();
   }, [available, onUnavailable]);
 
-  if (!available || !colours) return null;
+  if (!available) return null;
   return (
     <CanvasBoundary onError={onUnavailable}>
       <Canvas
@@ -639,6 +874,8 @@ export default function Scene({
           plants={plants}
           gardeners={gardeners}
           reducedMotion={reducedMotion}
+          view={view}
+          lights={lights}
           onHover={onHover}
           onPick={onPick}
         />
