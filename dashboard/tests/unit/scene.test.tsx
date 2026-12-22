@@ -234,3 +234,24 @@ it('ignores keys before the scene is ready', async () => {
 
   expect(sceneDouble.api.fitAll).not.toHaveBeenCalled();
 });
+
+// Operator ruling 2026-12-22 (story 3.2 review): places never move on a read.
+it('hands the scene the same coordinates for places already drawn', async () => {
+  await mounted();
+  const first = sceneDouble.props!.geometry.islands[0]!;
+  const grown = connectedRead();
+  grown.overview!.initiatives.push(
+    initiative('i-late', 'p1', { created_at: '2026-12-20T00:00:00Z' }),
+  );
+
+  act(() => $instances.set([grown, view('b', 'down')]));
+
+  const island = sceneDouble.props!.geometry.islands[0]!;
+  expect(island.west).toBe(first.west);
+  const before = first.districts[0]!.plots;
+  const after = island.districts[0]!.plots;
+  expect(after.slice(0, before.length).map((p) => [p.key, p.x, p.z])).toEqual(
+    before.map((p) => [p.key, p.x, p.z]),
+  );
+  expect(after).toHaveLength(before.length + 1);
+});

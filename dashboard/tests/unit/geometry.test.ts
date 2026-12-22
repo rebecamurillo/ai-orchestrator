@@ -7,10 +7,14 @@ import { describe, expect, it } from 'vitest';
 import {
   DISTRICT_DEPTH,
   ISLAND_MIN_R,
+  ISLAND_RESERVE,
+  MIN_WATER_GAP,
   PLOT_PITCH,
+  PLOT_SIZE,
   SIGN_ROOM,
   WATER_GAP,
   placeWorld,
+  type Geometry,
   type IslandShape,
 } from '../../src/lib/geometry';
 import { layout, type Layout } from '../../src/lib/layout';
@@ -59,7 +63,11 @@ describe('islands', () => {
     for (let n = 1; n < geometry.islands.length; n += 1) {
       const prev = geometry.islands[n - 1]!;
       const next = geometry.islands[n]!;
-      expect(next.cx - next.r - (prev.cx + prev.r + prev.signRoom)).toBeCloseTo(WATER_GAP);
+      // Operator ruling 2026-12-22 (story 3.2 review): a first layout leaves each island a
+      // reserve of two plot pitches before the water gap.
+      expect(next.cx - next.rx - (prev.cx + prev.rx + prev.signRoom)).toBeCloseTo(
+        ISLAND_RESERVE + WATER_GAP,
+      );
       expect(next.cz).toBe(0);
     }
     expect(geometry.islands.map((i) => i.signRoom)).toEqual([
@@ -69,7 +77,7 @@ describe('islands', () => {
       SIGN_ROOM,
       SIGN_ROOM,
     ]);
-    expect(geometry.islands[0]!.cx).toBe(geometry.islands[0]!.r);
+    expect(geometry.islands[0]!.cx - geometry.islands[0]!.rx).toBe(0);
   });
 
   it('have 11 to 18 sides and a radius enclosing their districts', () => {
@@ -194,5 +202,153 @@ describe('districts and plots', () => {
 
     expect(two.geometry.islands[0]).toEqual(one.geometry.islands[0]);
     expect(three.geometry.islands[1]!.cx).toBeGreaterThan(two.geometry.islands[1]!.cx);
+  });
+});
+
+/**
+ * Stable places for the life of the page (Operator ruling 2026-12-22, story 3.2 review):
+ * islands, districts and plots are west-anchored; a read never moves them; only a reload
+ * (no previous geometry) re-flows.
+ */
+describe('stable places across reads', () => {
+  function read(instances: InstanceView[], before: { layout: Layout; geometry: Geometry }) {
+    const world = buildWorld(instances);
+    const placed = layout(before.layout, world);
+    return { world, layout: placed, geometry: placeWorld(world, placed, before.geometry) };
+  }
+
+  /** Every coordinate of `before` that names an island, district or plot, by key. */
+  function places(geometry: Geometry) {
+    const out = new Map<string, number[]>();
+    for (const i of geometry.islands) {
+      out.set(i.key, [i.west, i.inner]);
+      for (const d of i.districts) {
+        out.set(d.key, [d.west, d.z, d.house.x, d.house.z, d.street.z]);
+        for (const p of d.plots) out.set(p.key, [p.x, p.z]);
+      }
+    }
+    return out;
+  }
+
+  function expectKept(before: Geometry, after: Geometry) {
+    const now = places(after);
+    for (const [key, coords] of places(before)) expect(now.get(key), key).toEqual(coords);
+  }
+
+  function expectApart(geometry: Geometry) {
+    for (let n = 1; n < geometry.islands.length; n += 1) {
+      const west = geometry.islands[n - 1]!;
+      const east = geometry.islands[n]!;
+      expect(east.cx - east.rx - (west.cx + west.rx)).toBeGreaterThanOrEqual(MIN_WATER_GAP - 1e-9);
+    }
+  }
+
+  function expectInside(island: IslandShape) {
+    for (const p of island.districts.flatMap((d) => d.plots)) {
+      for (const [sx, sz] of [
+        [-1, -1],
+        [-1, 1],
+        [1, -1],
+        [1, 1],
+      ] as const) {
+        const x = (p.x + (sx * PLOT_SIZE) / 2 - island.cx) / island.rx;
+        const z = (p.z + (sz * PLOT_SIZE) / 2 - island.cz) / island.rz;
+        expect(x * x + z * z).toBeLessThanOrEqual(1);
+      }
+    }
+  }
+
+  it('adding a plot to any district or an island at the end moves nothing already placed', () => {
+    const one = place([busy('a', [2, 1]), busy('b', [1, 3]), view('c', 'down')]);
+    const plotOnA = read([busy('a', [3, 1]), busy('b', [1, 3]), view('c', 'down')], one);
+    const plotOnB = read([busy('a', [3, 1]), busy('b', [1, 4]), view('c', 'down')], plotOnA);
+    const districtOnB = read([busy('a', [3, 1]), busy('b', [1, 4, 1]), view('c', 'down')], plotOnB);
+    const islandAtEnd = read(
+      [busy('a', [3, 1]), busy('b', [1, 4, 1]), view('c', 'down'), busy('d', [2])],
+      districtOnB,
+    );
+
+    expectKept(one.geometry, plotOnA.geometry);
+    expectKept(plotOnA.geometry, plotOnB.geometry);
+    expectKept(plotOnB.geometry, districtOnB.geometry);
+    expectKept(districtOnB.geometry, islandAtEnd.geometry);
+    const b = districtOnB.geometry.islands[1]!;
+    expect(b.districts[2]!.z).toBeGreaterThan(b.districts[1]!.z);
+    const d = islandAtEnd.geometry.islands[3]!;
+    expect(d.west).toBeGreaterThanOrEqual(
+      islandAtEnd.geometry.islands[2]!.cx + islandAtEnd.geometry.islands[2]!.rx + SIGN_ROOM,
+    );
+    expectApart(islandAtEnd.geometry);
+    for (const island of islandAtEnd.geometry.islands) expectInside(island);
+  });
+
+  it('a read with the same world keeps the same geometry', () => {
+    const one = place([busy('a', [2, 1]), view('b', 'down')]);
+    const again = read([busy('a', [2, 1]), view('b', 'down')], one);
+
+    expect(again.geometry).toEqual(one.geometry);
+  });
+
+  it('growth beyond the reserve wraps onto a new row instead of overlapping', () => {
+    let state = place([busy('a', [1]), busy('b', [1])]);
+    const first = state.geometry;
+    for (let plots = 2; plots <= 12; plots += 1) {
+      const before = state.geometry;
+      state = read([busy('a', [plots]), busy('b', [1])], state);
+      expectKept(before, state.geometry);
+      expectApart(state.geometry);
+      for (const island of state.geometry.islands) expectInside(island);
+    }
+    const [a, b] = state.geometry.islands;
+    const district = a!.districts[0]!;
+
+    expect(b!.west).toBe(first.islands[1]!.west);
+    expect(district.rows.length).toBeGreaterThan(1);
+    expect(district.plots.filter((p) => p.row === 0)).toHaveLength(district.capacity);
+    const wrapped = district.plots.filter((p) => p.row === 1);
+    expect(wrapped[0]!.z).toBeGreaterThan(district.street.z);
+    expect(wrapped[0]!.x).toBe(district.plots[0]!.x);
+    expect(a!.cx + a!.rx).toBeLessThanOrEqual(b!.cx - b!.rx - MIN_WATER_GAP + 1e-9);
+  });
+
+  it('a district added after a wrap goes south of the wrapped row', () => {
+    let state = place([busy('a', [1]), busy('b', [1])]);
+    for (let plots = 2; plots <= 12; plots += 1) {
+      state = read([busy('a', [plots]), busy('b', [1])], state);
+    }
+    const wrapped = state.geometry.islands[0]!.districts[0]!.rows.at(-1)!;
+    const next = read([busy('a', [12, 1]), busy('b', [1])], state);
+    const added = next.geometry.islands[0]!.districts[1]!;
+
+    expectKept(state.geometry, next.geometry);
+    expect(added.z - added.d / 2).toBeGreaterThan(wrapped.z + PLOT_SIZE / 2);
+  });
+
+  it('a fresh layout (a page reload) re-flows', () => {
+    let state = place([busy('a', [1]), busy('b', [1])]);
+    for (let plots = 2; plots <= 12; plots += 1) {
+      state = read([busy('a', [plots]), busy('b', [1])], state);
+    }
+    const reloaded = placeWorld(state.world, state.layout);
+    const [a, b] = reloaded.islands;
+
+    expect(a!.districts[0]!.rows).toHaveLength(1);
+    expect(a!.districts[0]!.plots.every((p) => p.row === 0)).toBe(true);
+    expect(b!.west).toBeGreaterThan(state.geometry.islands[1]!.west);
+    expect(b!.cx - b!.rx - (a!.cx + a!.rx)).toBeCloseTo(ISLAND_RESERVE + WATER_GAP);
+  });
+
+  it('a plot that leaves still closes the gap in its district', () => {
+    const one = place([busy('a', [3]), busy('b', [1])]);
+    const shrunk = busy('a', [3]);
+    shrunk.overview!.initiatives.splice(1, 1);
+    const after = read([shrunk, busy('b', [1])], one);
+    const [p0, , p2] = one.geometry.islands[0]!.districts[0]!.plots;
+    const plots = after.geometry.islands[0]!.districts[0]!.plots;
+
+    expect(plots.map((p) => p.key)).toEqual([p0!.key, p2!.key]);
+    expect(plots[0]!.x).toBe(p0!.x);
+    expect(plots[1]!.x - plots[0]!.x).toBeCloseTo(PLOT_PITCH);
+    expect(after.geometry.islands[1]!.west).toBe(one.geometry.islands[1]!.west);
   });
 });

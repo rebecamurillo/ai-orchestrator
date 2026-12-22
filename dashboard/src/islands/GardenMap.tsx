@@ -9,7 +9,7 @@ import { useStore } from '@nanostores/react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type CameraApi, PAN_STEP_PX } from '../lib/camera';
-import { placeWorld } from '../lib/geometry';
+import { type Geometry, placeWorld } from '../lib/geometry';
 import { layout, type Layout } from '../lib/layout';
 import { buildWorld } from '../lib/world';
 import { $instances, startInstances } from '../stores/instances';
@@ -38,12 +38,13 @@ export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
   useEffect(() => startInstances(pollSeconds), [pollSeconds]);
 
   const instances = useStore($instances);
-  const previous = useRef<Layout | null>(null);
+  const previous = useRef<{ layout: Layout; geometry: Geometry } | null>(null);
   const geometry = useMemo(() => {
     const world = buildWorld(instances);
-    const placed = layout(previous.current, world);
-    previous.current = placed;
-    return placeWorld(world, placed);
+    const placed = layout(previous.current?.layout ?? null, world);
+    const next = placeWorld(world, placed, previous.current?.geometry ?? null);
+    previous.current = { layout: placed, geometry: next };
+    return next;
   }, [instances]);
 
   const [reducedMotion] = useState(prefersReducedMotion);

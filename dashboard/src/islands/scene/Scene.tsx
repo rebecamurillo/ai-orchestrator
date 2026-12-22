@@ -188,12 +188,17 @@ function Slab({ island, colours }: { island: IslandShape; colours: Colours }) {
   const pale = island.state === 'reading';
   return (
     <group position={[island.cx, 0, island.cz]}>
-      <mesh position={[0, -SLAB_HEIGHT / 2, 0]} receiveShadow castShadow>
-        <cylinderGeometry args={[island.r, island.r * 0.92, SLAB_HEIGHT, island.sides]} />
+      <mesh
+        position={[0, -SLAB_HEIGHT / 2, 0]}
+        scale={[island.rx, 1, island.rz]}
+        receiveShadow
+        castShadow
+      >
+        <cylinderGeometry args={[1, 0.92, SLAB_HEIGHT, island.sides]} />
         <meshLambertMaterial color={colours['map-island-side']} flatShading />
       </mesh>
-      <mesh position={[0, GRASS_HEIGHT / 2, 0]} receiveShadow>
-        <cylinderGeometry args={[island.r, island.r, GRASS_HEIGHT, island.sides]} />
+      <mesh position={[0, GRASS_HEIGHT / 2, 0]} scale={[island.rx, 1, island.rz]} receiveShadow>
+        <cylinderGeometry args={[1, 1, GRASS_HEIGHT, island.sides]} />
         <meshLambertMaterial
           color={colours['map-grass']}
           flatShading
@@ -314,6 +319,19 @@ function District({ district, colours }: { district: DistrictShape; colours: Col
         colour={colours['map-path']}
         shadow={false}
       />
+      {district.rows
+        .slice(1)
+        .map((row, n) =>
+          row.w > 0 ? (
+            <Box
+              key={`row-${n}`}
+              at={[district.west + row.w / 2, GRASS_HEIGHT + 0.01, row.z]}
+              size={[row.w, 0.02, PLOT_SIZE + 1]}
+              colour={colours['map-lot']}
+              shadow={false}
+            />
+          ) : null,
+        )}
       <Hedge district={district} colour={colours['map-hedge']} />
       <House at={district.house} colours={colours} />
       {district.plots.map((plot) =>
