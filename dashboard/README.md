@@ -12,15 +12,15 @@ only ever talks to Garden.
 Every setting is an environment variable, declared in `astro.config.mjs` and listed with a
 comment in `.env.example` (`node scripts/check-env.mjs` fails when the two differ).
 
-| Variable                | Required | Default  | What it is                                                                                                                                      |
-| ----------------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GARDEN_TOKEN`          | yes      | —        | The one login to Garden.                                                                                                                        |
-| `GARDEN_SESSION_SECRET` | yes      | —        | Signs the session cookie; changing it ends every session.                                                                                       |
-| `GARDEN_SECRET_KEY`     | yes      | —        | 32 bytes, base64 (`openssl rand -base64 32`); encrypts the instance tokens in the registry.                                                     |
-| `GARDEN_DATA_DIR`       | no       | `./data` | The folder holding the registry, `instances.json`.                                                                                              |
-| `GARDEN_PORT`           | no       | `4380`   | The port Garden listens on, read by `astro dev` and by `pnpm build`; the built server keeps it.                                                 |
-| `GARDEN_POLL_SECONDS`   | no       | `30`     | Seconds between two reads of each instance; a positive integer.                                                                                 |
-| `GARDEN_PUBLIC_ORIGIN`  | no       | —        | Garden's public origin behind a proxy (for example `https://garden.example`), checked on writes; fixed when `pnpm build` (or `astro dev`) runs. |
+| Variable                | Required | Default  | What it is                                                                                                                    |
+| ----------------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `GARDEN_TOKEN`          | yes      | —        | The one login to Garden.                                                                                                      |
+| `GARDEN_SESSION_SECRET` | yes      | —        | Signs the session cookie; changing it ends every session.                                                                     |
+| `GARDEN_SECRET_KEY`     | yes      | —        | 32 bytes, base64 (`openssl rand -base64 32`); encrypts the instance tokens in the registry.                                   |
+| `GARDEN_DATA_DIR`       | no       | `./data` | The folder holding the registry, `instances.json`.                                                                            |
+| `GARDEN_PORT`           | no       | `4380`   | The port Garden listens on, read by `astro dev` and by `pnpm build`; the built server keeps it.                               |
+| `GARDEN_POLL_SECONDS`   | no       | `30`     | Seconds between two reads of each instance; a positive integer.                                                               |
+| `GARDEN_PUBLIC_ORIGIN`  | no       | —        | Garden's public origin behind a proxy (for example `https://garden.example`), checked on writes; read when the server starts. |
 
 A blank `GARDEN_TOKEN`, `GARDEN_SESSION_SECRET` or `GARDEN_SECRET_KEY` refuses start-up.
 

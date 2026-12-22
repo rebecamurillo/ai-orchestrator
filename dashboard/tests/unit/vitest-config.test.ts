@@ -42,10 +42,12 @@ describe('unit_only', () => {
   it('declares GARDEN_POLL_SECONDS as a positive integer defaulting to 30', () => {
     const field = astroConfig.env?.schema?.GARDEN_POLL_SECONDS as Record<string, unknown>;
 
+    // Operator ruling 2026-12-22 (story 2.7 review park): `secret`, read when the server
+    // starts, never inlined by the build; runtime-env.test.ts proves the runtime value is used
     expect(field).toMatchObject({
       type: 'number',
       context: 'server',
-      access: 'public',
+      access: 'secret',
       int: true,
       gt: 0,
       default: 30,
