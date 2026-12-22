@@ -12,7 +12,7 @@ different version than it. Log Docker in first (`docker login ghcr.io -u <your-g
 the token as the password), then:
 
 ```bash
-docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.14 kit bootstrap | tar x
+docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.15 kit bootstrap | tar x
 cd ai-orchestrator
 ./install.sh
 ```

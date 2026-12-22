@@ -29,7 +29,7 @@ RUN corepack enable && pnpm install --frozen-lockfile --prod
 
 FROM ${NODE_IMAGE}
 # The standalone server reads HOST and PORT when it starts; GARDEN_PORT is read only by
-# `astro dev` and at build time. compose.yml overrides all three.
+# `astro dev` and at build time. deploy/garden/docker-compose.yml sets all three again.
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=4380 \

@@ -7,7 +7,7 @@
 #
 # `deploy/` in the repository IS the client install, entire: `install.sh`, the compose file,
 # the env contract, `README.md`, `setup/`, `bmad/` and `kit/` (the bootstrap and its installer); `llm-platform/`
-# (LiteLLM + Langfuse) stays in the repository and is not packaged. The archive is that one directory, extracted as `ai-orchestrator-deploy-<tag>/`,
+# (LiteLLM + Langfuse) and `garden/` (Garden's own deployment) stay in the repository and are not packaged. The archive is that one directory, extracted as `ai-orchestrator-deploy-<tag>/`,
 # plus a `VERSION` file carrying the tag so `install.sh` knows which images to pull, the
 # shipped examples (`templates/shipped/`) and `product-files.json`, the manifest of product files.
 #
@@ -35,7 +35,7 @@ target="${stage}/${name}"
 mkdir -p "$target"
 
 while IFS= read -r -d '' path; do
-	[[ "$path" != deploy/llm-platform/* ]] || continue
+	[[ "$path" != deploy/llm-platform/* && "$path" != deploy/garden/* ]] || continue
 	[[ -f "${root}/${path}" ]] || continue     # in the index but deleted from the tree
 	mkdir -p "${target}/$(dirname "${path#deploy/}")"
 	cp -p "${root}/${path}" "${target}/${path#deploy/}"
@@ -58,7 +58,7 @@ for required in install.sh docker-compose.yml .env.example README.md \
 	[[ -f "${target}/${required}" ]] || { echo "bundle is missing ${required}" >&2; exit 1; }
 done
 # and what must never be
-for forbidden in .env llm-platform; do
+for forbidden in .env llm-platform garden; do
 	[[ ! -e "${target}/${forbidden}" ]] || { echo "bundle contains ${forbidden}" >&2; exit 1; }
 done
 

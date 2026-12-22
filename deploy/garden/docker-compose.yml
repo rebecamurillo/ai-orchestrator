@@ -1,0 +1,80 @@
+# Garden — the deployment stack: one published image, no checkout, no build.
+#
+# Garden (`dashboard/`) is the third deployable and installs on its own: it reads each
+# registered orchestrator instance over HTTP and shares nothing with `../docker-compose.yml`,
+# so it has its own folder, compose file and `.env`. A production host only pulls the image
+# `release.yml` published; there is deliberately no `build:` here.
+#
+#   cp .env.example .env          # once, then fill in the three secrets
+#   docker compose pull
+#   docker compose up -d --wait
+#
+# The tag is VERSION, set by the release change (DEVELOPMENT.md "Publish a new version");
+# `dashboard/tests/unit/release-files.test.ts` fails when it drifts.
+#
+# Reaching an instance. The first host runs Docker Desktop, where an instance's backend-api
+# publishes 127.0.0.1:<BACKEND_API_PORT> on the Mac, and `host.docker.internal` is the name
+# Docker Desktop gives that loopback: register the instance as
+# `http://host.docker.internal:<BACKEND_API_PORT>`.
+# Linux caveat: there `host-gateway` is the docker bridge's address, not the host's loopback,
+# so an instance bound to 127.0.0.1 is NOT reachable through it. Either register the
+# instance by an address the bridge reaches (its public URL, or a BIND_ADDRESS the bridge can
+# route to), or join Garden to the instance stack's network and register
+# `http://backend-api:<port>` — an override file next to this one:
+#
+#   # docker-compose.override.yml
+#   services:
+#     garden:
+#       networks:
+#         - orchestrator
+#   networks:
+#     orchestrator:
+#       name: <instance-project>_default   # `docker network ls` names it
+#       external: true
+
+services:
+  garden:
+    image: ghcr.io/rebecamurillo/ai-orchestrator/dashboard:1.0.0-beta.15
+    # `.env` is required: a Garden that silently started without its secrets would be
+    # misconfigured rather than refused. It carries GARDEN_POLL_SECONDS and
+    # GARDEN_PUBLIC_ORIGIN to the server; compose does not interpolate env_file values.
+    env_file: .env
+    environment:
+      # The three secrets are repeated here, and only here, so the fail-closed `${VAR:?...}`
+      # form of the repository's hard rule 7 applies: compose interpolates them from this
+      # directory's `.env` and refuses to start on a blank one before the container exists.
+      # An env_file alone would reach Garden's own start-up check but not compose's.
+      GARDEN_TOKEN: ${GARDEN_TOKEN:?set it in .env, copied from .env.example}
+      GARDEN_SESSION_SECRET: ${GARDEN_SESSION_SECRET:?set it in .env, copied from .env.example}
+      GARDEN_SECRET_KEY: ${GARDEN_SECRET_KEY:?set it in .env, copied from .env.example}
+      # the container side is fixed so the port mapping below cannot disagree with it;
+      # GARDEN_PORT in `.env` only chooses the host side. 0.0.0.0 because a bridge-network
+      # container is reached on its own interface, not on its loopback
+      HOST: 0.0.0.0
+      PORT: "4380"
+      # always the volume below, whatever `.env` says
+      GARDEN_DATA_DIR: /app/data
+    ports:
+      # loopback by default; a TLS proxy on the host fronts it (GARDEN_PUBLIC_ORIGIN).
+      # 0.0.0.0 exposes a single-token application to the network
+      - "${BIND_ADDRESS:-127.0.0.1}:${GARDEN_PORT:-4380}:4380"
+    extra_hosts:
+      # instances published on this host are reached at host.docker.internal (see the Linux
+      # caveat above); Docker Desktop defines the name itself, Linux needs this line
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # the registry, `instances.json`, with the instances' encrypted read tokens
+      - garden-data:/app/data
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+    restart: unless-stopped
+
+volumes:
+  garden-data:

@@ -282,8 +282,8 @@ RUN scripts/harness/claude.sh install \
 # The client install, entire (agent-delivery-kit plan §1): `docker run --rm <image> kit
 # bootstrap | tar x` hands a machine `install.sh`, the compose file, the env contract,
 # the product manifest, the shipped examples and kit/ straight out of the image it will run
-# (`llm-platform/` stays in the image for the repository's development; bootstrap leaves it
-# out), and `GET /api/v1/kit/*`
+# (`llm-platform/` stays in the image for the repository's development, and `garden/` is
+# Garden's own deployment; bootstrap leaves both out), and `GET /api/v1/kit/*`
 # serves kit/ to project repositories (`KIT_DIR=/app/deploy/kit`). `.dockerignore` keeps
 # every filled `.env` and `llm-platform/backups/` out of the context (hard rule 5). `VERSION`
 # sits at /app as it sits at the repository root: `/api/v1/version` reads it there, and the

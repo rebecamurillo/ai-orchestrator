@@ -27,10 +27,16 @@ A blank `GARDEN_TOKEN`, `GARDEN_SESSION_SECRET` or `GARDEN_SECRET_KEY` refuses s
 Behind a TLS proxy, set `GARDEN_PUBLIC_ORIGIN` to Garden's public origin (for example `https://garden.example`), or every write is refused as a foreign origin.
 The proxy keeps the `Host` header and sends `X-Forwarded-Proto: https`; Garden trusts the forwarded scheme and never a forwarded host.
 
+## Deploy
+
+A production host runs Garden from the released image with `deploy/garden/docker-compose.yml`
+and its `.env.example`; `deploy/garden/README.md` is the procedure, including how to show an
+instance in it.
+
 ## Running it as a Node process
 
-Instances bind `127.0.0.1` on the host, and a container's loopback is not the host's, so on
-one machine Garden runs as a Node process from the checkout:
+For development, or where a container cannot reach an instance, Garden runs as a Node process
+from the checkout:
 
 ```bash
 pnpm --dir dashboard install --frozen-lockfile

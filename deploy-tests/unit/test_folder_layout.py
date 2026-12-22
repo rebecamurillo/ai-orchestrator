@@ -83,8 +83,10 @@ def test_the_manifest_names_every_product_file_and_the_two_seeds() -> None:
     on_disk = {
         p.relative_to(DEPLOY).as_posix()
         for p in DEPLOY.rglob("*")
-        if p.is_file() and p.relative_to(DEPLOY).parts[0] != "llm-platform"
+        # garden/ is Garden's own deployment, not part of the client install
+        if p.is_file() and p.relative_to(DEPLOY).parts[0] not in ("llm-platform", "garden")
     }
+    assert not any(p.startswith("garden/") for p in entries)
     assert on_disk <= set(entries)
 
 
@@ -142,6 +144,7 @@ def test_the_bootstrap_archive_holds_the_folder_layout_and_no_llm_platform(tmp_p
         base + "templates/shipped/" + t.name for t in (REPO_ROOT / "templates").glob("*.yaml")
     }
     assert not [n for n in names if n.startswith(base + "llm-platform")]
+    assert not [n for n in names if n.startswith(base + "garden")]
 
 
 # ── AC3: the product .gitignore ──────────────────────────────────────────────

@@ -1,6 +1,6 @@
 {
   "name": "dashboard",
-  "version": "1.0.0-beta.14",
+  "version": "1.0.0-beta.15",
   "private": true,
   "type": "module",
   "description": "Garden — a read-only view of several orchestrator instances, drawn as a garden city",

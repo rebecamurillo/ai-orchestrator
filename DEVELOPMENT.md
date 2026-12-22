@@ -244,7 +244,7 @@ building and pushing. `DEPLOY.md` §4 holds the reasons, this is the checklist.
      (`1.0.0b3`); `cd backend-api && uv lock --check` proves it
    - the three `image:` tags in `deploy/docker-compose.yml` (backend-api, web-client and the
      `setup` service, which runs the backend image), set to `VERSION`
-   - the `image:` tag in `dashboard/compose.yml`, set to `VERSION`
+   - the `image:` tag in `deploy/garden/docker-compose.yml`, set to `VERSION`
      (`dashboard/tests/unit/release-files.test.ts`, in `make test`)
    - `deploy/release.env` — its pins reviewed. A compose-only install reads no `release.env`
      and runs on the defaults of `scripts/harness/*.sh` and `infrastructure/settings.py`;

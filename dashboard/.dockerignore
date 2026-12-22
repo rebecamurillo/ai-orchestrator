@@ -26,5 +26,4 @@ AGENTS.md
 README.md
 Dockerfile
 .dockerignore
-compose.yml
 .DS_Store
