@@ -18,7 +18,7 @@ import {
 } from './tests/e2e/config';
 
 /**
- * Garden's Playwright suite: the built server (`pnpm build` first) against the stub instance
+ * Garden's Playwright suite: the built server (`pnpm build` first) against the stub instances
  * server, both on their own ports. The registry lives in a fresh temporary folder per run, so
  * a run never reads or writes the operator's `data/instances.json`.
  */
@@ -31,11 +31,15 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   reporter: [['list']],
-  use: { baseURL: GARDEN_URL },
+  use: {
+    baseURL: GARDEN_URL,
+    // software WebGL, so a runner with no GPU still draws the map and its labels
+    launchOptions: { args: ['--use-angle=swiftshader'] },
+  },
   webServer: [
     {
-      command: 'node tests/e2e/stub-instance.mjs',
-      url: `${STUB_URL}/i/connected/healthz`,
+      command: 'node tests/e2e/stub-instances.mjs',
+      url: `${STUB_URL}/a/healthz`,
       reuseExistingServer: false,
       env: {
         GARDEN_E2E_STUB_PORT: String(GARDEN_E2E_STUB_PORT),

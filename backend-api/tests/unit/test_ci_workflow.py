@@ -22,12 +22,14 @@ MAKEFILE = REPO_ROOT / "Makefile"
 README = REPO_ROOT / "README.md"
 
 #: AD-18, in order. The value is the `make` target the job must run.
-GATES = ("lint", "unit", "e2e-api", "e2e-ui", "images")
+# orchestrator-garden-dashboard 3.10, 2026-12-22: new gate e2e-garden (ARCHITECTURE § 13)
+GATES = ("lint", "unit", "e2e-api", "e2e-ui", "e2e-garden", "images")
 GATE_TARGETS = {
     "lint": "lint",
     "unit": "test",
     "e2e-api": "e2e-api",
     "e2e-ui": "e2e-ui",
+    "e2e-garden": "e2e-garden",
     "images": "images",
 }
 

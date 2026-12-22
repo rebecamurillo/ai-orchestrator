@@ -18,7 +18,7 @@ NODE_RUN := $(PNPM) --dir $(WEB) run
 GARDEN := dashboard
 GARDEN_RUN := $(PNPM) --dir $(GARDEN) run
 
-.PHONY: install install-e2e doctor lint test coverage e2e e2e-api e2e-ui durability images openapi guide env up down logs platform-up platform-down platform-logs platform-doctor platform-env-sync local local-backend local-web bundle push
+.PHONY: install install-e2e doctor lint test coverage e2e e2e-api e2e-ui e2e-garden durability images openapi guide env up down logs platform-up platform-down platform-logs platform-doctor platform-env-sync local local-backend local-web bundle push
 
 ## install — a fresh checkout to a machine the gates run on (scripts/install.sh)
 ## Syncs backend-api's virtualenv from uv.lock, installs web-client and dashboard from their pnpm-lock.yaml at
@@ -133,6 +133,17 @@ durability:
 e2e-ui:
 	$(NODE_RUN) build
 	$(NODE_RUN) e2e
+
+## e2e-garden — playwright: Garden's demo flows (EXPERIENCE § 10) against stub instances
+## A CI gate, not a Run command (G-8). It binds its own ports, never the dev stack's, and
+## builds with placeholder secrets as dashboard/Dockerfile does: nothing is inlined, but
+## `validateSecrets` refuses a build without them. The browser install is a no-op once present.
+GARDEN_E2E_PORT ?= 4391
+GARDEN_E2E_STUB_PORT ?= 4392
+e2e-garden:
+	$(PNPM) --dir $(GARDEN) exec playwright install chromium
+	GARDEN_TOKEN=unset-at-build GARDEN_SESSION_SECRET=unset-at-build GARDEN_SECRET_KEY=unset-at-build $(GARDEN_RUN) build
+	GARDEN_E2E_PORT=$(GARDEN_E2E_PORT) GARDEN_E2E_STUB_PORT=$(GARDEN_E2E_STUB_PORT) $(PNPM) --dir $(GARDEN) exec playwright test tests/e2e/demo.spec.ts
 
 ## images — build the three container images without starting anything
 ## `make up` builds the two compose images too, but only as a side effect of running the stack;

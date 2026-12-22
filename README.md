@@ -279,12 +279,13 @@ make coverage    # changed lines >= 90 %, against the branch this work forks fro
 make e2e         # the e2e-api gate (httpx scenarios + schemathesis) in its own stack
 make e2e-api     # the gate itself, against a running stack
 make e2e-ui      # playwright against the built web-client
+make e2e-garden  # playwright: Garden's demo flows against stub instances
 make durability  # the restart-and-orphan proof
 make openapi     # re-export contracts/openapi.json; CI fails on any diff (AD-3)
 make images      # build both container images without starting anything
 ```
 
-`.github/workflows/ci.yml` runs the same targets as five jobs chained by `needs:` — it
+`.github/workflows/ci.yml` runs the same targets as six jobs chained by `needs:` — it
 calls no command the Makefile does not hold and carries no credential. Two rules are
 enforced rather than asked for: `orchestrator.domain` and `orchestrator.application` hold
 100 % branch coverage and changed lines must be 90 % covered — raise a number by writing a
