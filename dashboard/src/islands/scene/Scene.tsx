@@ -36,6 +36,7 @@ import {
 } from '../../lib/geometry';
 import type { Walker } from '../../lib/gardener-motion';
 import type { Growth } from '../../lib/growth';
+import { rimPoints } from '../../lib/map-states';
 import type { PlantColour } from '../../lib/plant-geometry';
 import { hasWebGL } from '../../lib/webgl';
 import { type FigureColour, Gardeners } from './Gardener';
@@ -58,6 +59,8 @@ const TOKENS = [
   'map-water',
   'map-water-deep',
   'map-grass',
+  'map-grey-grass',
+  'map-fence',
   'map-island-side',
   'map-hedge',
   'map-lot',
@@ -87,6 +90,12 @@ const HEDGE_THICKNESS = 0.4;
 const GATE_WIDTH = 1.6;
 const STREET_DEPTH = 1.4;
 const SOIL_HEIGHT = 0.2;
+const POST_SIZE = 0.12;
+const POST_HEIGHT = 0.7;
+const RAIL_HEIGHT = 0.5;
+const RAIL_THICKNESS = 0.06;
+const FENCE_INSET = 0.5;
+const RIM_POINTS = 48;
 
 const PLANT_TOKENS: readonly PlantColour[] = [
   'plant-stem',
@@ -249,8 +258,63 @@ function CameraRig({
   return null;
 }
 
+/** A reading island's dashed rim: the island is registered but has not answered yet. */
+function DashedRim({ island, colour }: { island: IslandShape; colour: string }) {
+  const { cx, cz, rx, rz } = island;
+  // placeWorld builds a new shape every read; key on the numbers and free the replaced buffer,
+  // which fiber does not dispose for a geometry passed as a prop
+  const points = useMemo(
+    () =>
+      new THREE.BufferGeometry().setFromPoints(
+        rimPoints({ cx, cz, rx, rz }, RIM_POINTS, 0).map(
+          (p) => new THREE.Vector3(p.x, GRASS_HEIGHT + 0.02, p.z),
+        ),
+      ),
+    [cx, cz, rx, rz],
+  );
+  useEffect(() => () => points.dispose(), [points]);
+  return (
+    <lineLoop geometry={points} onUpdate={(self) => self.computeLineDistances()}>
+      <lineDashedMaterial color={colour} dashSize={0.8} gapSize={0.6} />
+    </lineLoop>
+  );
+}
+
+/** A closed island's fence: posts on an inset rim joined by rails. */
+function Fence({ island, colour }: { island: IslandShape; colour: string }) {
+  const posts = rimPoints(island, 2 * island.sides, FENCE_INSET);
+  return (
+    <group>
+      {posts.map((p, n) => (
+        <Box
+          key={`post-${n}`}
+          at={[p.x, GRASS_HEIGHT + POST_HEIGHT / 2, p.z]}
+          size={[POST_SIZE, POST_HEIGHT, POST_SIZE]}
+          colour={colour}
+        />
+      ))}
+      {posts.map((p, n) => {
+        const q = posts[(n + 1) % posts.length]!;
+        const length = Math.hypot(q.x - p.x, q.z - p.z);
+        return (
+          <mesh
+            key={`rail-${n}`}
+            position={[(p.x + q.x) / 2, GRASS_HEIGHT + RAIL_HEIGHT, (p.z + q.z) / 2]}
+            rotation={[0, -Math.atan2(q.z - p.z, q.x - p.x), 0]}
+            castShadow
+          >
+            <boxGeometry args={[length, RAIL_THICKNESS, RAIL_THICKNESS]} />
+            <meshLambertMaterial color={colour} flatShading />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
 function Slab({ island, colours }: { island: IslandShape; colours: Colours }) {
   const pale = island.state === 'reading';
+  const closed = island.signRoom > 0;
   return (
     <group position={[island.cx, 0, island.cz]}>
       <mesh
@@ -265,7 +329,7 @@ function Slab({ island, colours }: { island: IslandShape; colours: Colours }) {
       <mesh position={[0, GRASS_HEIGHT / 2, 0]} scale={[island.rx, 1, island.rz]} receiveShadow>
         <cylinderGeometry args={[1, 1, GRASS_HEIGHT, island.sides]} />
         <meshLambertMaterial
-          color={colours['map-grass']}
+          color={colours[closed ? 'map-grey-grass' : 'map-grass']}
           flatShading
           transparent={pale}
           opacity={pale ? 0.5 : 1}
@@ -489,6 +553,10 @@ function World({
       {geometry.islands.map((island) => (
         <group key={island.key}>
           <Slab island={island} colours={colours} />
+          {island.state === 'reading' && (
+            <DashedRim island={island} colour={colours['map-fence']} />
+          )}
+          {island.signRoom > 0 && <Fence island={island} colour={colours['map-fence']} />}
           {island.districts.map((district) => (
             <District
               key={district.key}

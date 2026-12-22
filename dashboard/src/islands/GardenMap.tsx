@@ -17,9 +17,10 @@ import { type CardModel, cardOf, characterPoint, HOVER_CLOSE_MS } from '../lib/c
 import { cast, type Walker } from '../lib/gardener-motion';
 import { type Geometry, placeWorld } from '../lib/geometry';
 import { layout, type Layout } from '../lib/layout';
+import { mapView, readingNote, withoutClosed } from '../lib/map-states';
 import { plantsOf } from '../lib/plant-geometry';
 import { buildWorld } from '../lib/world';
-import { $instances, startInstances } from '../stores/instances';
+import { $instances, $registryRead, startInstances } from '../stores/instances';
 import AgentsList from './AgentsList';
 import Header from './Header';
 import HoverCard from './HoverCard';
@@ -49,6 +50,7 @@ export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
   useEffect(() => startInstances(pollSeconds), [pollSeconds]);
 
   const instances = useStore($instances);
+  const registryRead = useStore($registryRead);
   const [reducedMotion] = useState(prefersReducedMotion);
   const previous = useRef<{
     layout: Layout;
@@ -61,13 +63,9 @@ export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
     const next = placeWorld(world, placed, previous.current?.geometry ?? null);
     // the store starts empty, so the read that first holds characters is the first draw
     const before = previous.current?.gardeners;
-    const walkers = cast(
-      before?.length ? before : null,
+    const walkers = withoutClosed(
+      cast(before?.length ? before : null, world, placed, next, performance.now(), reducedMotion),
       world,
-      placed,
-      next,
-      performance.now(),
-      reducedMotion,
     );
     previous.current = { layout: placed, geometry: next, gardeners: walkers };
     return { world, geometry: next, plants: plantsOf(world), gardeners: walkers };
@@ -248,17 +246,50 @@ export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
+  const view = mapView(registryRead, world);
+  // the map unmounts for the empty view; a later registry mounts a new scene that fits again
+  useEffect(() => {
+    if (view !== 'empty') return;
+    camera.current = null;
+    setApi(null);
+  }, [view]);
+  const note = readingNote(world);
+
+  const header = (
+    <Header
+      world={world}
+      instances={instances}
+      pollSeconds={pollSeconds}
+      onNextWaiting={nextWaitingPick}
+      popoverOpen={popoverOpen}
+      onPopover={setPopoverOpen}
+      openerRef={opener}
+    />
+  );
+
+  if (view === 'empty') {
+    return (
+      <>
+        {header}
+        <main className="map-main map-empty">
+          <div className="empty">
+            <h1>No instance registered</h1>
+            <p>
+              Garden draws one garden per project from the orchestrator instances it can read.
+              Register an instance with its addresses and a read-only token to see its gardens.
+            </p>
+            <p>
+              <a href="/instances">Add an instance</a>
+            </p>
+          </div>
+        </main>
+      </>
+    );
+  }
+
   return (
     <>
-      <Header
-        world={world}
-        instances={instances}
-        pollSeconds={pollSeconds}
-        onNextWaiting={nextWaitingPick}
-        popoverOpen={popoverOpen}
-        onPopover={setPopoverOpen}
-        openerRef={opener}
-      />
+      {header}
       <main className="map-main">
         <section role="region" aria-label="Garden map" className="map-area" ref={region}>
           {unavailable ? (
@@ -289,6 +320,12 @@ export default function GardenMap({ pollSeconds }: { pollSeconds: number }) {
             onHover={hover}
             onPick={pick}
           />
+          {note !== null && (
+            <p className="map-reading">
+              <span className="mark mark-reading" aria-hidden="true" />
+              {note}
+            </p>
+          )}
           {open && model && (
             <HoverCard
               key={model.key}

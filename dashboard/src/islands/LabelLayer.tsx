@@ -31,6 +31,8 @@ import {
   labelsOf,
   nextFocus,
 } from '../lib/labels';
+import { signOf, type SignModel } from '../lib/map-states';
+import { signsOf, type SignPlace } from '../lib/sign-placement';
 import type { World } from '../lib/world';
 
 export type LabelLayerProps = {
@@ -44,7 +46,20 @@ export type LabelLayerProps = {
   onFocusLost(): void;
   onHover?(key: string | null): void;
   onPick?(key: string): void;
+  /** Tests only: the zone a sign's last-answer time is read in; local when unset. */
+  timeZone?: string;
 };
+
+type Sign = SignPlace & { model: SignModel; name: string };
+
+function signsFor(world: World, geometry: Geometry, timeZone: string | undefined): Sign[] {
+  const byKey = new Map(world.islands.map((island) => [island.key, island]));
+  return signsOf(geometry).flatMap((place) => {
+    const island = byKey.get(place.key);
+    const model = island ? signOf(island, timeZone) : null;
+    return island && model ? [{ ...place, model, name: island.name }] : [];
+  });
+}
 
 const px = (size: number): CSSProperties => ({ fontSize: `${size}px` });
 
@@ -118,17 +133,20 @@ export default function LabelLayer({
   onFocusLost,
   onHover,
   onPick,
+  timeZone,
 }: LabelLayerProps) {
   const labels = useMemo(() => labelsOf(world, geometry), [world, geometry]);
+  const signs = useMemo(() => signsFor(world, geometry, timeZone), [world, geometry, timeZone]);
   const [far, setFar] = useState<ReadonlySet<string>>(() => new Set());
 
   const elements = useRef(new Map<string, HTMLElement>());
+  const signElements = useRef(new Map<string, HTMLElement>());
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const layer = useRef<HTMLDivElement>(null);
   const focused = useRef<string | null>(null);
   const previousKeys = useRef<readonly string[]>([]);
-  const latest = useRef({ labels, gardeners, reducedMotion, far });
-  latest.current = { labels, gardeners, reducedMotion, far };
+  const latest = useRef({ labels, signs, gardeners, reducedMotion, far });
+  latest.current = { labels, signs, gardeners, reducedMotion, far };
 
   useEffect(() => {
     if (!api) return;
@@ -145,8 +163,18 @@ export default function LabelLayer({
           element.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(s.y)}px) translate(-50%, ${hang})`;
           element.dataset.offscreen = String(!s.visible);
         }
+        for (const sign of current.signs) {
+          const element = signElements.current.get(sign.key);
+          if (!element) continue;
+          const s = api.project({ x: sign.anchor.x, y: 0, z: sign.anchor.z });
+          element.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(s.y)}px) translate(0, -50%)`;
+          element.dataset.offscreen = String(!s.visible);
+        }
       }
-      const islands = new Set(current.labels.map((l) => l.island));
+      const islands = new Set([
+        ...current.labels.map((l) => l.island),
+        ...current.signs.map((s) => s.key),
+      ]);
       const nowFar = new Set([...islands].filter((key) => api.isFar(key)));
       if (!sameSet(nowFar, current.far)) setFar(nowFar);
       handle = requestAnimationFrame(frame);
@@ -232,6 +260,39 @@ export default function LabelLayer({
           </div>
         );
       })}
+      {signs.map(({ key, model, name }) => (
+        <div
+          key={key}
+          ref={keep(key, signElements.current)}
+          role="note"
+          aria-label={name}
+          data-kind="sign"
+          data-sign-key={key}
+          className="map-sign"
+        >
+          <div className={`notice ${model.mark === 'old' ? 'idle' : 'failed'}`}>
+            <div className="ttl">
+              <span className={`mark mark-${model.mark}`} aria-hidden="true">
+                {model.glyph}
+              </span>{' '}
+              {model.title}
+            </div>
+            {model.lines.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+            <p className="action">
+              {model.action.text}
+              {model.action.link && (
+                <>
+                  {' '}
+                  <a href={model.action.link.href}>{model.action.link.text}</a>.
+                </>
+              )}
+            </p>
+            {model.cause && !far.has(key) && <p className="cause">{model.cause}</p>}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
