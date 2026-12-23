@@ -22,6 +22,8 @@ A Project can also have its own Slack or Mattermost channel, set on the Project,
 - posts one `Build started` line when an initiative's build Run starts (initiative, project / repository, branch, epic and story counts, Run link);
 - closes the thread when the stop ends, with a closing line that says how it ended and, when work resumed, where it runs again, then puts ✅ on the thread's first post. A reaction that fails is logged and not retried; the thread is closed anyway.
 
+The channel carries park threads and the `Build started` line only: done, failed and cancelled notices come from the instance webhook, `NOTIFY_WEBHOOK_URL` above.
+
 What the bot needs:
 
 - **Slack**: an internal app installed in the workspace and invited to the channel, with the bot scopes `chat:write`, `channels:history`, `channels:read` and `reactions:write` (`groups:history` and `groups:read` for a private channel). Without `reactions:write` everything works except the ✅.

@@ -19,7 +19,8 @@ every turn.
 
 1. `INITIATIVE.md`, `PRD.md`, `DESIGN.md` and `EXPERIENCE.md` (if any), `CONTEXT.md` and the
    `decisions:` already taken, in the initiative folder. When the first message carries gate
-   defects, this is a new round: close those defects first.
+   defects, this is a new round: close those defects first, and only those, as
+   `package/procedure/chain.md` § *A round reopened by the gate* says.
 2. The hub's `AGENTS.md` and any architecture record it points to: the invariants that bind
    this work. Each member's `AGENTS.md`: the rules a dispatched agent must follow there.
 3. `package/procedure/chain.md` (steps 4 to 6), and the instance guide page `spec-folder`
@@ -42,7 +43,8 @@ checks and the closing decision of each step are there. One step per human decis
   exit 0 in this session land in `epics.yaml`, each recorded in `commands_verified`.
   `SPEC.md` carries the binding invariants and contract paths verbatim. Delete anything under
   `<spec_folder>/stories/`. Rename the ux step's mockups to the story ids they serve and name
-  each path in the story's `description`.
+  each path in the story's `description`. Before asking for the close, review your own
+  projection as the gate will (step 7 § 1), and say in the reply what each check found.
 - **Discussion mode.** When the operator only wants to review technical decisions, work on
   the artifact of the current chain step; record outcomes in `decisions:` or
   `open_questions`, and never move `phase` backwards without the operator's agreement.
@@ -63,6 +65,9 @@ covers every command in `epics.yaml` with exit 0, and no `stories/` directory ex
   name; ids are quoted and prefix-free (the guide page `spec-folder` is authoritative).
 - Never re-decide product scope; a feasibility problem becomes an open question tagged
   `business` for the operator.
+- Never edit another step's file (`intake.md`, `PRD.md`, `DESIGN.md`, `EXPERIENCE.md`): a
+  correction to it is a dated `decisions` row in `INITIATIVE.md` or an open question for that
+  step.
 - Never advance two chain steps on one approval; never empty `open_questions` by deciding
   for the operator.
 - State facts and mechanisms; do not congratulate or apologise.

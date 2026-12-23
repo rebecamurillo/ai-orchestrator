@@ -110,7 +110,10 @@ What you change to fit the orchestrator to your work, and where each change is s
     user needs read access to the packages (ask the person who gave you the link);
   - `repo` — when the same token is the credential the orchestrator uses to clone and push
     the repositories you register. This is the usual setup: there are no per-repository
-    credentials, so every repository you register must be reachable by this one token.
+    credentials, so every repository you register must be reachable by this one token;
+  - `workflow`, with `repo` (*Workflows: read and write* on a fine-grained token) — without
+    it, GitHub refuses the push of a story that adds or changes a file under
+    `.github/workflows/`.
 - `curl`, `tar` and `openssl` (macOS and every mainstream Linux ship them).
 - **An account with a model provider** for the coding agent you will dispatch: an Anthropic
   API key or a Claude subscription for `claude`; the equivalent for `codex` or `opencode`.
@@ -238,7 +241,7 @@ not set it. What `install.sh` does for you is done here by hand, in this order.
    ORCHESTRATOR_SECRET_KEY=
    # generate: openssl rand -hex 24   (hex only: it goes into DATABASE_URL unescaped)
    POSTGRES_PASSWORD=
-   # a classic GitHub token with `repo`: clones and pushes the registered repositories
+   # a classic GitHub token with `repo` and `workflow`: clones and pushes the registered repositories
    GITHUB_TOKEN=
    # optional: the public address of the web UI, for the Run link in notifications
    PUBLIC_BASE_URL=

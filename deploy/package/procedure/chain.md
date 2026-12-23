@@ -59,6 +59,19 @@ closes, its persona:
 A step reopened by a gate `fail` does the same before it closes again. The gate does not
 empty `open_questions` itself.
 
+### A round reopened by the gate
+
+A step reopened by a gate `fail` changes what the gate named, and nothing else:
+
+- A build carry-over is copied into the story it names as `gate-result.md` writes it, not
+  rewritten.
+- A statement the gate found false is corrected or deleted.
+- A command is added only when the gate's text names one.
+- Nothing outside the named defects changes. Every other edit is new text for the next
+  round's diff review, and can open a new round.
+- Another step's file stays closed. A correction it needs is a dated `decisions` row in
+  `INITIATIVE.md` or an open question for that step.
+
 ---
 
 ## Step 0 — context (`0-context`)
@@ -80,11 +93,12 @@ and the BMAD-version comparison.
 - Every member a later epic will touch appears with a `workdir` path that exists in the hub.
 - The command lines are copied from the repository's own documentation or scripts, not
   guessed. They are *candidates* here; step 6 is what proves them.
-- `installation.version` in each member's `_bmad/_config/manifest.yaml` equals the
-  instance's `bmad_version` (the operator reads it with the `version` tool). A mismatch or a
-  missing manifest is resolved before step 6: preflight does not check it, and the BMAD
-  skills a dispatched agent runs are not the ones you authored for. The instance's
-  `repo-init` workflow bootstraps a repository that has none.
+- `installation.version` in the hub's `_bmad/_config/manifest.yaml` equals the instance's
+  `bmad_version` (the operator reads it with the `version` tool). A mismatch or a missing
+  manifest is resolved before step 6: preflight does not check it, and the BMAD skills a
+  dispatched agent runs are not the ones you authored for. The instance's `repo-init`
+  workflow bootstraps a repository that has none. A member needs no `_bmad/` and no
+  `repo-init` Run when the build's repository is the hub.
 - Where the harness supports subagents: one recon subagent per submodule, each returning a
   section; the lead merges them.
 
@@ -262,9 +276,19 @@ ends up dispatched as a contract.
   cases one by one, or name private helpers: those are decided by the build story and checked
   by its code review. Every such detail is one more place for the text and the code to
   disagree at the gate.
-- `spec_checkpoint: true` where a human reviews the planned story before implementation;
-  `done_checkpoint: true` where one reviews the result; `invoke_dev_with` for a per-story
-  instruction that does not belong in the requirement.
+- A command a story names runs from the member's root, where the dispatched agent stands:
+  `pnpm test -- stats`, never `cd repos/<member> && pnpm test -- stats`. The
+  `cd repos/<member> &&` prefix belongs only to `epics.yaml`, whose commands run from the hub
+  root.
+- Walk every acceptance criterion and constraint of `breakdown/` and name where it landed
+  (a story id and criterion number, or a `SPEC.md` capability). Each one dropped on purpose
+  is a `decisions` row with its reason.
+- `spec_checkpoint: true` where a human reviews the planned story before implementation; on
+  a new repository's first story it is worth keeping. `done_checkpoint: true` where one
+  reviews the result, mid-epic only. Never on an epic's last story: there it parks after the
+  story's commit, before the epic's e2e, retro and push, and the pull request after the build
+  is the real review. `invoke_dev_with` for a per-story instruction that does not belong in the
+  requirement.
 - **No `stories/` directory.** The dev loop writes `stories/{id}-*.md` itself and treats a
   file with frontmatter `status: done` as finished. A pre-authored `{id}-{slug}.md` without
   that frontmatter is matched by the glob and halts the loop on every story.
@@ -279,15 +303,44 @@ during this step.**
    `quality_gate`. Order matters — `test` without `install` proves nothing about a fresh
    clone, which is what the build gets.
 3. Append one `commands_verified` entry per run: `{epic, kind, workdir, command, exit,
-   seconds, at}`.
+   seconds, at}`, plus `verified_in: scratch` for a run in a scratch copy (below).
 4. Exit non-zero → **blocker.** Fix the command or the repository, re-run, land only the
    green string. Do not land it with a caveat; do not drop the field so the row plans
-   `skipped`.
+   `skipped`. The one exception is the first epic of a member with nothing to run yet
+   (below).
 5. The string that ran is the string that lands. Tidying a command after verifying it
    un-verifies it.
-6. A deliberate omission is a `decisions` entry with its reason, not a silent gap.
+6. A deliberate omission is a `decisions` entry with its reason, not a silent gap. The first
+   epic of a member with nothing to run yet is not an omission (below).
 7. Where subagents are supported: one per workdir, in parallel, each returning exit codes
    and durations; otherwise sequential.
+8. Run every command an acceptance criterion names once where its claim holds and once
+   where it does not. It must pass the first and fail the second: a command that cannot fail
+   proves nothing. Prefer the repository's own scripts (its test runner, filtered to the
+   test) over a one-line program per criterion.
+9. Before the step closes, `git -C <workdir> status --porcelain` prints nothing for each
+   member: a verification run leaves nothing behind in a member, and the spec step writes
+   only the initiative folder.
+
+### A member with nothing to run yet
+
+A member with no code yet (a new repository, or one its first epic scaffolds) has no
+`install`, `test` or `quality_gate` that can exit 0 before the build. This is the one
+exception to items 4 and 6 above, to the `epics.yaml` blocking class of step 7 and to step 7
+section 5:
+
+1. Build the scaffold the first epic will create in a scratch copy that mirrors the hub's
+   paths (`repos/<member>` at the same place), run the later epics' commands there, and
+   record each run in `commands_verified` with `verified_in: scratch`.
+2. The member's first epic carries no `install`, `test` or `quality_gate`. This is the
+   stated pattern: it needs no `decisions` entry and no operator waiver, and it is not a gate
+   defect.
+3. Every later epic on that member carries all three, each verified in the scratch copy.
+4. The first epic's last story commits everything the next epic's `install` needs (the
+   manifests, the lockfile, the scripts the commands call), and its acceptance criteria say
+   so. It carries no `done_checkpoint`.
+5. Each story of the first epic proves itself with its own acceptance criteria: no epic
+   `test` row runs after it.
 
 **Closes on:** every command green and recorded, and the operator seeing the epic/story list
 in its final shape.
@@ -333,16 +386,35 @@ supported.
 - security (authentication, authorisation, secrets, injection);
 - a plan that will not run: an `epics.yaml` field the template reads is missing or wrong, a
   preflight `fail`, a `plan_error`;
-- a command in `epics.yaml` without a green `commands_verified` record;
+- a command in `epics.yaml` without a green `commands_verified` record (a
+  `verified_in: scratch` record counts; the first epic of a member with nothing to run yet
+  carries no command and is not a defect, step 6);
 - an open question, `TBD` or placeholder left in a projected file.
 
-Every other finding (ordering, wording, an edge case inside one epic, test choice, which
-assertions an existing test keeps) is a **build carry-over**: `gate-result.md` lists it
-under `## Build carry-overs` with the story id, one numbered acceptance criterion and the
-name of the test that proves it. A carry-over that is already in that story's `stories.yaml`
-entry is done. Carry-overs not yet in `stories.yaml` make the verdict `fail` with
-`owners: [tech]`, and the tech step copies them into the named stories verbatim; the next
-round's closure check confirms that, and nothing else about them.
+Every other finding that changes behaviour or could mislead a build agent (ordering,
+misleading wording, an edge case inside one epic, test choice, which assertions an existing
+test keeps) is a **build carry-over**: `gate-result.md` lists it under `## Build carry-overs`
+with the story id, one numbered acceptance criterion and the name of the test that proves
+it, written as the complete text to paste into the story. A command in that text is one the
+gate ran first. A carry-over that is already in that story's `stories.yaml` entry is done.
+Carry-overs not yet in `stories.yaml` make the verdict `fail` with `owners: [tech]`, and the
+tech step copies them into the named stories verbatim (*A round reopened by the gate*); the
+next round's closure check confirms that, and nothing else about them. The exception is a
+carry-over round (below), which names no new carry-over.
+
+A finding that changes no behaviour and misleads no build agent is a **nit**: it goes under
+`## Nits` in `gate-result.md` with its story id, for the build story's own review. Nits
+never fail a round.
+
+**A carry-over round ends the loop.** When the last round named **no blocking defect**, this
+round exists only to confirm that its carry-overs landed. Run the closure check. Run the
+diff review **for the blocking classes only**. Every other finding in the diff goes under
+`## Nits` in `gate-result.md` with its story id: it does not fail the round, opens no new
+round, and is for the build story's own review. So a spec with no blocking defect passes at
+most one round after the round that said so.
+
+A reviewer that runs a command runs it in a scratch copy of the member, never in
+`repos/*` itself.
 
 Run every reviewer subagent in the foreground, never in the background, and wait for each to
 return before the next turn. Write `gate-result.md` last, only after every reviewer has
@@ -388,7 +460,8 @@ preflight run with placeholder inputs is not a gate.
 ### 5. Cross-check the records
 
 Every `install`/`test`/`quality_gate` string in `epics.yaml` has a `commands_verified` entry
-with `exit: 0`. A command without one fails the gate even if preflight is clean — preflight
+with `exit: 0`, run in the hub checkout or, for a member with nothing to run yet, with
+`verified_in: scratch` (step 6). A command without one fails the gate even if preflight is clean — preflight
 proves the file plans, not that the commands work.
 
 When the tech step did not write `INITIATIVE.md`, the `commands_verified` records in
@@ -399,7 +472,7 @@ in `epics.yaml`. The missing `INITIATIVE.md` entries are then not a gate defect.
 
 PASS requires all of: zero `fail` lines; `rows[]` the intended shape; every command
 verified green; no finding in a blocking class; every build carry-over present in its
-story; `open_questions: []`; `start_allowed` true. When preflight could not run (no instance
+story (nits are not carry-overs and never block); `open_questions: []`; `start_allowed` true. When preflight could not run (no instance
 token, see section 2), the preflight conditions are replaced by the template-file check of
 section 2.
 
@@ -409,8 +482,9 @@ not write `fail`. Write `status: blocked` and, in the body: the round count, the
 open in a blocking class, the carry-overs, and these choices for the operator: **continue**
 (three more rounds), **split** (name the epics that would move to a new initiative),
 **waive** one named area (see Operator waiver), or **pass** with the open defects listed as
-carry-overs in `gate-result.md` (the build does not read that file: the operator then adds
-them to the build stories' review). The Run parks for the operator. Their answer comes back
+carry-overs in `gate-result.md` (each build story's `plan` row reads that file and applies
+what it lists under the story's id). Say plainly what **pass** costs: per carry-over, name
+what the build agent will do without it. The Run parks for the operator. Their answer comes back
 to this step: quote it with its date in `gate-result.md` and write the verdict it gives
 (`pass`, or `fail` with the owners). Only the operator's answer decides; an agent never picks
 a choice on its own.

@@ -180,7 +180,14 @@ steps:
                 model: "{{plan_model}}"
                 skill: staged-plan
                 args: { spec_folder: "{{spec_folder}}", story_id: "{{story.id}}" }
-                prompt_extra: "{{story.invoke_dev_with}}"
+                # No run-root-relative path: this session stands in the member checkout, and
+                # only the dispatch sentence's spec folder is absolute.
+                prompt_extra: >-
+                  The spec gate's gate-result.md sits in the parent folder of the spec folder
+                  named in the dispatch sentence; it may be absent. When it exists, apply to
+                  this story's plan what it lists under story {{story.id}} in its Build
+                  carry-overs and Nits sections; a carry-over already in stories.yaml needs
+                  nothing more. {{story.invoke_dev_with}}
                 workdir: "{{epic.workdir}}"
               prompts:
                 dispatch: "Run the skill {skill} in folder+id dispatch mode: spec folder {spec_folder}, story id {story_id}."
