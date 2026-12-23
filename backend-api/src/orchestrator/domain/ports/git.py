@@ -289,7 +289,7 @@ class Git(AnalysisGit, IgnoredPaths, Protocol):
         """
         ...
 
-    def submodule_update(self, worktree: Path) -> tuple[str, ...]:
+    def submodule_update(self, worktree: Path, *, recursive: bool = True) -> tuple[str, ...]:
         """Init and update every submodule of the worktree; answer the initialized workdirs.
 
         AD-14's own words (ratified 2026-09-23, hub-Run initiative workflow): "the init +
@@ -297,10 +297,10 @@ class Git(AnalysisGit, IgnoredPaths, Protocol):
         `repos/*` gitlinks into the working folders the rest of the workflow runs in.
 
         - **The answer is the repository-relative path of every submodule that is now
-          initialized**, in git's own order, nested ones included. Two callers need that
-          fact for two reasons — the row reports what it materialised, and a `workdir` is
-          only a workdir once it appears here — so the adapter reports it rather than making
-          each of them ask a second question.
+          initialized**, in git's own order, nested ones included unless `recursive=False`
+          stopped the update at the first level (issue #89 A2). Two callers need that fact
+          — the row reports what it materialised, and a `workdir` is only a workdir once it
+          appears here — so the adapter reports it rather than making each ask again.
         - **Idempotent.** A worktree whose submodules are already initialized at their
           recorded commits is updated again to the same state, answers the same paths, and
           is not a failure. AD-13's `retry` re-running the row whole is the reason.

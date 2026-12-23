@@ -244,7 +244,8 @@ class AttemptRepository(Protocol):
         ...
 
     def mark_started(self, attempt: Attempt) -> None:
-        """Write the start half: `started_at`, `start_sha`, `frozen_test_files`, `pgid`.
+        """Write the start half: `started_at`, `start_sha`, `frozen_test_files`, `pgid`,
+        `log_path` (the file a harness streams into, named before it starts).
 
         Takes the whole updated entity rather than a keyword per column: AD-8 requires this
         half to commit in its own unit of work before the harness is awaited, and passing

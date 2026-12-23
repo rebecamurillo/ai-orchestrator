@@ -140,13 +140,16 @@ def test_the_kind_is_a_template_writable_deterministic_row() -> None:
 
     assert meta.gate_default == "deterministic"
     assert meta.planner_only is False
-    assert meta.with_keys == frozenset({"update", "workdir", "branch", "base"})
+    # Revised: the update form gained `recursive` (issue #89 A2, 2026-12-23).
+    assert meta.with_keys == frozenset({"update", "recursive", "workdir", "branch", "base"})
 
 
 def test_the_two_forms_partition_the_kinds_with_keys() -> None:
-    """Derived, not restated: the checkout form is everything the kind admits but `update`,
-    so the key table and the form check cannot drift apart."""
-    assert SUBMODULE_CHECKOUT_KEYS == KIND_META[KIND].with_keys - {"update"}
+    """Derived, not restated: the checkout form is everything the kind admits but the update
+    form's keys, so the key table and the form check cannot drift apart. Revised: the update
+    form is `update` and `recursive` (issue #89 A2, 2026-12-23)."""
+    assert SUBMODULE_CHECKOUT_KEYS == KIND_META[KIND].with_keys - {"update", "recursive"}
+    assert SUBMODULE_CHECKOUT_KEYS == frozenset({"workdir", "branch", "base"})
 
 
 # --- what the validator accepts ---------------------------------------------------------

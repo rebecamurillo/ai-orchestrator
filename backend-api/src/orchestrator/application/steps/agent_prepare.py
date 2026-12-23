@@ -62,6 +62,8 @@ log = structlog.get_logger(__name__)
 
 #: The commit this phase places, and the document it writes before placing it.
 PREPARE_MESSAGE = "orchestrator: prepare story {id} attempt {n}"
+#: The same commit for a row with no story behind it (a gate, a retro): named by its path.
+PREPARE_STEP_MESSAGE = "orchestrator: prepare step {path} attempt {n}"
 CONTEXT_FILE = "project-context.md"
 CONTEXT_HEADING = "## Context files"
 CONTEXT_MISSING = "context path missing: {path}"
@@ -112,8 +114,15 @@ def _write_and_commit(ctx: StepContext, *, moves_only: bool) -> None:
         git.stage(worktree, target)
     if not staged or not _staged(git.status(worktree), staged):
         return
-    sha = git.commit(worktree, PREPARE_MESSAGE.format(id=_text(ctx, STORY_ID_KEY), n=ctx.attempt.n))
+    sha = git.commit(worktree, _prepare_message(ctx))
     records.note_commits(ctx, ((ROOT_PATH, sha),), "prepare")
+
+
+def _prepare_message(ctx: StepContext) -> str:
+    story_id = _text(ctx, STORY_ID_KEY)
+    if story_id:
+        return PREPARE_MESSAGE.format(id=story_id, n=ctx.attempt.n)
+    return PREPARE_STEP_MESSAGE.format(path=ctx.row.path, n=ctx.attempt.n)
 
 
 def _park(ctx: StepContext, error: GitError, lines: Sequence[str]) -> StepResult:

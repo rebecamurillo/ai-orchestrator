@@ -52,6 +52,7 @@ from orchestrator.application.steps import (
 from orchestrator.application.steps.context import (
     StepContext,
     committed,
+    log_path,
     require_env,
     require_harnesses,
     require_process,
@@ -232,7 +233,12 @@ def _consult(ctx: StepContext, stop: _Stop) -> StepResult:
         return _parked(ctx, stop, FAILED, unwritten)
     prompt = _prompt(ctx, block, stop, str(tree / decision))
     started = ctx.attempt.model_copy(
-        update={"pgid": None, "harness": name, "model": str(block.get("model") or "") or None}
+        update={
+            "pgid": None,
+            "harness": name,
+            "model": str(block.get("model") or "") or None,
+            "log_path": str(log_path(ctx)),
+        }
     )
     committed(ctx, lambda attempts: attempts.mark_started(started))
     senior = agent_consult_senior.Senior(harness, started, prompt, tree, block)

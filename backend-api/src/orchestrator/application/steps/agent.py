@@ -248,6 +248,7 @@ def _start(ctx: StepContext) -> Attempt:
             "pgid": None,
             "harness": _text(ctx, HARNESS_KEY),
             "model": (_text(ctx, MODEL_KEY) or None),
+            "log_path": str(log_path(ctx)),
         }
     )
     committed(ctx, lambda attempts: attempts.mark_started(started))

@@ -34,10 +34,11 @@ SPINE = {
     # the init + update of the Run worktree's submodules, exclusive-or
     # `{workdir, branch, base?}` for the create-or-checkout inside one of them
     # (hub-Run initiative H1, spine AD-7/AD-9/AD-14 amendment, 2026-09-23).
+    # Revised: the update form gained `recursive` (issue #89 A2, 2026-12-23).
     "git.submodule": (
         "deterministic",
         10,
-        frozenset({"update", "workdir", "branch", "base"}),
+        frozenset({"update", "recursive", "workdir", "branch", "base"}),
         False,
     ),
     "shell": ("deterministic", 30, frozenset({"command"}), False),

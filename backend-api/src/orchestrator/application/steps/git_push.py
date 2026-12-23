@@ -78,6 +78,14 @@ RETRY = "retry"
 #: row's find the same fact, and an Operator reads the same words whichever row found it.
 DEFAULT_BRANCH = "push refused: {branch} is the default branch"
 REJECTED = "push rejected"
+#: `REJECTED` with the remote's own explanation after it (issue #89 A5): its `remote:` lines
+#: and the reason of a `! [remote rejected]` line, so a token missing the `workflow` scope or a
+#: repository rule is read off the park rather than out of the step log.
+REJECTED_BECAUSE = "push rejected: {explanation}"
+MAX_EXPLANATION = 300
+REMOTE_PREFIX = "remote:"
+REMOTE_REJECTED = "! [remote rejected]"
+EXPLANATION_SEPARATOR = " · "
 RETRY_LANDED = "pushed after {k} sync"
 SYNC_FAILED = "sync before retry failed"
 
@@ -145,7 +153,7 @@ def _push_declared(
             return git.push(worktree, branch, created), syncs
         except GitError as error:
             if syncs == allowed:
-                return _park(ctx, REJECTED, output=error.output)
+                return _park(ctx, rejected(error.output), output=error.output)
         syncs += 1
         try:
             git.sync(worktree, branch)
@@ -209,7 +217,7 @@ def _execute_workdir(
     try:
         output = git.push(worktree, branch, True, workdir=workdir)
     except GitError as error:
-        return _park(ctx, REJECTED, output=error.output)
+        return _park(ctx, rejected(error.output), output=error.output)
     if output is None:
         reason = NOT_A_SUBMODULE.format(path=workdir)
         return StepResult(
@@ -222,6 +230,32 @@ def _execute_workdir(
     records.note_member(ctx, normalised)
     records.note_pushed(ctx, normalised, worktree / normalised)
     return StepResult(status="done", gate=ctx.row.gate, output_ref=output)
+
+
+def rejected(output: str) -> str:
+    """`push rejected`, followed by what the remote said about it when it said anything.
+
+    Only the remote's words are quoted: a plain `! [rejected] … (fetch first)` is git's own
+    non-fast-forward verdict, which `retry` answers, and stays in `output_ref` alone.
+    """
+    said: list[str] = []
+    for line in output.splitlines():
+        text = line.strip()
+        if text.startswith(REMOTE_PREFIX):
+            text = text.removeprefix(REMOTE_PREFIX).strip()
+        elif text.startswith(REMOTE_REJECTED):
+            opened = text.find("(")
+            text = text[opened + 1 :].removesuffix(")").strip() if opened >= 0 else text
+        else:
+            continue
+        if text:
+            said.append(text)
+    if not said:
+        return REJECTED
+    explanation = EXPLANATION_SEPARATOR.join(said)
+    if len(explanation) > MAX_EXPLANATION:
+        explanation = explanation[: MAX_EXPLANATION - 1] + "…"
+    return REJECTED_BECAUSE.format(explanation=explanation)
 
 
 def _park(ctx: StepContext, reason: str, *, output: str | None) -> StepResult:
