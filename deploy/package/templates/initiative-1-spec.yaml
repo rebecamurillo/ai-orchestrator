@@ -257,16 +257,25 @@ steps:
         branch: the first round reviews every SPEC.md and stories.yaml; a later round checks
         that the last round's defects are closed and reviews only the diff since the last gate
         commit, as step 7 section 1 says. Only the blocking classes of section 1 block; every
-        other finding is a build carry-over with a story id, a numbered acceptance criterion
-        and a test name. Check the open questions and the commands. Run every reviewer
+        other finding that changes behaviour or could mislead a build agent is a build
+        carry-over with a story id, a numbered acceptance criterion and a test name, written
+        as the complete text to paste into the story, with any command in it run by you first.
+        A finding that changes no behaviour and misleads no build agent is a nit, listed under
+        `## Nits` with its story id; nits never fail a round. When the last round named no
+        blocking defect, this round only confirms that its carry-overs landed: run the closure
+        check, review the diff for the blocking classes only, and put every other finding
+        under `## Nits`, where it fails nothing and opens no new round. A reviewer that runs a
+        command runs it in a scratch copy of the member, never in repos/* itself. Check the
+        open questions and the commands. Run every reviewer
         subagent in the foreground, never in the background, and wait for each one to return
         before your next turn. Write {{initiative_folder}}/{{slug}}/gate-result.md last, only
         after every reviewer has returned, with YAML frontmatter `status: pass` or
         `status: fail` and `round: <n>`, and, for `fail`, `owners: [step ids]` (a subset of
         intake, product, ux, tech) followed by the defects of each owner, each marked
-        blocking or carry-over, in the body. Write `status: blocked` instead of a verdict when
+        blocking or carry-over, in the body, and any nits under `## Nits` whatever the
+        verdict. Write `status: blocked` instead of a verdict when
         a reviewer did not return (name it) or when the round limit of section 6 is reached
-        (list the operator's choices); an answer from the operator then comes back to you:
+        (list the operator's choices and what pass costs); an answer from the operator then comes back to you:
         quote it with its date and write the verdict it gives.
     expect:
       files: ["{{initiative_folder}}/{{slug}}/gate-result.md"]

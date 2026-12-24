@@ -26,6 +26,9 @@ procedure is `DEPLOY.md`.
   - `repo` — if the same token will be the credential the orchestrator uses to clone and
     push the repositories you register (the usual setup; see `GITHUB_TOKEN` below). Every
     repository you register must be reachable by this one token.
+  - `workflow`, with `repo` (*Workflows: read and write* on a fine-grained token) — without
+    it, GitHub refuses the push of a story that adds or changes a file under
+    `.github/workflows/`.
 - `curl` and `openssl` (both ship with macOS and every mainstream Linux).
 
 ## Which file is whose
@@ -152,7 +155,9 @@ config, never by a container: the one credential a *process* in this stack holds
 Two prompts, and that is deliberate. The first is a GitHub token: a classic PAT. `read:packages`
 pulls the two private images; add `repo` if the same token will be the credential the
 orchestrator uses to clone and push the repositories registered in it — the usual case, and
-there are no per-repository credentials. `docker login ghcr.io` must already have happened for
+there are no per-repository credentials. Add `workflow` with it (*Workflows: read and write*
+on a fine-grained token): without it, GitHub refuses the push of a story that adds or changes
+a file under `.github/workflows/`. `docker login ghcr.io` must already have happened for
 the bootstrap that produced these files; the script does its own login for the pulls. The second
 is the gateway and tracing values, all optional. Blank keeps the gateway, or tracing, off: each
 agent then authenticates on its own, cost figures are provisional, trace links are absent, and

@@ -78,7 +78,7 @@ the first. Commit it with every step that changes it: the state on the branch is
 | `decisions` | list of `{date, what, why}` | every decision that closed a step, and every deliberate omission (a skipped UX step, an omitted `quality_gate`) |
 | `gate` | `{verdict, checked_at}` | `pending` \| `PASS` \| `FAIL`, and the ISO 8601 UTC timestamp of the preflight that produced it. A `PASS` older than the last edit to `epics.yaml` is stale — re-run step 7 |
 | `runs` | list | Run ids and their outcomes, appended by `initiatives/run`; `[]` until one is launched |
-| `commands_verified` | list | one entry per command executed in step 6: `{epic, kind, workdir, command, exit, seconds, at}`. `kind` is `install` \| `test` \| `quality_gate`; `command` is the **exact** string that landed in `epics.yaml`; `exit` is 0 for every command that landed |
+| `commands_verified` | list | one entry per command executed in step 6: `{epic, kind, workdir, command, exit, seconds, at}`. `kind` is `install` \| `test` \| `quality_gate`; `command` is the **exact** string that landed in `epics.yaml`; `exit` is 0 for every command that landed. Optional `verified_in`: `scratch` for a run in a scratch copy of a member with nothing to run yet (chain step 6); absent means the hub checkout |
 
 `commands_verified` is the audit trail for the step-6 rule — no command lands in
 `epics.yaml` that has not exited 0 in its own `workdir`. Step 7 cross-checks the two

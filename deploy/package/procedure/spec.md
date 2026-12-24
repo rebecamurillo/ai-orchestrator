@@ -95,10 +95,12 @@ Not `anytime`, not skippable, and not satisfied by what the operator tells you:
 3. **Existing initiative folders.** Their naming, their `epics.yaml` flavour, and whether
    the ids you intend to use are already taken.
 4. **The method version.** The instance's `bmad_version` (the operator reads it with the
-   `version` tool) against each member's `_bmad/_config/manifest.yaml`
-   `installation.version`. Preflight does not check it, but a different one is not a note:
-   the BMAD skills a dispatched agent runs are not the ones you authored for. Resolve it
-   before step 6 — the instance's `repo-init` workflow bootstraps a repository that has none.
+   `version` tool) against `installation.version` in the hub's
+   `_bmad/_config/manifest.yaml`. Preflight does not check it, but a different one is not a
+   note: the BMAD skills a dispatched agent runs are not the ones you authored for. Resolve
+   it before step 6 — the instance's `repo-init` workflow bootstraps a repository that has
+   none. A member needs no `_bmad/` and no `repo-init` Run when the build's repository is the
+   hub.
 
 `CONTEXT.md` is the output and the thing steps 2–6 cite. Write what you verified, not what
 you assumed.
@@ -166,7 +168,8 @@ submodules checked out, from the hub root, run the exact string in order: `insta
 `test`, then `quality_gate`.
 
 - Record every run under `commands_verified` in `INITIATIVE.md`: epic id, kind, workdir,
-  the exact command string, exit code, duration, timestamp.
+  the exact command string, exit code, duration, timestamp, and `verified_in: scratch` for a
+  run in a scratch copy.
 - **The string that ran is the string that lands.** Do not tidy, shorten or re-order a
   command after verifying it; re-verify instead.
 - A non-zero exit is a **blocker**, not a note: fix the command or the repository, re-run,
@@ -175,6 +178,9 @@ submodules checked out, from the hub root, run the exact string in order: `insta
   nothing.
 - A command you deliberately omit is recorded as an omission with its reason in
   `decisions:`.
+- A member with nothing to run yet is the one exception: its first epic carries no
+  commands, and the later epics' commands are verified in a scratch copy
+  (`procedure/chain.md` § *A member with nothing to run yet*).
 - Where the harness supports subagents, one subagent per workdir runs that epic's three
   commands in parallel and returns the exit codes and durations; otherwise sequential,
   same records.
