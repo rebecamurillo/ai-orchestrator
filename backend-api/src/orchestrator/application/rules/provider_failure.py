@@ -17,6 +17,13 @@ log reader's own scrub, so credentials are redacted here (hard rule 5): names ca
 values may be quoted, and `Bearer` and `Basic` schemes are covered. Read at most `LOG_LINES`
 lines of `MAX_LINE` characters, redact, then cut to the gateway rule's `MAX_MESSAGE`; redaction
 comes first so a cut can never leave half a key.
+
+**A gateway that answered 5xx or refused the connection is named apart** (issue #89 A4,
+2026-12-23). `unreachable_from_raw` and `unreachable_from_log` read the same events by the
+same rules, and name what they find `harness_failure.GATEWAY_UNREACHABLE` rather than
+`provider error`: the claude CLI writes `API Error: 502 …` or `connect ECONNREFUSED …` when
+the LiteLLM gateway or the provider behind it is down, and that is the gateway rule's stop even
+after real work. A reset connection is not one of them; it stays the exit code's.
 """
 
 from __future__ import annotations
@@ -26,7 +33,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from orchestrator.application.rules.harness_failure import MAX_MESSAGE
+from orchestrator.application.rules.harness_failure import GATEWAY_UNREACHABLE, MAX_MESSAGE
 
 PROVIDER_ERROR = "provider error: {message}"
 #: Lines of the log tail examined, and the longest line worth parsing; a longer one is tool
@@ -49,6 +56,14 @@ _MARKER = re.compile(
     r"|budget (?:has been )?exceeded|usage limit|spend limit|hit your (?:\w+ ){0,2}limit",
     re.IGNORECASE,
 )
+#: A 5xx answer or a refused connection: the gateway, or the provider behind it, is down.
+_GATEWAY = re.compile(
+    r"\b(?:status(?:[_ ]?code)?|http|error)[\"']?[\s:=(]{0,3}5\d\d\b"
+    r"|connection refused|econnrefused|bad gateway|service unavailable|gateway time-?out"
+    r"|unable to connect to (?:the )?api",
+    re.IGNORECASE,
+)
+GATEWAY_STATUS = range(500, 600)
 #: Telemetry exporters report the same HTTP statuses; they are not the provider's.
 _NOISE = re.compile(r"otlp|opentelemetry|exporter|langfuse", re.IGNORECASE)
 _ERROR_WORD = re.compile(r"error", re.IGNORECASE)
@@ -66,34 +81,52 @@ _SECRET = re.compile(
 
 def from_raw(raw: Mapping[str, Any] | None) -> str | None:
     """The park reason when the harness's result object reports a credit or rate failure."""
-    if not isinstance(raw, Mapping):
-        return None
-    text = _error_text(raw)
-    return _reason(text) if text is not None and _reports(text) else None
+    return _from_raw(raw, _MARKER, PROVIDER_ERROR)
 
 
 def from_log(lines: Sequence[str]) -> str | None:
     """The park reason from the newest line of the log's tail that reports one."""
+    return _from_log(lines, _MARKER, PROVIDER_ERROR)
+
+
+def unreachable_from_raw(raw: Mapping[str, Any] | None) -> str | None:
+    """`gateway unreachable: …` when the result object reports a 5xx or a refused connection."""
+    return _from_raw(raw, _GATEWAY, GATEWAY_UNREACHABLE)
+
+
+def unreachable_from_log(lines: Sequence[str]) -> str | None:
+    """The same, from the newest line of the log's tail that reports one."""
+    return _from_log(lines, _GATEWAY, GATEWAY_UNREACHABLE)
+
+
+def _from_raw(raw: Mapping[str, Any] | None, marker: re.Pattern[str], template: str) -> str | None:
+    if not isinstance(raw, Mapping):
+        return None
+    text = _error_text(raw)
+    return _reason(text, template) if text is not None and _reports(text, marker) else None
+
+
+def _from_log(lines: Sequence[str], marker: re.Pattern[str], template: str) -> str | None:
     for line in reversed(lines[-LOG_LINES:]):
-        text = _log_text(line.strip())
+        text = _log_text(line.strip(), marker)
         if text is not None:
-            return _reason(text)
+            return _reason(text, template)
     return None
 
 
-def _reports(text: str) -> bool:
+def _reports(text: str, marker: re.Pattern[str]) -> bool:
     scanned = text[:MAX_SCAN]
-    return _MARKER.search(scanned) is not None and _NOISE.search(scanned) is None
+    return marker.search(scanned) is not None and _NOISE.search(scanned) is None
 
 
-def _log_text(line: str) -> str | None:
+def _log_text(line: str, marker: re.Pattern[str]) -> str | None:
     if not line or len(line) > MAX_LINE:
         return None
     event = _event_in(line)
     if event is not None:
         text = _error_text(event)
-        return text if text is not None and _reports(text) else None
-    return line if _ERROR_WORD.search(line) and _reports(line) else None
+        return text if text is not None and _reports(text, marker) else None
+    return line if _ERROR_WORD.search(line) and _reports(line, marker) else None
 
 
 def _event_in(line: str) -> Mapping[str, Any] | None:
@@ -136,22 +169,24 @@ def _failed_result(event: Mapping[str, Any]) -> str | None:
 
 
 def _from_error_object(error: Mapping[str, Any]) -> str | None:
-    """`{message}` or `{data: {message, statusCode}}`; a bare 402 or 429 is named when the
-    message itself does not say what it was."""
+    """`{message}` or `{data: {message, statusCode}}`; a bare 402, 429 or 5xx is named when
+    the message itself does not say what it was."""
     data = error.get("data")
     source = data if isinstance(data, Mapping) else error
     message = source.get("message")
     if not isinstance(message, str):
         return None
     status = source.get("statusCode")
-    if status in CREDIT_STATUS and not _reports(message):
+    if status in CREDIT_STATUS and not _reports(message, _MARKER):
+        return f"HTTP {status}: {message}"
+    if isinstance(status, int) and status in GATEWAY_STATUS and not _reports(message, _GATEWAY):
         return f"HTTP {status}: {message}"
     return message
 
 
-def _reason(text: str) -> str:
+def _reason(text: str, template: str) -> str:
     collapsed = " ".join(text[:MAX_SCAN].split())
     scrubbed = _SECRET.sub(REDACTED, collapsed)
     if len(scrubbed) > MAX_MESSAGE:
         scrubbed = scrubbed[: MAX_MESSAGE - 1] + "…"
-    return PROVIDER_ERROR.format(message=scrubbed)
+    return template.format(message=scrubbed)

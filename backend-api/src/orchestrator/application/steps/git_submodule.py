@@ -35,13 +35,16 @@ worktree, never a second workspace (AD-14), so `run.worktrees[]` is untouched.
 
 from __future__ import annotations
 
-from pathlib import Path
+import re
+from pathlib import Path, PurePosixPath
 
 from orchestrator.application.steps import (
     SUBMODULE_BASE_KEY,
     SUBMODULE_BRANCH_KEY,
     SUBMODULE_KIND,
+    SUBMODULE_RECURSIVE_KEY,
     SUBMODULE_UPDATE_KEY,
+    SUBMODULE_UPDATE_KEYS,
     SUBMODULE_WORKDIR_KEY,
     records,
 )
@@ -63,6 +66,7 @@ from orchestrator.domain.values import Park, StepResult
 #: alone may be left out.
 KIND = SUBMODULE_KIND
 UPDATE_KEY = SUBMODULE_UPDATE_KEY
+RECURSIVE_KEY = SUBMODULE_RECURSIVE_KEY
 WORKDIR_KEY = SUBMODULE_WORKDIR_KEY
 BRANCH_KEY = SUBMODULE_BRANCH_KEY
 BASE_KEY = SUBMODULE_BASE_KEY
@@ -87,6 +91,20 @@ NO_BRANCH = "git.submodule declares a workdir with no branch"
 #: message travels in `output_ref`, already redacted by the adapter (AD-5).
 UPDATE_FAILED = "submodule update failed"
 CHECKOUT_FAILED = "submodule checkout failed: {path}"
+#: The update's failure with the submodule git named (issue #89 A2): a nested member with no
+#: URL in its parent's `.gitmodules` is otherwise a bare `submodule update failed`.
+UPDATE_FAILED_AT = "submodule update failed: {path}"
+
+#: Where git names the submodule it failed on, most specific first: a member's own failure
+#: is reported before the `Failed to recurse` line of each parent above it.
+_FAILED_AT = (
+    re.compile(r"No url found for submodule path '([^']+)'"),
+    re.compile(r"no submodule mapping found in \.gitmodules for path '([^']+)'"),
+    re.compile(r"clone of '[^']*' into submodule path '([^']+)' failed"),
+    re.compile(r"(?:Unable to fetch|Fetched) in submodule path '([^']+)'"),
+    re.compile(r"Unable to checkout '[^']*' in submodule path '([^']+)'"),
+    re.compile(r"Failed to recurse into submodule path '([^']+)'"),
+)
 
 #: The same stops when git was stopped for outliving its timeout rather than refused: the
 #: sentence names it so the Operator reads `retry` as the fix, not a setting (issue #50).
@@ -107,7 +125,7 @@ def _submodule(ctx: StepContext) -> StepResult:
     workdir = resolved_text(ctx.with_resolved, WORKDIR_KEY)
     branch = resolved_text(ctx.with_resolved, BRANCH_KEY)
     base = resolved_text(ctx.with_resolved, BASE_KEY)
-    declared_update = UPDATE_KEY in ctx.with_resolved
+    declared_update = any(key in ctx.with_resolved for key in SUBMODULE_UPDATE_KEYS)
     if declared_update and (workdir or branch or base):
         return _park(ctx, AMBIGUOUS_FORM)
     if workdir and not branch:
@@ -120,14 +138,19 @@ def _submodule(ctx: StepContext) -> StepResult:
 
 
 def _update(ctx: StepContext, worktree: Path) -> StepResult:
-    """Init + update every submodule, and report the workdirs that answered."""
+    """Init + update every submodule, and report the workdirs that answered. `recursive:
+    false` leaves the members' own submodules alone; the call is unchanged otherwise."""
+    git = ctx.ports.git
     try:
-        paths = ctx.ports.git.submodule_update(worktree)
+        if ctx.with_resolved.get(RECURSIVE_KEY) is False:
+            paths = git.submodule_update(worktree, recursive=False)
+        else:
+            paths = git.submodule_update(worktree)
     except GitError as error:
         if error.timeout_seconds is not None:
             reason = UPDATE_TIMED_OUT.format(seconds=error.timeout_seconds)
             return _park(ctx, reason, output=error.output)
-        return _park(ctx, UPDATE_FAILED, output=error.output)
+        return _park(ctx, update_failed(error.output, worktree), output=error.output)
     if not paths:
         return StepResult(status="done", gate=ctx.row.gate, reason=NOTHING_TO_INITIALIZE)
     return StepResult(
@@ -155,6 +178,22 @@ def _checkout(
         return _park(ctx, NOT_A_SUBMODULE.format(path=workdir))
     records.note_member(ctx, workdir)
     return StepResult(status="done", gate=ctx.row.gate, output_ref=sha)
+
+
+def update_failed(output: str, worktree: Path) -> str:
+    """The update's park reason, naming the submodule git failed on when its output says.
+
+    git writes a clone's target as an absolute path; it is said relative to the worktree, the
+    way every other path on a park is."""
+    for pattern in _FAILED_AT:
+        found = pattern.search(output)
+        if found is None:
+            continue
+        path = PurePosixPath(found.group(1))
+        if path.is_relative_to(worktree.as_posix()):
+            path = path.relative_to(worktree.as_posix())
+        return UPDATE_FAILED_AT.format(path=path)
+    return UPDATE_FAILED
 
 
 def _park(ctx: StepContext, reason: str, *, output: str | None = None) -> StepResult:

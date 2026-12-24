@@ -71,8 +71,10 @@ KIND_META: dict[str, KindMeta] = {
     # `with` keys, bare/`{update}` for the init + update of the Run worktree's submodules and
     # `{workdir, branch, base?}` for the create-or-checkout inside one of them
     # (hub-Run initiative H1, spine AD-7/AD-9/AD-14 amendment, 2026-09-23).
+    # `recursive` joined the update form: `false` initializes the members without their own
+    # submodules (issue #89 A2, 2026-12-23); left out, the update recurses as it always did.
     "git.submodule": KindMeta(
-        "deterministic", 10, frozenset({"update", "workdir", "branch", "base"})
+        "deterministic", 10, frozenset({"update", "recursive", "workdir", "branch", "base"})
     ),
     "shell": KindMeta("deterministic", 30, frozenset({"command"})),
     # Revised: `agent` gained `workdir` — the harness is dispatched in that submodule's
@@ -162,15 +164,17 @@ ATTACH_MODE = "attach"
 #: (AD-9: a kind's vocabulary is named once, in this table, or nowhere).
 SUBMODULE_KIND = "git.submodule"
 SUBMODULE_UPDATE_KEY = "update"
+SUBMODULE_RECURSIVE_KEY = "recursive"
 SUBMODULE_WORKDIR_KEY = "workdir"
 SUBMODULE_BRANCH_KEY = "branch"
 SUBMODULE_BASE_KEY = "base"
 
-#: The checkout form's keys, derived from the kind's own row so the two forms are a
-#: partition of what the kind admits rather than a second list that could drift from it.
-SUBMODULE_CHECKOUT_KEYS: frozenset[str] = KIND_META[SUBMODULE_KIND].with_keys - {
-    SUBMODULE_UPDATE_KEY
-}
+#: The update form's keys, and the checkout form's derived from the kind's own row so the two
+#: forms are a partition of what the kind admits rather than a second list that could drift.
+SUBMODULE_UPDATE_KEYS: frozenset[str] = frozenset({SUBMODULE_UPDATE_KEY, SUBMODULE_RECURSIVE_KEY})
+SUBMODULE_CHECKOUT_KEYS: frozenset[str] = (
+    KIND_META[SUBMODULE_KIND].with_keys - SUBMODULE_UPDATE_KEYS
+)
 
 #: The `with` key `checkpoint` names its condition in (AD-7). A checkpoint that declares no
 #: `when` keeps today's behaviour exactly — always a live human gate; one that declares it
@@ -245,7 +249,9 @@ __all__ = [
     "SUBMODULE_BRANCH_KEY",
     "SUBMODULE_CHECKOUT_KEYS",
     "SUBMODULE_KIND",
+    "SUBMODULE_RECURSIVE_KEY",
     "SUBMODULE_UPDATE_KEY",
+    "SUBMODULE_UPDATE_KEYS",
     "SUBMODULE_WORKDIR_KEY",
     "TEMPLATE_CALL_KIND",
     "TEMPLATE_KINDS",

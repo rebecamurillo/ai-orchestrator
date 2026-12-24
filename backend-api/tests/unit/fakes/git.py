@@ -334,8 +334,10 @@ class FakeGit(FakeAnalysisGit):
 
     # ── the submodule half (H1) ──────────────────────────────────────────────
 
-    def submodule_update(self, worktree: Path) -> tuple[str, ...]:
-        answer: tuple[str, ...] = self._answer("submodule_update", (worktree,))
+    def submodule_update(self, worktree: Path, *, recursive: bool = True) -> tuple[str, ...]:
+        """Recorded as `(worktree,)` for the default, `(worktree, False)` for a shallow one."""
+        arguments = (worktree,) if recursive else (worktree, False)
+        answer: tuple[str, ...] = self._answer("submodule_update", arguments)
         return answer
 
     def submodule_path(self, worktree: Path, workdir: str) -> str | None:

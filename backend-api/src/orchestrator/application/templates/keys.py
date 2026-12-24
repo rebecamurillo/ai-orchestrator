@@ -31,7 +31,8 @@ from orchestrator.application.steps import (
     SUBMODULE_BRANCH_KEY,
     SUBMODULE_CHECKOUT_KEYS,
     SUBMODULE_KIND,
-    SUBMODULE_UPDATE_KEY,
+    SUBMODULE_RECURSIVE_KEY,
+    SUBMODULE_UPDATE_KEYS,
     SUBMODULE_WORKDIR_KEY,
     TEMPLATE_CALL_KIND,
     TEMPLATE_KINDS,
@@ -314,13 +315,17 @@ def _check_submodule_form(params: LinedMap, with_line: int) -> list[ValidationEr
     forms together, or `workdir` without `branch`, is a validation error". Only those two
     shapes are judged here, because only those two are what the spine fixes; every other way
     of writing the block is decided against the *resolved* row by `steps/git_submodule.py`,
-    which is where a value rather than a key can be looked at at all.
+    which is where a value rather than a key can be looked at at all. `recursive` is the
+    update form's and a literal boolean (issue #89 A2).
     """
-    present = set(params) & (SUBMODULE_CHECKOUT_KEYS | {SUBMODULE_UPDATE_KEY})
-    mixed = SUBMODULE_UPDATE_KEY in present and bool(present & SUBMODULE_CHECKOUT_KEYS)
+    present = set(params) & (SUBMODULE_CHECKOUT_KEYS | SUBMODULE_UPDATE_KEYS)
+    mixed = bool(present & SUBMODULE_UPDATE_KEYS) and bool(present & SUBMODULE_CHECKOUT_KEYS)
+    errors = []
     if mixed or (SUBMODULE_WORKDIR_KEY in present and SUBMODULE_BRANCH_KEY not in present):
-        return [problem(with_line, INVALID_SUBMODULE_FORM)]
-    return []
+        errors.append(problem(with_line, INVALID_SUBMODULE_FORM))
+    if SUBMODULE_RECURSIVE_KEY in params and not isinstance(params[SUBMODULE_RECURSIVE_KEY], bool):
+        errors.append(problem(key_line(params, SUBMODULE_RECURSIVE_KEY, with_line), INVALID_VALUE))
+    return errors
 
 
 def _check_with(node: LinedMap, kind: str) -> list[ValidationError]:
