@@ -11,7 +11,9 @@ A Project's initiative procedure is one installed package: a folder of its hub r
 **The default package.** Every release ships one, in the deploy folder as `package/` (out of the image:
 `kit bootstrap | tar x`, then `ai-orchestrator/package/`). Its sequence names three files of the
 folder: `spec` (`templates/initiative-1-spec.yaml`: intake, product, UX and tech conversations,
-then the gate), `merge` (`templates/initiative-2-merge.yaml`) and `build`
+then the gate), `merge` (`templates/initiative-2-merge.yaml`: no agent, a `run:` check that
+`spec/{slug}` exists on the origin and changed only its initiative folder, then `git.merge`,
+`git.push` and the deletion of the spec branch) and `build`
 (`templates/initiative-3-build-auto.yaml`: the rows of the shipped `staged-initiative-hub`,
 without the stop after an epic, with a compare link after the last epic). The folder also holds
 the chain procedure (`procedure/`) and the four personas the conversations name (`agents/`);
@@ -140,3 +142,9 @@ conversation step of the frozen sequence. When a git command fails it answers 50
 ## Upgrades
 
 An upgrade keeps every parked conversation: the order is in `host/upgrade`, § Initiative conversations.
+
+An upgrade never changes an installed package: the Project runs the templates it installed until the hub's
+`package/` is updated, pushed and installed again with `install_package`, and an initiative created before that keeps
+the versions it froze. A merge template installed from an older copy, whose agent row runs the trial merge or is told
+to `git fetch`, parks every merge Run `blocked`, because an agent holds no git credential; the current default
+`templates/initiative-2-merge.yaml` has no agent row.

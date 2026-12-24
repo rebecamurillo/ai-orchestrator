@@ -9,7 +9,7 @@ Local agent on the host or the user only.
 # Runbooks
 
 Rollback, backup and restore, secret rotation, models and defaults, spend reporting, garbage
-collection, the harness tool allowlist, a harness CLI upgrade and template refresh are each a short runbook in
+collection, the harness tool allowlist, a harness CLI upgrade, template refresh and a fetch by hand are each a short runbook in
 the sections below. Read the one the question is about; they carry the commands and the
 consequences.
 
@@ -245,3 +245,25 @@ saved, so their customization is no longer the latest. After an upgrade, list th
 every template they edited and, where a shipped one landed on top, re-apply the edit as the
 next version. Editing itself — the format, the validate-and-save loop, what a save reaches —
 is `workflows/customize`.
+
+### Fetch by hand
+
+A Run does not need one. The orchestrator fetches every branch of the origin into the base
+clone (`/work/<project>/<repository>/base`) before each `run:` and agent row, so a `retry`
+after a fix on the remote reads the fix, and `git.merge` fast-forwards a branch that is only
+behind its origin before merging.
+
+To inspect a base clone by hand, run git inside the container with the instance's token from
+its own environment. `askpass.sh` in the backend package is not a command to call: it is not
+executable in the image, and the backend copies it into a private file of its own at start.
+
+```bash
+docker compose exec backend-api bash
+git -C /work/<project>/<repository>/base \
+  -c credential.helper='!f() { echo username=x-access-token; echo "password=$GITHUB_TOKEN"; }; f' \
+  fetch origin '+refs/heads/*:refs/remotes/origin/*'
+```
+
+The single quotes keep the token's value off the command line; the helper reads it from the
+environment. A fetch writes the same refs a running Run of that repository reads, so do it
+while none is running.
