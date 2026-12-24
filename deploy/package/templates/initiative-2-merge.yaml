@@ -1,24 +1,22 @@
 name: initiative-2-merge
-version: 1
+version: 2
 type: interactive
 description: >-
-  merges spec/{slug} into the hub's default branch after the spec gate passed: out-of-folder
-  check, agent merge row, merge, push, then deletes spec/{slug}
+  merges spec/{slug} into the hub's default branch after the spec gate passed: a deterministic
+  merge check, merge, push, then deletes spec/{slug}
 # Installed as <package name>.initiative-2-merge (package.yaml). The Run attaches to the default branch
 # (mode: attach), so the merges of one hub run one at a time.
-# The merge agent never commits: a commit of its own would carry the spec anchors
-# (epics.yaml, SPEC.md, stories.yaml) and park the Run `protected_path` on every merge.
-# git.merge, a deterministic row, makes the merge commit.
-# A merge_conflict session opens with the skill of the agent row before git.merge; this one
-# names none, so it opens with the instance's senior-session skill.
+# No agent runs here, so nothing needs a git credential the agent would not hold: the
+# orchestrator fetches origin/* before the `run:` row, and git.merge and git.push use the
+# instance's own credential.
+# A merge_conflict session opens with the skill of the last agent row before git.merge; this
+# template has none, so it opens with the instance's senior-session skill.
 inputs:
   project:           { type: project,    required: true }
   repository:        { type: repository, required: true }   # the hub
   base_branch:       { type: string,     required: true }   # the hub's default branch
   slug:              { type: string,     required: true }
   initiative_folder: { type: path,       required: true }
-  harness:           { type: enum, values: [claude, codex, local], default: claude }
-  model:             { type: string,     required: false }
 
 steps:
   - id: checkout
@@ -27,55 +25,45 @@ steps:
     with: { base: "{{base_branch}}", branch: "{{base_branch}}", mode: attach }
     gate: deterministic
 
-  # 1. spec/{slug} may change only its own initiative folder. Fails naming each path outside it.
-  - id: out-of-folder
+  # 1. The merge check, on origin/* only: the attached local branch may be behind its origin,
+  #    and git.merge fast-forwards it before merging. Fails naming the missing branch, or each
+  #    path spec/{slug} changes outside its initiative folder. The trial merge
+  #    (`merge-tree`, git >= 2.38) only reports: once every path is inside the folder, a
+  #    conflict can only be inside it too, and git.merge parks merge_conflict on it with the
+  #    operator. GIT_NO_LAZY_FETCH: the base clone is blobless and this row holds no
+  #    credential, so a blob it lacks is never fetched; the trial is then skipped, not failed.
+  - id: merge-check
     role: deterministic
-    run: >-
-      out=$(git diff --name-only origin/{{base_branch}}...origin/spec/{{slug}} | grep -v "^{{initiative_folder}}/{{slug}}/");
-      if [ -n "$out" ]; then echo "paths outside {{initiative_folder}}/{{slug}}:"; echo "$out"; exit 1; fi
+    run: |
+      base="origin/{{base_branch}}"; spec="origin/spec/{{slug}}"; folder="{{initiative_folder}}/{{slug}}/"
+      export GIT_NO_LAZY_FETCH=1
+      for ref in "$base" "$spec"; do
+        if ! git rev-parse --verify --quiet "$ref^{commit}" >/dev/null; then
+          echo "$ref is missing: no such branch on the origin"; exit 1
+        fi
+      done
+      changed=$(git -c core.quotePath=false diff --no-renames --name-only "$base...$spec") || exit 1
+      outside=$(printf '%s\n' "$changed" | while IFS= read -r path; do
+        case "$path" in (""|"$folder"*) ;; (*) printf '%s\n' "$path" ;; esac
+      done)
+      if [ -n "$outside" ]; then echo "paths outside $folder:"; printf '%s\n' "$outside"; exit 1; fi
+      trial=$(git -c core.quotePath=false merge-tree --write-tree --name-only --no-messages "$base" "$spec")
+      case $? in
+        0) echo "$spec merges cleanly into $base" ;;
+        1) echo "conflicts inside $folder, left to the merge row:"; printf '%s\n' "$trial" | sed 1d ;;
+        *) echo "trial merge skipped (objects not in the base clone); the merge row decides" ;;
+      esac
     timeout_min: 5
     gate: deterministic
 
-  # 2. The agent merge row: a trial merge, always aborted; a conflict is left to git.merge,
-  #    which parks merge_conflict and opens the step session with the operator.
-  #    The marker sits under .orchestrator/: unless the hub ignores that folder, it must stay
-  #    unstaged, or the merge commit carries it to the default branch.
-  - id: merge-agent
-    role: plan
-    uses: agent
-    with:
-      harness: "{{harness}}"
-      model: "{{model}}"
-      prompt: >-
-        You run in a worktree of the hub's {{base_branch}} branch, checked out for this merge.
-        You only check the merge; the next row merges and the one after pushes. Stay on
-        {{base_branch}}: do not switch branches, fetch, pull, rebase, reset, commit or push. The
-        orchestrator has already fetched origin/* before this step; you hold no network
-        credentials. Run the trial merge
-        `git merge --no-ff --no-commit origin/spec/{{slug}}`, note every path it changes and
-        every path left in conflict, then always run `git merge --abort` so the tree is clean
-        again. Never edit a file. Write .orchestrator/merge/{{slug}}.md last and never stage it.
-        It holds YAML frontmatter `status: done` when the trial merged cleanly or conflicted
-        only inside {{initiative_folder}}/{{slug}}/ (the next row then stops the Run on the
-        conflict for the operator), or `status: blocked` when origin/spec/{{slug}} is missing,
-        or the merge changes a path outside that folder; the body lists the paths and the
-        conflicts, or the reason it was blocked.
-    expect:
-      files: [".orchestrator/merge/{{slug}}.md"]
-      success: [done]
-      blocked: [blocked]
-    timeout_min: 30
-    stall_min: 30
-    gate: liveness
-
-  # 3.
+  # 2.
   - id: merge
     role: deterministic
     uses: git.merge
     with: { from: "spec/{{slug}}" }
     gate: deterministic
 
-  # 4. A rejected push (someone pushed to the default branch meanwhile) syncs first, then
+  # 3. A rejected push (someone pushed to the default branch meanwhile) syncs first, then
   #    pushes once more; a second rejection parks.
   - id: push
     role: deterministic
@@ -84,7 +72,7 @@ steps:
     retry: { max: 1, sync_first: true }
     gate: deterministic
 
-  # 5.
+  # 4.
   - id: delete-spec-branch
     role: deterministic
     uses: git.branch_delete

@@ -123,7 +123,7 @@ A step with no `gate` still runs, and is reported `unvalidated` — never shown 
 
 | Kind | `with` keys | What it does |
 | --- | --- | --- |
-| `run:` (shell) | — | Runs the command in the Run's worktree with the Project's env. The orchestrator fetches the origin first, so `origin/*` refs are current on every run and every retry. A command that resolves empty plans the row `skipped` |
+| `run:` (shell) | — | Runs the command in the Run's worktree with the Project's env. The orchestrator fetches the origin first, so `origin/*` refs are current on every run and every retry. The command itself holds no git credential, and the base clone is blobless: refs, commits and trees are local (`git rev-parse`, `git diff --name-only`), but file contents of an `origin/*` ref that was never checked out may not be, and fetching them fails; `GIT_NO_LAZY_FETCH=1` makes such a read fail at once instead of trying. A command that resolves empty plans the row `skipped` |
 | `agent` | `harness`, `model`, `workdir`, and one dispatch form: `skill` (+ `intent`, `prompt_extra`), `prompt`, or `prompt_file`. `intent` fills the `{intent}` token of the `dispatch` clause; `args` is accepted and sends nothing | Dispatches a coding agent. The orchestrator fetches the origin before each dispatch; the agent holds no git credential, so its prompt must not tell it to `git fetch` or push — it reads `origin/*` as already fetched |
 | `checkpoint` | `when` | Stops the Run for a human; a falsy `when` plans it `skipped` |
 | `template` | `name`, `version` (omit to follow latest), `inputs` | Calls another template. No `timeout_min`/`on_fail` on the call itself |

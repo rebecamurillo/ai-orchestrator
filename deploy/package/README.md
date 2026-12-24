@@ -25,7 +25,7 @@ own coding agent is the guide page `initiatives/drive`.
 | --- | --- |
 | `package.yaml` | the package's name, its sequence (the three templates below, by path), the gate words and the map from step-file words to initiative status |
 | `templates/initiative-1-spec.yaml` | the spec workflow: `intake`, `product`, `ux` and `tech` conversations, each committed and pushed on `spec/<slug>`, then the `gate` agent row (the initiative's gate) and a last push |
-| `templates/initiative-2-merge.yaml` | the merge workflow: a check that `spec/<slug>` changed only its initiative folder, a trial merge by an agent, the merge, the push (one sync-first retry), the deletion of `spec/<slug>` |
+| `templates/initiative-2-merge.yaml` | the merge workflow, with no agent: one `run:` check (`spec/<slug>` exists on the origin and changed only its initiative folder, then a `git merge-tree` trial that only reports), the merge, the push (one sync-first retry), the deletion of `spec/<slug>`. A conflict inside the folder stops the merge row, which opens a session with you |
 | `templates/initiative-3-build-auto.yaml` | the build: the rows of the image's `staged-initiative-hub`, without the stop after an epic, and one compare link after the last epic |
 | `procedure/chain.md` | the chain, step by step: what each step reads, writes and checks, and what closes it; every conversation row names it as its `skill` |
 | `procedure/spec.md` | the procedure as a whole, from idea to a folder the build reads |
@@ -140,4 +140,9 @@ whose steps open again in the next round.
 
 This folder in the release is a reference copy: an upgrade replaces the copy in the deploy
 folder and never touches the one in your hub. To take a newer version, compare the two, carry
-over what you want, push and install again.
+over what you want, push and install again. Until then the Project keeps running the templates
+it installed, and an initiative created before the new install keeps the versions it froze.
+
+An installed merge template whose agent row tells the agent to `git fetch`, or that runs a
+trial merge in an agent session, parks every merge Run on `blocked`: an agent holds no git
+credential. Take the current `templates/initiative-2-merge.yaml`, which has no agent row.
