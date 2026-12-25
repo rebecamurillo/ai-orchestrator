@@ -1,61 +1,47 @@
-# Test Automation Summary — orchestrator-initiative-steps / epic-11-initiative-page
+# Test Automation Summary — orchestrator-garden-dashboard / garden-3-map
 
-Generated: 2026-11-26. Dispatched with an empty story id, so this covers the whole epic.
-Spec: `initiatives/orchestrator-initiative-steps/epic-11-initiative-page/SPEC.md` (relative to the hub).
-Stories: 1–6 (through commit `a12b476a`).
-Previous summary (epic-10-initiatives-board): in git history.
+Generated: 2026-12-22. The story id was empty, so this covers the whole epic.
+Spec: `initiatives/orchestrator-garden-dashboard/garden-3-map/SPEC.md` (relative to the hub).
+Stories: 3.1–3.10 (through commit `2359b88d`).
+Previous summary (garden-2-foundation): in git history.
 
-Framework: Playwright (`web-client/tests/e2e`, the `make e2e-ui` gate). The epic is web-client
-only, with no backend or contract change, so no API test is added. The stories already wrote
-the smoke spec `initiative-page.spec.ts` (B14), with one or two tests per story. The new file
-covers the flows the smoke leaves out. States the stub backend does not serve (a failed turn,
-cancelled, done, a refused read) are made by rewriting the stub's detail answer in the browser
-with `page.route()`. No existing test file and no stub route was touched, and no shipped
-template is read (hard rule 6).
+Framework: Playwright (`@playwright/test` 1.62.1), Chromium with `--use-angle=swiftshader`,
+against the built Garden server and the stub instances server (`dashboard/playwright.config.ts`,
+ports 4391/4392 by default).
+
+Already in place before this run: every acceptance criterion of epic 3 has its own vitest test
+under `dashboard/tests/unit` (jsdom, canvas test double, G-8), and `tests/e2e/demo.spec.ts`
+(story 3.10) walks the EXPERIENCE.md § 10 demo: register a/b/c, districts, the too-old sign,
+the running and dashed-plot cards, W to the waiting card and its step address, b down and back.
 
 ## Generated Tests
 
-### E2E tests — `web-client/tests/e2e/initiative-page-flows.spec.ts` (11 tests)
+### API Tests
+- None. Epic 3 adds no HTTP route. Garden's routes are covered by `tests/e2e/api.spec.ts` (epic 2).
 
-- [x] CAP-1: the header crumb links to `/initiatives`, `h1` is the slug, the position line reads
-  `workflow 1 of 2 · spec · step 3 of 6`, and `NOW` and `aria-pressed` are on the current workflow only.
-- [x] CAP-1/CAP-2: selecting a past (`DON`) step removes the message box, and `aria-current="step"`
-  stays on the current step.
-- [x] CAP-1: `?workflow=2` selects the auto workflow, renders no steps strip, and *Open workflow*
-  links to `/workflows/{run id}`.
-- [x] CAP-4: *Start now* → confirm posts `POST /initiatives/{id}/start-next` with `{park_seq: 7}`.
-- [x] CAP-4: Escape on the cancel modal closes it and sends no cancel request.
-- [x] CAP-6: the reopen confirmation posts `{step: 'tech', reason}`, and the reason carries the
-  build's stop as the API states it.
-- [x] CAP-6: Escape on the reopen modal sends nothing.
-- [x] CAP-5: a failed last turn shows the stop banner with its failure reason, and *Restart step*
-  posts `POST /runs/{id}/session/retry`.
-- [x] CAP-4: a cancelled initiative reads `cancelled at ux`, has no `NOW`, and renders no cancel,
-  *Start now* or message box.
-- [x] CAP-5: a done initiative reads `done · pull request merged 2026-11-25`, with no cancel and no banner.
-- [x] A refused detail read (404) renders the failed-fetch block with its retry, not the page.
+### E2E Tests
+- [x] `dashboard/tests/e2e/map.spec.ts`, which covers the map features the demo walk does not reach:
+  - **Empty map** (story 3.8). With no instance registered, the page shows "No instance registered", the explanation and "Add an instance" → `/instances`, and no map region.
+  - **Header readout and health popover** (story 3.7). "2 running", the "1 waiting on you" button, "2 of 2 instances connected". The popover has one row per instance with its state word, version, `serves “…”` (served name differs from the registry name), "read N s ago" and the Instances link. Esc closes it. The waiting button pins the waiting card.
+  - **Agents list and Esc order** (story 3.7). L opens "Agents on the map (3)" with the waiting row first. Enter on a row pins the card. The first Esc closes the card and puts focus back on its label; the second Esc closes the list.
+  - **Scene with WebGL** (story 3.2). Zoom in, Zoom out and Fit all are present. One canvas, and no "cannot draw" notice. Labels survive zoom, Fit all and key 0. No instance token appears in the page (AD-1).
+  - **Token-refused sign** (story 3.8). The registry fixture holds a sealed token the instance answers 401. Its sign has the title, the explanation and the "Instances › {name}" link. The cause line `GET …/api/v1/overview — 401` is hidden at Fit all and appears after zooming in. The island has no gardener, the other instance keeps its gardener, and the header shows a "token refused" chip.
+  - **Day and night** (story 3.9). With dark mode emulated, the page background is the night `bg` (`#0E1722`). Switching to light gives the day `bg` (`#F4F1EA`) without a reload, and the labels are still drawn.
 
-## Coverage (epic success criteria, e2e level)
+## Results
+- `playwright test tests/e2e/map.spec.ts`: 6/6 passed. With `--repeat-each=3`: 18/18 passed.
+- Whole Garden e2e suite (`playwright test`): 28/28 passed, so the new spec runs alongside the existing specs with no conflict.
+- `prettier --check`, `eslint`, `tsc --noEmit`, `check-test-pairs`, `e2e-spec-lists.test.ts`: all passed.
 
-| Capability | Smoke (stories) | This file | Left to unit tests |
-| --- | --- | --- | --- |
-| CAP-1 header, track, strip, selection, auto summary | track, strip, `aria-current` | crumb, position line, `NOW`, `?workflow=`, Open workflow | tags, meta line, not-started summary |
-| CAP-2 conversation | queued line after Ctrl+Enter | read-only past step | attribution, answering line, closed and not-closed lines, `show all` |
-| CAP-3 files, sessions | file opens read-only | — | groups, `draft`, changed chip, session rows |
-| CAP-4 forced start, cancel | modal copy, Escape, cancel confirm | start-next body, cancel Escape, cancelled state | focus trap |
-| CAP-5 stops | merge banner, budget stop | restart → retry, done state | defects block, reopen-on-failed-Run, waiting-for-merge line |
-| CAP-6 reopen | reopen confirm | request body, Escape | visibility rules, `BLK` line, fresh-branch line |
-
-UI flows covered end to end: 19 tests (8 smoke and 11 new) out of the 6 capabilities' main flows.
-Every capability has at least one e2e flow. Copy variants stay with the vitest unit suites.
-
-## Run
-
-`pnpm build`, then `E2E_PREVIEW_PORT=4391 E2E_STUB_BACKEND_PORT=8798 pnpm exec playwright test
-tests/e2e/initiative-page-flows.spec.ts tests/e2e/initiative-page.spec.ts`: 19 passed (3.3 s).
-I used other ports so that port 4321 was not touched (hard rule 9). ESLint, Prettier and `tsc`
-are clean on the new file. I did not run the full `make e2e-ui` suite or `make e2e`.
+## Coverage (browser level, epic 3 features)
+- Map states: 5/7 covered (connected, empty, down, too old, token refused). Not covered: reading (the first read finishes faster than a test can catch it), and nothing running, which is covered by unit tests.
+- Header, W, Agents list, Esc, health popover: 5/5.
+- Hover card and Open in orchestrator: running, not recorded, waiting and the step link are covered by the demo spec. The "this step ended" card is covered by unit tests only.
+- Day and night: the HTML layer follows the computer. Scene lights are not checked, because that would need pixel assertions, which G-8 rules out.
+- The WebGL-missing notice is covered by unit tests only.
 
 ## Next Steps
-
-- The lead runs `make e2e` in the disposable `aio-e2e` stack before the pull request (SPEC, Playwright B14).
+- `make e2e-garden` and the CI job run only `tests/e2e/demo.spec.ts`
+  (`backend-api/tests/unit/test_makefile_e2e_garden.py` pins that path). To run `map.spec.ts` in CI,
+  the Operator would need to widen the recipe, for example to `playwright test` for the whole suite.
+  This run did not change it.

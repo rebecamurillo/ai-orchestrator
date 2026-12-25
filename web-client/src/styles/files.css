@@ -1,0 +1,240 @@
+/**
+ * The files tree F1 (epic 4). Hand-scoped under `.ft-`; tokens only, no inline styles.
+ */
+
+.ft {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.ft-filters,
+.ft-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+}
+
+.ft-filters {
+  flex-direction: column;
+}
+
+.ft-chip {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--type-control);
+  letter-spacing: var(--type-control-tracking);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ft-chip[aria-pressed='true'] {
+  color: var(--color-text);
+}
+
+.ft-section-head {
+  margin: var(--space-5) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-surface-title);
+  letter-spacing: var(--type-surface-title-tracking);
+  text-transform: var(--type-surface-title-transform);
+}
+
+.ft-group {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.ft-group-toggle,
+.ft-fold-toggle,
+.ft-read-again {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ft-group-toggle {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-3) 0;
+  font-size: var(--type-row-title);
+  line-height: var(--type-row-title-line);
+  text-align: left;
+}
+
+.ft-group-count {
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+}
+
+.ft-files {
+  margin: 0;
+  padding: 0 0 var(--space-3) var(--space-5);
+  list-style: none;
+}
+
+.ft-file a {
+  color: var(--color-text-secondary);
+  font-size: var(--type-body);
+  line-height: var(--type-body-line);
+  text-decoration: none;
+}
+
+.ft-file a:hover,
+.ft-file a:focus-visible {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.ft-fold-toggle {
+  color: var(--color-text-tertiary);
+  font-size: var(--type-body);
+}
+
+.ft-failed {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-5);
+  color: var(--color-text);
+  font-size: var(--type-body);
+}
+
+.ft-read-again {
+  color: var(--color-accent);
+}
+
+.ft-search {
+  width: 100%;
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--color-line);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--type-body);
+}
+
+.ft-search::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+/* colour signals state only: the hit is an underline in the link's own colour */
+.ft-hit {
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.ft-foot {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-body);
+}
+
+.ft-solo {
+  margin: var(--space-5) 0 0;
+  color: var(--color-text);
+  font-size: var(--type-body);
+}
+
+.ft-clear {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The reader (EXPERIENCE § 6.4). No media query (stylesheets.test.ts): in files mode the
+   workspace's `.ws-body` wraps the reader under the tree on a narrow screen. */
+.fr-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.fr-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.fr-addr {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.fr-more {
+  position: relative;
+}
+
+.fr-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta);
+  white-space: nowrap;
+}
+
+.fr-reader {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fr-reader pre {
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.fr-crumb {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+}
+
+.fr-props {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta);
+}
+
+.fr-empty {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.ws-files-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: 0 var(--space-3);
+}
+
+.ws-files {
+  padding: var(--space-3);
+}

@@ -2,6 +2,8 @@ import { fileURLToPath, URL as NodeUrl } from 'node:url';
 
 import { expect, test, type Page, type Route } from '@playwright/test';
 
+import { choice, openRunPage, requestForm } from './run-detail-page';
+
 /**
  * Run detail — story 5.10's own additions (SPEC CAP-10, FR-16, FR-23, FR-28): the `blocked`
  * Question block with agent attribution, the `misconfigured` body with no Answer box, the
@@ -19,7 +21,6 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939bb';
-const URL = `/workflows/${RUN_ID}`;
 // Resolved off this file's own URL, not `process.cwd()` — `page.screenshot({ path })` resolves
 // a relative path against the runner's cwd, which is `web-client/` under `make e2e-ui` but not
 // guaranteed to stay that way, and the repo-root screens directory is the actual deliverable.
@@ -104,7 +105,11 @@ async function mockDetail(page: Page, body: Record<string, unknown>): Promise<vo
   );
 }
 
-test.describe('/workflows/[id] — 5.10 additions', () => {
+test.describe('/runs/[id] — 5.10 additions (story 7, 2026-12-14)', () => {
+  // Revised: story 7, 2026-12-14 (Operator answer, park 7): the question and the admitted
+  // choices are the request in Now, the strip states are the Steps tab's rows, and the trace
+  // link is in the step view. The per-step provisional cost is a declared removal from the run
+  // page (the metrics page's Breakdowns carry per-step cost), so it is no longer asserted.
   test('a blocked story shows the whole question, attribution, admitted skips, the strip states, and provisional cost with a trace link', async ({
     page,
   }) => {
@@ -162,53 +167,70 @@ test.describe('/workflows/[id] — 5.10 additions', () => {
         ],
       }),
     );
-    await page.goto(URL);
-    await expect(page.getByTestId('wf-header')).toBeVisible();
+    await page.route(`**/api/runs/${RUN_ID}/steps/**`, (route: Route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          seq: 1,
+          path: 'stories[0].build',
+          label: 'build',
+          kind: 'agent',
+          gate: 'liveness',
+          status: 'blocked',
+          token: 'BLK',
+          reason: null,
+          with_resolved: {},
+          attempts: [],
+        }),
+      }),
+    );
+    await openRunPage(page, RUN_ID);
 
-    // the whole question, shown with its agent attribution eyebrow
-    await expect(page.getByTestId('wf-question')).toContainText(
+    // the whole question, shown with its agent attribution eyebrow, in the request
+    await expect(requestForm(page).getByTestId('wf-question')).toContainText(
       'Which database migration tool should this story use?',
     );
-    await expect(page.getByTestId('wf-question-eyebrow')).toContainText(
+    await expect(requestForm(page).getByTestId('wf-question-eyebrow')).toContainText(
       'Agent · claude · claude-opus-4 · 2026-09-07T09:12:00Z',
     );
 
-    // exactly the admitted signals a blocked stop renders, with the Answer box 6.1 adds
-    await expect(page.getByTestId('wf-signal-skip_story')).toBeVisible();
-    await expect(page.getByTestId('wf-signal-skip_epic')).toBeVisible();
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
-    await expect(page.getByTestId('wf-signal-answer')).toBeVisible();
+    // exactly the admitted signals a blocked stop renders: one choice each, and one note field
+    await expect(choice(page, 'skip_story')).toBeVisible();
+    await expect(choice(page, 'skip_epic')).toBeVisible();
+    await expect(choice(page, 'cancel')).toBeVisible();
+    await expect(choice(page, 'answer')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cancel run…' })).toBeVisible();
     await expect(page.locator('textarea')).toHaveCount(1);
 
-    // the Stories strip states
-    await expect(page.getByTestId('wf-story-1-1')).toHaveAttribute('data-state', 'done');
-    await expect(page.getByTestId('wf-story-1-2')).toHaveAttribute('data-state', 'current');
-    await expect(page.getByTestId('wf-story-1-3')).toHaveAttribute('data-state', 'future');
-    await expect(page.getByTestId('wf-story-1-4')).toHaveAttribute('data-state', 'skipped');
-
-    // the cost figures, provisional, and the trace link
-    await expect(page.getByTestId('wf-cost-provisional')).toBeVisible();
-    await expect(page.getByTestId('wf-trace')).toHaveAttribute(
-      'href',
-      'https://langfuse.example/trace/1',
-    );
-    await expect(page.getByTestId('wf-trace')).toContainText('open in Langfuse');
-
     // The screenshot is taken before the tab is changed: what it is a screenshot *of* is the
-    // blocked question, which is the default GATE panel.
+    // blocked question, which Now shows on a run waiting on you.
     await page.screenshot({
       path: `${SCREENS}/01-run-detail-blocked-question.png`,
       fullPage: true,
     });
 
-    // the step row's own cost cell reads provisional too
-    // operator revision 2026-09-18: story 1-4 put the Steps table behind the STEPS tab; the
-    // cell's own reading is unchanged. See `run-detail-tabs.spec.ts`.
-    await page.getByRole('button', { name: 'STEPS' }).click();
-    await expect(page.getByTestId('wf-step-1')).toContainText('$3.20 provisional');
+    // the Stories strip states are the Steps tab's story rows
+    await page.getByRole('tab', { name: 'Steps' }).click();
+    const steps = page.getByTestId('wf-steps');
+    const stateOf = (id: string) => steps.locator(`tr[data-row="cell--${id}"] .state`);
+    await expect(stateOf('1-1')).toHaveAttribute('data-state', 'done');
+    await expect(stateOf('1-2')).toHaveAttribute('data-state', 'waiting');
+    await expect(stateOf('1-3')).toHaveAttribute('data-state', 'to-come');
+    await expect(stateOf('1-4')).toHaveAttribute('data-state', 'skipped');
+
+    // the trace link is in the step view of the blocked step
+    await steps.getByRole('button', { name: 'stories[0]' }).click();
+    const view = page.getByTestId('rp-step-view');
+    await expect(view).toBeVisible();
+    await expect(view.getByTestId('wf-trace')).toHaveAttribute(
+      'href',
+      'https://langfuse.example/trace/1',
+    );
+    await expect(view.getByTestId('wf-trace')).toContainText('open in Langfuse');
   });
 
-  test('a misconfigured park shows the condition, the file list, the log tail, and no Answer box', async ({
+  test('a misconfigured park shows the condition, the file list, the log tail, and no Answer box (story 7, 2026-12-14)', async ({
     page,
   }) => {
     await mockDetail(
@@ -257,31 +279,32 @@ test.describe('/workflows/[id] — 5.10 additions', () => {
         admitted_signals: ['retry', 'skip_story', 'skip_epic', 'cancel'],
       }),
     );
-    await page.goto(URL);
-    await expect(page.getByTestId('wf-header')).toBeVisible();
+    await openRunPage(page, RUN_ID);
 
-    await expect(page.getByTestId('wf-stop-misconfigured')).toContainText(
+    // the stop body moved into the request: the condition under "Why the run stopped", the
+    // file list as its reference line, the log tail under Now's "Last lines of"
+    const why = page.getByRole('region', { name: 'Why the run stopped' });
+    await expect(why).toContainText('ambiguous story file: 1-2-a.md, 1-2-b.md');
+    await expect(why.locator('.rp-request-ref')).toContainText('1-2-a.md');
+    await expect(why.locator('.rp-request-ref')).toContainText('1-2-b.md');
+    await page.getByText('Last lines of stories[1].build').click();
+    await expect(page.locator('#now .rp-now-tail')).toContainText('two matches, refusing to guess');
+    await expect(choice(page, 'retry')).toBeVisible();
+    // no Answer box: no Answer card, no delivery choice, and the one textarea is the note sent
+    // with Retry (the old retry instruction)
+    await expect(choice(page, 'answer')).toHaveCount(0);
+    await expect(page.getByRole('radiogroup', { name: 'Delivery' })).toHaveCount(0);
+    await expect(
+      requestForm(page).getByRole('textbox', {
+        name: 'Note (optional — sent with Answer and Retry)',
+      }),
+    ).toHaveCount(1);
+    await expect(page.locator('textarea')).toHaveCount(1);
+    // orchestrator-ui-rebuild epic 2 story 4 declared the question block for a misconfigured
+    // stop's "Why the run stopped" (was: absent); it carries the condition
+    await expect(why.getByTestId('wf-question')).toContainText(
       'ambiguous story file: 1-2-a.md, 1-2-b.md',
     );
-    await expect(page.getByTestId('wf-stop-files')).toContainText('1-2-a.md');
-    await expect(page.getByTestId('wf-stop-files')).toContainText('1-2-b.md');
-    await expect(page.getByTestId('wf-stop-misconfigured')).toContainText(
-      'two matches, refusing to guess',
-    );
-    await expect(page.getByTestId('wf-signal-retry')).toBeVisible();
-    // Story 4 of step-handling (2026-09-25) gave Retry its own instruction box, so a stop that
-    // admits `retry` — this one does — now renders exactly one textarea: the instruction.
-    // `expect(page.locator('textarea')).toHaveCount(0)` stood here from 5.10, written before
-    // that box existed, and counted every textarea on the page to mean "no Answer box"
-    // (declared behaviour change, Operator 2026-09-26). What it pinned is now pinned directly
-    // — the Answer box is absent by each of its own test ids — and the textarea that *is*
-    // present is pinned to the retry instruction rather than merely tolerated.
-    await expect(page.getByTestId('wf-answer')).toHaveCount(0);
-    await expect(page.getByTestId('wf-answer-modes')).toHaveCount(0);
-    await expect(page.getByTestId('wf-signal-answer')).toHaveCount(0);
-    await expect(page.getByTestId('wf-retry-instruction')).toHaveCount(1);
-    await expect(page.locator('textarea')).toHaveCount(1);
-    await expect(page.getByTestId('wf-question')).toHaveCount(0);
 
     await page.screenshot({
       path: `${SCREENS}/02-run-detail-misconfigured.png`,

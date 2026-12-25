@@ -26,6 +26,13 @@ export function statusToken(status: InitiativeStatus): { token: string; word: st
   return TOKENS[status];
 }
 
+/** The empty "Waiting on you" filter; the running count is the shell's board read, if any. */
+export function nothingWaitingText(running: number | null): string {
+  const headline = 'Nothing is waiting on you.';
+  if (running === null) return headline;
+  return `${headline} ${running === 1 ? '1 run is' : `${running} runs are`} running.`;
+}
+
 export function ageSecondsSince(iso: string, nowMs: number): number {
   return Math.max(0, Math.floor((nowMs - Date.parse(iso)) / 1000));
 }

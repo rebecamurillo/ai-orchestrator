@@ -1,48 +1,97 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
+import type { components } from '../../src/api/schema';
 import { runDetail, RUN_ID, withSteps } from '../fixtures/run-detail';
 import { twoEpicGraph, twoEpicSteps } from '../fixtures/run-graph';
 import { agentDrawer } from '../fixtures/step-drawer';
+import { mockStepView } from './step-view-group';
 
 /**
- * UJ-2 (epic 2 story 2): open a story's step drawer from its Steps-table row, read the run
- * order and the log, close with Escape. Written against `page.route` mocks like
- * `run-diagram.spec.ts`; not run in the story that wrote it (B14).
+ * UJ-2 (epic 2 story 2): open a story's step from its Steps row, read the run order and the
+ * log, close with Escape.
+ *
+ * Revised: story 7, 2026-12-14 (Operator answer, park 7): the drawer is the step view in the run
+ * page's left pane; its run order is the Attempts section, and Escape gives focus back to the
+ * row that opened it.
  */
-const BASE_URL = `/workflows/${RUN_ID}`;
 
-async function mock(page: Page): Promise<void> {
-  const steps = withSteps(twoEpicSteps());
-  await page.route(`**/api/runs/${RUN_ID}/detail**`, (route: Route) =>
-    route.fulfill({ json: runDetail(steps) }),
-  );
-  await page.route(`**/api/runs/${RUN_ID}/graph`, (route: Route) =>
-    route.fulfill({ json: twoEpicGraph() }),
-  );
-  await page.route(`**/api/runs/${RUN_ID}/steps/*/attempts/*/drawer`, (route: Route) =>
-    route.fulfill({ json: agentDrawer() }),
-  );
+type StepDetailOut = components['schemas']['StepDetailOut'];
+
+const STEPS = withSteps(twoEpicSteps());
+
+/** The step read for any step of the fixture: two attempts, the second one selected. */
+function stepRead(path: string): StepDetailOut | null {
+  const row = STEPS.find((s) => s.path === path);
+  if (!row) return null;
+  const attempt = (n: number) => ({
+    id: `0193a000-0000-7000-8000-00000000a00${n}`,
+    n,
+    status: n === 2 ? 'done' : 'error',
+    token: n === 2 ? 'DON' : 'ERR',
+    command: null,
+    cost_provisional: false,
+    cost_usd: null,
+    dispatch_prompt: null,
+    retry_prompt: null,
+    ended_at: null,
+    exit_code: n === 2 ? 0 : 1,
+    harness: 'claude',
+    model: 'sonnet',
+    result: null,
+    seconds: 30 * n,
+    session_id: null,
+    started_at: null,
+    tokens_in: null,
+    tokens_out: null,
+  });
+  return {
+    seq: row.seq,
+    path: row.path,
+    label: row.label,
+    kind: row.kind,
+    gate: row.gate,
+    status: row.status,
+    token: row.token,
+    reason: null,
+    with_resolved: {},
+    attempts: [attempt(2), attempt(1)],
+  };
 }
 
-test('opens a step drawer from its row, shows run order and log, closes with Escape', async ({
+test('opens a step drawer from its row, shows run order and log, closes with Escape (story 7, 2026-12-14)', async ({
   page,
 }) => {
-  await mock(page);
-  await page.goto(BASE_URL);
-  await page.getByRole('button', { name: 'STEPS' }).click();
+  await mockStepView(page, RUN_ID, twoEpicGraph(), {
+    detail: runDetail(STEPS),
+    step: stepRead,
+    drawer: () => agentDrawer(),
+    log: {
+      eof: true,
+      lines: ['compiling', 'tests green'],
+      next_cursor: 2,
+      reason: null,
+      removed_at: null,
+      state: 'text',
+    },
+  });
+  await page.goto(`/runs/${RUN_ID}`);
+  await page.getByRole('tab', { name: 'Steps', exact: true }).click();
 
-  const opener = page.locator('button.wf-step-open').first();
+  const opener = page.locator('button.rp-steps-open').first();
   await opener.click();
 
-  const drawer = page.getByTestId('wf-step-drawer');
-  await expect(drawer).toBeVisible();
-  await expect(drawer.getByText(/^RUN ORDER · /)).toBeVisible();
-  await expect(
-    page.getByTestId('wf-step-drawer-log').getByText(/^LOG · ATTEMPT \d+$/),
-  ).toBeVisible();
-  await expect(page.locator('tr.wf-step-selected')).toHaveCount(1);
+  const view = page.getByTestId('rp-step-view');
+  await expect(view).toBeVisible();
+  await expect(page).toHaveURL(/\/runs\/[^/]+\/steps\//);
+  await expect(view.getByRole('tabpanel')).toContainText('tests green');
+  await view.getByRole('tab', { name: 'Attempts', exact: true }).click();
+  await expect(view.locator('tbody tr[data-testid^="rp-attempt-"]')).toHaveText([
+    /attempt 1/,
+    /attempt 2/,
+  ]);
+  await expect(view.getByTestId('rp-attempt-2')).toHaveAttribute('data-selected', 'true');
 
   await page.keyboard.press('Escape');
-  await expect(drawer).toHaveCount(0);
+  await expect(view).toHaveCount(0);
   await expect(opener).toBeFocused();
 });

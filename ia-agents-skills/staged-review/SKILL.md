@@ -40,6 +40,16 @@ Read `spec_folder` and `story_id` from the dispatch sentence. Either missing: wr
 Do not pad. Zero findings after a real check is a valid result. Report only what you would
 fix or block on; no style preferences.
 
+**At every tier, check the existing tests the diff changed** — test files that already
+existed at `baseline_revision`. Tests that pin changed behaviour are updated by
+replacement: each changed test must pin behaviour the spec declares changed (acceptance
+criteria, `<intent-contract>` or `## Do not touch`, listed there or not), and its old
+assertions must be replaced by assertions of the new behaviour, at least as thorough, as
+the implementer's `Replaced:` lines say. A test deleted, skipped or weakened to pass, or
+changed with no declared behaviour change behind it, is a high `patch` finding: restore
+what it asserted and assert the new behaviour. A test replaced correctly is not a finding,
+even when `## Do not touch` did not list it.
+
 - **S** — one pass, you alone, roughly the time it takes to read the diff twice:
   a. for each acceptance criterion, name the test that observes it and confirm it ran and
      passed in the implementer's verification output — no test → finding;
@@ -118,6 +128,7 @@ verification command.
 
 ## Never
 
-Existing test files are protected: change one only when the spec's `## Do not touch` declares
-the behaviour change that requires it. Do not modify `SPEC.md`, `stories.yaml`, `epics.yaml`,
+Existing test files are protected: change one only when the spec declares the behaviour
+change that requires it, and then by replacing its assertions, never by deleting, skipping
+or weakening them. Do not modify `SPEC.md`, `stories.yaml`, `epics.yaml`,
 or any `AGENTS.md`. Do not commit; the orchestrator commits after you.

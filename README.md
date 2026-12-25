@@ -172,7 +172,10 @@ human reads. [`INSTALL.md` § 7](INSTALL.md#7-connect-a-projects-agents-mcp-and-
 ## The shipped workflows, and yours
 
 Five files ship in [`templates/`](templates/); they are my process, and every one is meant
-to be copied and changed.
+to be copied and changed. Beside them, the release ships a default initiative package
+([`deploy/package/`](deploy/package/README.md)): the spec conversations, the merge and the
+build of an initiative, three templates copied into your hub and installed from there
+([`INSTALL.md` § 8](INSTALL.md#from-install-to-your-first-initiative)).
 
 | Workflow | What it does |
 | --- | --- |
@@ -190,7 +193,7 @@ images (`read:packages`) and clone your repositories (`repo`), 8 GB of RAM.
 
 ```bash
 docker login ghcr.io -u <your-github-user>        # the token is the password
-docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.7 kit bootstrap | tar x
+docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.15 kit bootstrap | tar x
 cd ai-orchestrator && ./install.sh
 ```
 
@@ -200,7 +203,9 @@ token that logs in. From there: authenticate a harness, create a Project, regist
 Repository with its own verify commands, run the clone check, run `repo-init` if the
 repository is new to the method, then `agent-smoke`, then a first real Run from
 `/workflows/new` with a budget. Every step, with the optional LLM gateway and tracing, is
-[`INSTALL.md`](INSTALL.md).
+[`INSTALL.md`](INSTALL.md). On a compose-only platform (Dokploy, Coolify, Portainer), where no
+script runs, `deploy/docker-compose.yml` starts with a `.env` of five secrets:
+[`INSTALL.md` § 2b](INSTALL.md#2b-a-compose-only-platform-dokploy-coolify-portainer).
 
 ![New workflow: the template's inputs on the left, the pre-flight and the planned steps on the right](docs/images/new-workflow.jpg)
 
@@ -274,12 +279,13 @@ make coverage    # changed lines >= 90 %, against the branch this work forks fro
 make e2e         # the e2e-api gate (httpx scenarios + schemathesis) in its own stack
 make e2e-api     # the gate itself, against a running stack
 make e2e-ui      # playwright against the built web-client
+make e2e-garden  # playwright: Garden's demo flows against stub instances
 make durability  # the restart-and-orphan proof
 make openapi     # re-export contracts/openapi.json; CI fails on any diff (AD-3)
 make images      # build both container images without starting anything
 ```
 
-`.github/workflows/ci.yml` runs the same targets as five jobs chained by `needs:` — it
+`.github/workflows/ci.yml` runs the same targets as six jobs chained by `needs:` — it
 calls no command the Makefile does not hold and carries no credential. Two rules are
 enforced rather than asked for: `orchestrator.domain` and `orchestrator.application` hold
 100 % branch coverage and changed lines must be 90 % covered — raise a number by writing a

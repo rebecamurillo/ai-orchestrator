@@ -52,15 +52,15 @@ const signal = SIGNALS[token] ?? 'neutral';
   }
 
   .status[data-signal='run'] {
-    color: var(--color-signal-run);
+    color: var(--color-done);
   }
 
   .status[data-signal='needs-you'] {
-    color: var(--color-signal-needs-you);
+    color: var(--color-attention);
   }
 
   .status[data-signal='failed'] {
-    color: var(--color-signal-failed);
+    color: var(--color-danger);
   }
 
   .status[data-signal='neutral'] {

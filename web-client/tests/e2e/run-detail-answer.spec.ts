@@ -17,16 +17,16 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939cc';
-const URL = `/workflows/${RUN_ID}`;
+const URL = `/runs/${RUN_ID}`;
 
 const STORY_ID = '4-1';
 const BUILD = 'epics[0].stories[0].build';
 const ANSWER = "Post to the project's channel only";
 
-const HINT =
-  'Blocked story file archived to stories/.answers/4-1-attempt-1.md with your answer; ' +
-  'story 4-1 re-planned with the answer as context. ' +
-  'If the gap is in SPEC.md, edit SPEC.md on the branch instead.';
+// story 7 (2026-12-14): the old page's Answer box hint is the request's Answer card on
+// `/runs/{id}` — what it causes, and the "After your answer" line once it is chosen
+const CAUSES = 'Your note is the answer; the step runs again with it as attempt 2.';
+const AFTER = 'After your answer: the step runs again with your answer.';
 
 function run(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -133,27 +133,40 @@ async function mockDetail(page: Page, body: Record<string, unknown>): Promise<vo
 async function open(page: Page): Promise<void> {
   await mockDetail(page, detail());
   await page.goto(URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
+  await expect(page.getByTestId('run-page')).toBeVisible();
 }
 
-test.describe('the Answer box', () => {
+const request = (page: Page) => page.locator('#request');
+const answerChoice = (page: Page) => request(page).getByRole('radio', { name: /^Answer/ });
+const answerBox = (page: Page) => request(page).getByRole('textbox', { name: 'Your answer' });
+const sendButton = (page: Page) => request(page).getByRole('button', { name: 'Send answer' });
+
+/** The old box was the answer alone; on the request the Answer card is chosen first. */
+async function chooseAnswer(page: Page): Promise<void> {
+  await answerChoice(page).check();
+}
+
+test.describe('the Answer box (story 7, 2026-12-14)', () => {
   test('is disabled until something is typed, and states what Resume will do', async ({ page }) => {
     await open(page);
 
-    await expect(page.getByTestId('wf-answer-hint')).toHaveText(HINT);
-    const button = page.getByTestId('wf-signal-answer');
+    await expect(request(page).getByText(CAUSES, { exact: true })).toBeVisible();
+    await chooseAnswer(page);
+    await expect(request(page).locator('.rp-request-after')).toHaveText(AFTER);
+    const button = sendButton(page);
     await expect(button).toBeDisabled();
 
-    await page.getByTestId('wf-answer').fill('   ');
+    await answerBox(page).fill('   ');
     await expect(button).toBeDisabled();
 
-    await page.getByTestId('wf-answer').fill(ANSWER);
+    await answerBox(page).fill(ANSWER);
     await expect(button).toBeEnabled();
   });
 
   test('posts the answer with the operator’s text and re-fetches the detail', async ({ page }) => {
     await open(page);
-    await page.getByTestId('wf-answer').fill(ANSWER);
+    await chooseAnswer(page);
+    await answerBox(page).fill(ANSWER);
 
     let posted: Record<string, unknown> | null = null;
     await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) => {
@@ -168,20 +181,21 @@ test.describe('the Answer box', () => {
     // `signal_run` commits", so the stop body is gone by the time the re-fetch lands
     await mockDetail(page, detail({ run: { status: 'running' }, alert: null }));
 
-    await page.getByTestId('wf-signal-answer').click();
+    await sendButton(page).click();
 
     await expect.poll(() => posted).not.toBeNull();
     expect(posted!.kind).toBe('answer');
     // story 3-3 (2026-09-17): the Answer signal now carries a `mode` beside the text —
     // `restart` is the default when the harness offers no resumable session.
     expect(posted!.payload).toEqual({ text: ANSWER, mode: 'restart' });
-    await expect(page.getByTestId('wf-stop-blocked')).toHaveCount(0);
-    await expect(page.getByTestId('wf-answer')).toHaveCount(0);
+    // the stop body and its box were the old page's; the request is the whole stop here
+    await expect(request(page)).toHaveCount(0);
   });
 
   test('prints a refusal beside the button and keeps what was typed', async ({ page }) => {
     await open(page);
-    await page.getByTestId('wf-answer').fill(ANSWER);
+    await chooseAnswer(page);
+    await answerBox(page).fill(ANSWER);
 
     await page.route(`**/api/runs/${RUN_ID}/signals`, (route: Route) =>
       route.fulfill({
@@ -196,20 +210,24 @@ test.describe('the Answer box', () => {
       }),
     );
 
-    await page.getByTestId('wf-signal-answer').click();
+    await sendButton(page).click();
 
-    await expect(page.getByTestId('wf-answer-error')).toHaveText(
-      'signal answer invalid for status running / park None',
+    await expect(request(page).getByRole('alert')).toHaveText(
+      'The answer was not recorded: signal answer invalid for status running / park None. ' +
+        'The run still waits on you.',
     );
-    await expect(page.getByTestId('wf-answer')).toHaveValue(ANSWER);
-    await expect(page.getByTestId('wf-signal-answer')).toBeEnabled();
+    await expect(answerBox(page)).toHaveValue(ANSWER);
+    await expect(sendButton(page)).toBeEnabled();
   });
 
   test('the skips and Cancel stay beside it', async ({ page }) => {
     await open(page);
 
-    await expect(page.getByTestId('wf-signal-skip_story')).toBeVisible();
-    await expect(page.getByTestId('wf-signal-skip_epic')).toBeVisible();
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
+    // the old signal buttons are the request's cards; Cancel is its "Stop the run" card and
+    // the header's typed cancel
+    await expect(request(page).getByRole('radio', { name: /^Skip story/ })).toBeVisible();
+    await expect(request(page).getByRole('radio', { name: /^Skip epic/ })).toBeVisible();
+    await expect(request(page).getByRole('radio', { name: /^Stop the run/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cancel run…' })).toBeVisible();
   });
 });

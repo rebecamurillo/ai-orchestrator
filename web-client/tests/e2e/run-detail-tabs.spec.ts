@@ -16,7 +16,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939aa';
-const URL = `/workflows/${RUN_ID}`;
+const URL = `/runs/${RUN_ID}`;
 const COMMAND = 'cd /work/orchestrator && claude --resume sess-1';
 
 function run(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -108,56 +108,69 @@ const withTerminal = () =>
     },
   });
 
-test.describe('/workflows/[id] (Run detail) — the tabbed region', () => {
+const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
+
+// story 7 (2026-12-14): the old page's GATE · STEPS · SESSION region is the run page's panel,
+// Now · Steps · History · Files · Metrics; the old `wf-header` is the run header's breadcrumb
+test.describe('/runs/[id] (Run page) — the tabbed region (story 7, 2026-12-14)', () => {
   test('opens on GATE, and the Steps table is not rendered until STEPS is chosen', async ({
     page,
   }) => {
     await mockDetail(page, detail());
     await page.goto(URL);
 
-    await expect(page.getByTestId('wf-header')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'GATE' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+    // a browser with nothing stored opens on Now (UI-5), where the old page opened on GATE
+    await expect(tab(page, 'Now')).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(page, 'Steps')).toHaveAttribute('aria-selected', 'false');
     await expect(page.getByTestId('wf-steps')).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'STEPS' }).click();
+    await tab(page, 'Steps').click();
 
     await expect(page.getByTestId('wf-steps')).toBeVisible();
-    await expect(page.getByTestId('wf-step-1')).toContainText('row-1');
+    await expect(page.locator('[data-testid="wf-steps"] tr[data-row="step-1"]')).toContainText(
+      'row-1',
+    );
   });
 
   test('a Run with no session offers no SESSION tab', async ({ page }) => {
     await mockDetail(page, detail());
     await page.goto(URL);
 
-    await expect(page.getByTestId('wf-header')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'SESSION' })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+    // the session's command lives in Now now; with no session there is none, and no tab for it
+    // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1): no Metrics tab
+    await expect(page.getByRole('tablist', { name: 'Run panel' }).getByRole('tab')).toHaveText([
+      'Now',
+      'Steps',
+      'History',
+      'Files',
+    ]);
+    await expect(tab(page, 'Now')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#now')).toBeVisible();
+    await expect(page.getByTestId('wf-terminal')).toHaveCount(0);
   });
 
   test('a Run with a session opens on SESSION instead', async ({ page }) => {
     await mockDetail(page, withTerminal());
     await page.goto(URL);
 
-    await expect(page.getByTestId('wf-header')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'SESSION' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+    // the session's command is shown in Now, the tab the page opens on
+    await expect(tab(page, 'Now')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#now').getByTestId('wf-terminal-command')).toHaveText(COMMAND);
   });
 
   test('a #step-{seq} arrival opens STEPS and promotes the row it names', async ({ page }) => {
     await mockDetail(page, detail());
     await page.goto(`${URL}#step-6`);
 
-    await expect(page.getByTestId('wf-header')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'STEPS' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(page.getByTestId('wf-step-6')).toHaveAttribute('data-anchored', 'true');
-    await expect(page.getByTestId('wf-step-6')).toBeInViewport();
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+    await expect(tab(page, 'Steps')).toHaveAttribute('aria-selected', 'true');
+    // the run page marks the row with `data-marked` where the old table set `data-anchored`
+    const row = page.locator('[data-testid="wf-steps"] tr[data-row="step-6"]');
+    await expect(row).toHaveAttribute('data-marked', 'true');
+    await expect(row).toBeInViewport();
   });
 
   test('the arrival wins over the session default', async ({ page }) => {
@@ -165,7 +178,11 @@ test.describe('/workflows/[id] (Run detail) — the tabbed region', () => {
     await mockDetail(page, withTerminal());
     await page.goto(`${URL}#step-6`);
 
-    await expect(page.getByTestId('wf-header')).toBeVisible();
-    await expect(page.getByTestId('wf-step-6')).toHaveAttribute('data-anchored', 'true');
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+    await expect(tab(page, 'Steps')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-testid="wf-steps"] tr[data-row="step-6"]')).toHaveAttribute(
+      'data-marked',
+      'true',
+    );
   });
 });

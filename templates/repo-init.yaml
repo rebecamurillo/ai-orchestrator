@@ -23,20 +23,36 @@ steps:
     timeout_min: 30
     gate: deterministic
 
+  # The skill is a conversation that asks before it writes. Unattended, each question is a
+  # `blocked` result whose reason the operator answers; the `answer` clause carries the reply
+  # back into the same row, and `done` follows only once AGENTS.md holds the approved block.
+  # The result file sits under `.orchestrator/`, which holds a `.gitignore` of `*`.
   - id: context
     uses: agent
     with:
       harness: "{{harness}}"
       model: "{{model}}"
       skill: bmad-project-context
-      args: { intent: setup, target: "." }
+      intent: setup
     prompts:
-      dispatch: "Run the skill {skill} in folder+id dispatch mode: spec folder {spec_folder}, story id {story_id}."
+      dispatch: >-
+        Run the skill {skill} with intent {intent}, the target being this repository's root
+        (the current directory): set up the repository's agent instructions in AGENTS.md.
+        No person is in this session. Whenever the skill asks the user a question or for an
+        approval, stop and create the file .orchestrator/repo-init/result.md holding a YAML
+        frontmatter fence with `status: blocked`, then a heading "## Auto Run Result" and one
+        line "Blocking condition: <your questions, or the proposed block to approve>"; write
+        `*` to .orchestrator/.gitignore first if that file is missing. When the approved block
+        is written to AGENTS.md, write the same file with `status: done` instead. Never commit.
       rendered: >-
         The workflow for skill {skill} is already rendered at {path}. Read that file
         fully and follow it; every step, status and halt this dispatch owes is defined
         there. Do not run render_skill.py yourself.
       answer: 'Answer from the operator to the blocking condition "{condition}": {answer}'
+    expect:
+      files: [".orchestrator/repo-init/result.md"]
+      success: [done]
+      blocked: [blocked]
     writes: ["AGENTS.md"]
     timeout_min: 45
     gate: liveness

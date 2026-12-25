@@ -86,11 +86,15 @@ class _Runner(Protocol):
 class SubmoduleCommands:
     """The `Git` port's submodule half, over the same `git(1)` invocation."""
 
-    def submodule_update(self: _Runner, worktree: Path) -> tuple[str, ...]:
+    def submodule_update(
+        self: _Runner, worktree: Path, *, recursive: bool = True
+    ) -> tuple[str, ...]:
         """`git submodule update --init --recursive`, then report what is initialized.
 
         `--recursive` because a member repository may carry submodules of its own and a
-        half-materialised tree is not a working folder. The answer is read back from git
+        half-materialised tree is not a working folder; `recursive=False` is the Template's
+        way out when a nested one cannot be cloned (issue #89 A2), and then both the update
+        and the listing stop at the first level. The answer is read back from git
         rather than from `.gitmodules`: a submodule the update could not or would not
         initialize (`submodule.{name}.update = none`, an inactive one) is a gitlink with an
         empty folder under it, and calling that a workdir is what AD-9's
@@ -100,8 +104,9 @@ class SubmoduleCommands:
         listing after it is the same listing. One state `update` does not repair is finished
         here: a member whose checkout a stopped update never ran (issue #50).
         """
-        self._run("-C", str(worktree), *NO_HOOKS, "submodule", "update", "--init", "--recursive")
-        paths = tuple(_initialized(self._attempt, worktree, recursive=True))
+        deep = ("--recursive",) if recursive else ()
+        self._run("-C", str(worktree), *NO_HOOKS, "submodule", "update", "--init", *deep)
+        paths = tuple(_initialized(self._attempt, worktree, recursive=recursive))
         for path in paths:
             _finish_checkout(self, worktree / path)
         return paths

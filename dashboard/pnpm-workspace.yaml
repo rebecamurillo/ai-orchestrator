@@ -1,0 +1,8 @@
+# pnpm settings that belong to the package rather than to a machine (pnpm 11), as web-client's.
+#
+# allowBuilds: pnpm 11 refuses to run a dependency's install scripts until the package
+# says so. esbuild — pulled in by vite, and so by astro and vitest — verifies its
+# platform binary in a postinstall step; without this, `pnpm build` and `pnpm test`
+# fail on a fresh clone with a missing binary.
+allowBuilds:
+  esbuild: true

@@ -14,37 +14,37 @@
  * Rules placed AFTER the `.diagram-node[data-agent='true']` rule in `diagram.css` so
  * equal-specificity source-order wins (0,3,0). Colour comes only from `data-status`
  * selectors — never inline style (NFR-6). `skipped`/`cancelled` are faint-grey, never
- * green (NFR-2). `running` uses `--color-signal-criterion` from `tokens.css`.
+ * green (NFR-2). `running` uses `--color-running` from `tokens.css`.
  */
 
 /* done — green */
 .diagram-node[data-status='done'] .diagram-node-box,
 .diagram-group[data-status='done'] .diagram-group-box {
-  stroke: var(--color-signal-run);
+  stroke: var(--color-done);
 }
 .diagram-node[data-status='done'] .diagram-node-chip,
 .diagram-group[data-status='done'] .diagram-group-chip {
-  fill: var(--color-signal-run);
+  fill: var(--color-done);
 }
 
 /* running — blue (diagram-only criterion signal) */
 .diagram-node[data-status='running'] .diagram-node-box,
 .diagram-group[data-status='running'] .diagram-group-box {
-  stroke: var(--color-signal-criterion);
+  stroke: var(--color-running);
 }
 .diagram-node[data-status='running'] .diagram-node-chip,
 .diagram-group[data-status='running'] .diagram-group-chip {
-  fill: var(--color-signal-criterion);
+  fill: var(--color-running);
 }
 
 /* error — red */
 .diagram-node[data-status='error'] .diagram-node-box,
 .diagram-group[data-status='error'] .diagram-group-box {
-  stroke: var(--color-signal-failed);
+  stroke: var(--color-danger);
 }
 .diagram-node[data-status='error'] .diagram-node-chip,
 .diagram-group[data-status='error'] .diagram-group-chip {
-  fill: var(--color-signal-failed);
+  fill: var(--color-danger);
 }
 
 /* blocked / checkpoint — amber */
@@ -52,13 +52,13 @@
 .diagram-node[data-status='checkpoint'] .diagram-node-box,
 .diagram-group[data-status='blocked'] .diagram-group-box,
 .diagram-group[data-status='checkpoint'] .diagram-group-box {
-  stroke: var(--color-signal-needs-you);
+  stroke: var(--color-attention);
 }
 .diagram-node[data-status='blocked'] .diagram-node-chip,
 .diagram-node[data-status='checkpoint'] .diagram-node-chip,
 .diagram-group[data-status='blocked'] .diagram-group-chip,
 .diagram-group[data-status='checkpoint'] .diagram-group-chip {
-  fill: var(--color-signal-needs-you);
+  fill: var(--color-attention);
 }
 
 /* planned / queued — default grey (same as baseline stroke) */

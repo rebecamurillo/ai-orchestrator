@@ -31,7 +31,7 @@
 }
 
 .template-editor-readout[data-signal='failed'] {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
 }
 
 .template-editor-actions {

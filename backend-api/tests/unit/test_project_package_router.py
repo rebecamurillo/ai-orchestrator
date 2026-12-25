@@ -199,8 +199,15 @@ async def test_the_operation_ids_are_the_allow_list_entries_and_refusals_are_pro
             if code[0] == "4":
                 assert PROBLEM in response["content"]
     # Revised for issue 31 (2026-11-29): the install also declares its 502 git refusal.
-    assert set(operations["put"]["responses"]) - {"401"} == {"200", "404", "409", "422", "502"}
-    assert set(operations["delete"]["responses"]) - {"401"} == {"204", "404", "409", "422"}
+    # orchestrator-garden-dashboard 1.1, 2026-12-21: the read-token 403 is declared too.
+    assert set(operations["put"]["responses"]) - {"401", "403"} == {
+        "200",
+        "404",
+        "409",
+        "422",
+        "502",
+    }
+    assert set(operations["delete"]["responses"]) - {"401", "403"} == {"204", "404", "409", "422"}
     assert "pass" in document["components"]["schemas"]["GateOut"]["properties"]
 
 

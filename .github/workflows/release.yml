@@ -1,8 +1,9 @@
-# ai-orchestrator — publish the two images to GHCR for a tagged release.
+# ai-orchestrator — publish the three images (backend-api, web-client, dashboard) to GHCR for a
+# tagged release.
 #
-# `ci.yml` decides whether a commit is good; this file decides what a good commit is called
-# and where the artefact lives. The two never overlap: nothing is built here that CI has not
-# already gated, and nothing is gated here that CI already gates.
+# `ci.yml` decides whether a commit is good; this file decides what a commit is called and
+# where the artefact lives. It does not wait for `ci.yml` (Operator, 2026-12-21): whoever
+# tags runs `make lint test` locally first, and CI's verdict on the commit arrives in parallel.
 #
 # The trigger is a tag, because a tag is the only name a running container can be traced
 # back to. `DEPLOY.md` is the procedure that creates it. The image tag itself is the content
@@ -15,8 +16,8 @@
 # The images are multi-arch (amd64 + arm64) and, like the repository, private: a client
 # pulls them with a GitHub token that can read the packages, which `deploy/install.sh`
 # hands to `docker login ghcr.io` (`deploy/README.md` is the client procedure). Who may
-# pull is a GHCR package setting — each client's GitHub user is granted read on both
-# packages in the GitHub UI, or the packages are flipped public; a workflow can set neither.
+# pull is a GHCR package setting — each client's GitHub user is granted read on every
+# package in the GitHub UI, or the packages are flipped public; a workflow can set neither.
 # The credential stays in the docker daemon's own config, never a container's environment,
 # so AD-5 is untouched either way.
 name: release
@@ -32,7 +33,7 @@ concurrency:
 
 permissions:
   contents: read
-  # read the conclusion of the ci run for this commit
+  # read workflow-run conclusions (the disabled deploy check below)
   actions: read
   # push to ghcr.io
   packages: write
@@ -44,9 +45,7 @@ env:
   IMAGE_NAMESPACE: ghcr.io/rebecamurillo/ai-orchestrator
 
 jobs:
-  # A tag is a claim that a commit is releasable. This job checks the claim against the
-  # only thing that can settle it, and refuses to publish an artefact for a commit whose
-  # gates never passed. Without it, `git tag` is the whole quality bar.
+  # Checks that the tag names the version the commit carries.
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -72,19 +71,9 @@ jobs:
           echo "tag=${version}" >> "$GITHUB_OUTPUT"
           echo "publishing as ${version}"
 
-      - name: The ci workflow succeeded for this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          runs=$(gh api \
-            "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}" \
-            --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
-          if [ "$runs" -eq 0 ]; then
-            echo "no successful ci run for ${{ github.sha }} — tag a commit that is green on main" >&2
-            exit 1
-          fi
-          echo "ci is green for ${{ github.sha }} ($runs successful run(s))"
+      # No longer waits for a green `ci.yml` run on the tagged commit (Operator, 2026-12-21):
+      # a production fix could not wait the ~40 minutes that run takes. The gates run locally
+      # before the tag, and `ci.yml` still runs on the commit alongside the build.
 
       # DISABLED with deploy.yml (Operator, 2026-11-14): `make test-deploy` runs locally before
       # a tag instead. Remove the `if` to require a green deploy run again.
@@ -142,6 +131,17 @@ jobs:
             dockerfile: ./web-client/Dockerfile
             arch: arm64
             runner: ubuntu-24.04-arm
+          # Garden: its own context, like web-client
+          - component: dashboard
+            context: ./dashboard
+            dockerfile: ./dashboard/Dockerfile
+            arch: amd64
+            runner: ubuntu-24.04
+          - component: dashboard
+            context: ./dashboard
+            dockerfile: ./dashboard/Dockerfile
+            arch: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -155,7 +155,8 @@ jobs:
           password: ${{ github.token }}
 
       # the harness CLI pins the contract declares, passed as build args so a release bakes
-      # `.env.example`'s values; the web-client Dockerfile declares no such ARG and ignores them
+      # `.env.example`'s values; the web-client and dashboard Dockerfiles declare no such ARG and
+      # ignore them
       - name: Read the harness CLI pins from .env.example
         id: pins
         shell: bash
@@ -209,7 +210,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [backend-api, web-client]
+        component: [backend-api, web-client, dashboard]
     steps:
       - uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
 
@@ -260,4 +261,4 @@ jobs:
           gh release create "${{ github.ref_name }}" \
             --verify-tag \
             --title "${{ github.ref_name }}" \
-            --notes "Images: \`${IMAGE_NAMESPACE}/{backend-api,web-client}:${{ needs.verify.outputs.tag }}\` (linux/amd64, linux/arm64, private — a token with read:packages pulls them). Server install, on a machine with docker and that token: \`docker run --rm ${IMAGE_NAMESPACE}/backend-api:${{ needs.verify.outputs.tag }} kit bootstrap | tar x\`, then \`cd ai-orchestrator && ./install.sh\`; the procedure is the extracted \`README.md\`. Plug a project repository into a running instance with \`curl -fsSL -H \"Authorization: Bearer \$ORCHESTRATOR_TOKEN\" \"\$ORCHESTRATOR_BASE_URL/api/v1/kit/install.sh\" | bash -s -- --harness claude\`."
+            --notes "Images: \`${IMAGE_NAMESPACE}/{backend-api,web-client,dashboard}:${{ needs.verify.outputs.tag }}\` (linux/amd64, linux/arm64, private — a token with read:packages pulls them). Server install, on a machine with docker and that token: \`docker run --rm ${IMAGE_NAMESPACE}/backend-api:${{ needs.verify.outputs.tag }} kit bootstrap | tar x\`, then \`cd ai-orchestrator && ./install.sh\`; the procedure is the extracted \`README.md\`. Plug a project repository into a running instance with \`curl -fsSL -H \"Authorization: Bearer \$ORCHESTRATOR_TOKEN\" \"\$ORCHESTRATOR_BASE_URL/api/v1/kit/install.sh\" | bash -s -- --harness claude\`."

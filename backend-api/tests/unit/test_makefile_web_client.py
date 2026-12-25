@@ -68,8 +68,11 @@ def test_the_web_client_steps_run_inside_the_web_client_package(target: str) -> 
     lines = pnpm_invocations(_recipe(target))
 
     assert lines, _recipe(target)
+    # orchestrator-garden-dashboard 2.1, 2026-12-21 (owner decision R3): Garden's steps run
+    # in the same recipes, inside `dashboard/`; every pnpm line still names its package
     for line in lines:
-        assert "--dir web-client" in line, line
+        assert "--dir web-client" in line or "--dir dashboard" in line, line
+    assert any("--dir web-client" in line for line in lines), lines
 
 
 def test_the_scripts_the_gates_name_exist() -> None:

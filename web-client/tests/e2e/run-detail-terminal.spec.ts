@@ -21,7 +21,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939ce';
-const URL = `/workflows/${RUN_ID}`;
+const URL = `/runs/${RUN_ID}`;
 
 const STORY_ID = '4-1';
 const BUILD = 'epics[0].stories[0].build';
@@ -148,8 +148,10 @@ async function open(page: Page, body = detail()): Promise<void> {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await mockDetail(page, body);
   await page.goto(URL);
-  await expect(page.getByTestId('wf-header')).toBeVisible();
+  await expect(page.getByTestId('run-page')).toBeVisible();
 }
+
+const request = (page: Page) => page.locator('#request');
 
 function collect(page: Page, answer: Record<string, unknown>): Record<string, unknown>[] {
   const posted: Record<string, unknown>[] = [];
@@ -164,7 +166,7 @@ function collect(page: Page, answer: Record<string, unknown>): Record<string, un
   return posted;
 }
 
-test.describe('the command block', () => {
+test.describe('the command block (story 7, 2026-12-14)', () => {
   test('shows the command and the date the session stops being resumable', async ({ page }) => {
     await open(page);
 
@@ -207,7 +209,7 @@ test.describe('the command block', () => {
   });
 });
 
-test.describe('Copy', () => {
+test.describe('Copy (story 7, 2026-12-14)', () => {
   test('puts the command on the clipboard and posts terminal_start', async ({ page }) => {
     await open(page);
     const posted = collect(page, run({ terminal_session: true }));
@@ -232,7 +234,7 @@ test.describe('Copy', () => {
   });
 });
 
-test.describe('while a session is in progress', () => {
+test.describe('while a session is in progress (story 7, 2026-12-14)', () => {
   test('the line names every action it disables and how to get them back', async ({ page }) => {
     await open(page, inSessionDetail());
 
@@ -246,11 +248,15 @@ test.describe('while a session is in progress', () => {
     await open(page, inSessionDetail());
 
     await expect(page.getByTestId('wf-terminal-release')).toBeVisible();
-    await expect(page.getByTestId('wf-cancel')).toBeVisible();
-    await expect(page.getByTestId('wf-answer')).toHaveCount(0);
-    await expect(page.getByTestId('wf-signal-skip_story')).toHaveCount(0);
-    await expect(page.getByTestId('wf-signal-skip_epic')).toHaveCount(0);
-    await expect(page.getByTestId('wf-signal-retry')).toHaveCount(0);
+    // the old signal buttons are the request's cards and the state block's Retry step; Cancel
+    // run is the header's typed cancel and the request's "Stop the run" card
+    await expect(page.getByRole('button', { name: 'Cancel run…' })).toBeVisible();
+    await expect(request(page).getByRole('radio', { name: /^Stop the run/ })).toBeVisible();
+    await expect(request(page).getByRole('radio', { name: /^Answer/ })).toHaveCount(0);
+    await expect(request(page).getByRole('radio', { name: /^Skip story/ })).toHaveCount(0);
+    await expect(request(page).getByRole('radio', { name: /^Skip epic/ })).toHaveCount(0);
+    await expect(request(page).getByRole('radio', { name: /^Retry/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Retry step/ })).toHaveCount(0);
   });
 
   test('Release posts terminal_release', async ({ page }) => {
@@ -272,6 +278,6 @@ test.describe('while a session is in progress', () => {
     await page.getByTestId('wf-terminal-release').click();
 
     await expect(page.getByTestId('wf-terminal-release')).toHaveCount(0);
-    await expect(page.getByTestId('wf-answer')).toBeVisible();
+    await expect(request(page).getByRole('radio', { name: /^Answer/ })).toBeVisible();
   });
 });

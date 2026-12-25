@@ -120,15 +120,15 @@ table.runs-history-table tr[data-current='true'] td {
 
 /* the one coloured cell in the row (NFR-6); `neutral` covers SKP and every other plain word */
 .runs-history-token[data-signal='run'] {
-  color: var(--color-signal-run);
+  color: var(--color-done);
 }
 
 .runs-history-token[data-signal='needs-you'] {
-  color: var(--color-signal-needs-you);
+  color: var(--color-attention);
 }
 
 .runs-history-token[data-signal='failed'] {
-  color: var(--color-signal-failed);
+  color: var(--color-danger);
 }
 
 .runs-history-token[data-signal='neutral'] {

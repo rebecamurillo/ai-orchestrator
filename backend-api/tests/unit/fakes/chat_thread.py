@@ -22,16 +22,20 @@ from datetime import datetime
 from uuid import UUID
 
 from orchestrator.domain.entities.chat_thread import (
+    ChatBuildNotice,
     ChatNotice,
     ChatThread,
     ChatThreadState,
     NoticeState,
 )
 from orchestrator.domain.entities.gate_record import GateRecord
+from orchestrator.domain.entities.run import Run
 from orchestrator.domain.ports.chat import ChatProvider
 from tests.unit.fakes.runs import FakeGateRecordRepository, FakeRunRepository
 
 ACCEPT_EVENT = "senior_accept"
+#: The statuses `unposted_builds` lists, as the adapter's query filters them.
+LIVE = ("queued", "running", "needs_you")
 
 
 class FakeChatThreadRepository:
@@ -148,6 +152,7 @@ class FakeChatNoticeRepository:
         self.runs = runs
         self.records = records
         self.notices: dict[UUID, ChatNotice] = {}
+        self.builds: dict[UUID, ChatBuildNotice] = {}
         self.calls: list[tuple[str, object]] = []
 
     def add(self, notice: ChatNotice) -> bool:
@@ -176,6 +181,35 @@ class FakeChatNoticeRepository:
         notice = self.notices.get(gate_record_id)
         if notice is not None:
             self.notices[gate_record_id] = replace(notice, error=error)
+
+    def add_build(self, notice: ChatBuildNotice) -> bool:
+        self.calls.append(("add_build", notice.run_id))
+        if notice.run_id in self.builds:
+            return False
+        self.builds[notice.run_id] = notice
+        return True
+
+    def unposted_builds(self, project_id: UUID, since: datetime) -> list[Run]:
+        self.calls.append(("unposted_builds", (project_id, since)))
+        return sorted(
+            (
+                run
+                for run in self.runs.runs.values()
+                if run.project_id == project_id
+                and run.initiative_id is not None
+                and run.started_at is not None
+                and run.started_at >= since
+                and run.status in LIVE
+                and run.id not in self.builds
+            ),
+            key=lambda run: (run.started_at, run.id),
+        )
+
+    def set_build_error(self, run_id: UUID, error: str) -> None:
+        self.calls.append(("set_build_error", run_id))
+        notice = self.builds.get(run_id)
+        if notice is not None:
+            self.builds[run_id] = replace(notice, error=error)
 
     def _project_of(self, record: GateRecord) -> UUID | None:
         run = self.runs.runs.get(record.run_id)

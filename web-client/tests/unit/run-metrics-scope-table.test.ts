@@ -7,7 +7,7 @@ import { $catalogue } from '../../src/stores/catalogue';
 import { initMetricsTab, toggleRow } from '../../src/stores/metrics-tab';
 import { value } from './metrics-fixtures';
 import { glanceOf, seedCatalogue } from './run-metrics-fixtures';
-import { metricsContext } from '../../src/components/run/MetricsTab';
+import { metricsContext } from '../../src/lib/run/metrics-glance';
 import { detailOf } from './run-metrics-fixtures';
 
 const ctx = metricsContext(detailOf(), glanceOf(), false);

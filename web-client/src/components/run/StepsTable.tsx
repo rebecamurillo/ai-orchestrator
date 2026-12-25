@@ -21,12 +21,16 @@ import { currentStepPath, stepStatusText } from '../../lib/run/detail';
 import { ageText, tokenSignal } from '../../lib/board/format';
 import { stepAnchorId } from '../../lib/run/anchor';
 import { $stepDrawer, openStepDrawer } from '../../stores/step-drawer';
+import { stateOfString } from '../../lib/state-map';
+import StateBadge from '../state/StateBadge';
 
 interface Props {
   detail: RunDetailOut;
   anchoredSeq?: number | null;
   /** Still passed by callers; the path now opens the step drawer, which owns the page link. */
   runId?: string;
+  /** The run page draws the status through the state component; the old page keeps its token. */
+  states?: boolean;
 }
 
 const COLUMNS = ['path', 'kind', 'gate', 'status', 'time', 'harness', 'cost'];
@@ -47,7 +51,7 @@ function attemptsSuffix(step: StepRowOut): string {
   return step.attempts > 1 ? ` · ${step.attempts} attempts` : '';
 }
 
-export default function StepsTable({ detail, anchoredSeq = null }: Props) {
+export default function StepsTable({ detail, anchoredSeq = null, states = false }: Props) {
   const open = useStore($stepDrawer);
   const current = currentStepPath(detail);
   return (
@@ -88,9 +92,16 @@ export default function StepsTable({ detail, anchoredSeq = null }: Props) {
                   <td>{step.kind}</td>
                   <td>{step.gate}</td>
                   <td>
-                    <span className="wf-step-token" data-signal={tokenSignal(step.token)}>
-                      {stepStatusText(step)}
-                    </span>
+                    {states ? (
+                      <>
+                        <StateBadge shown={stateOfString(step.status)} />
+                        {step.status === 'skipped' ? ` — ${step.reason ?? ''}` : null}
+                      </>
+                    ) : (
+                      <span className="wf-step-token" data-signal={tokenSignal(step.token)}>
+                        {stepStatusText(step)}
+                      </span>
+                    )}
                     {attemptsSuffix(step)}
                   </td>
                   <td>{timeText(step)}</td>

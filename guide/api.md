@@ -100,7 +100,9 @@ Create body (`RunIn`): required `template_name`, `template_version` (int), `proj
 (`claude` | `codex` | `local`), `model`, `manual_estimate_h`, `re_review_done`,
 `conflict_consent`, `save` (persist, don't start), `after_run_ids[]` (needs `save: true`).
 
-Signal kinds: `answer` (`{text}`), `continue` (`{files[]}` for protected-path accepts),
+Signal kinds: `answer` (`{text}`, plus `standing: true` to keep the answer as a standing
+rule of the Run), `revoke_rule` (`{rule_id}`, removes one standing rule; listed in
+`admitted_signals` while the Run holds one), `continue` (`{files[]}` for protected-path accepts),
 `retry`, `skip_story`, `skip_epic`, `budget_raise` (`{budget_usd}` above current spend),
 `cancel`, `pause` (a running Run: it parks `paused` when the current step ends, nothing
 killed; `pause_requested` is present on the Run while one is pending), `start` (a saved

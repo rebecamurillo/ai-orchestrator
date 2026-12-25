@@ -168,6 +168,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/initiatives/{initiative_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an initiative's history
+         * @description One page of gate-record lines. Writes nothing; derives no status (AD-8).
+         */
+        get: operations["read_initiative_history_api_v1_initiatives__initiative_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/initiatives/{initiative_id}/reopen": {
         parameters: {
             query?: never;
@@ -400,6 +420,23 @@ export interface paths {
         };
         /** Spend this month per project, both figures, cancelled Runs apart */
         get: operations["read_spend_api_v1_metrics_spend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the instance overview */
+        get: operations["read_overview_api_v1_overview_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2214,6 +2251,12 @@ export interface components {
         };
         /** DetailRunOut */
         DetailRunOut: {
+            /** Cost Partial M */
+            cost_partial_m: number | null;
+            /** Cost Partial N */
+            cost_partial_n: number | null;
+            /** Cost Usd */
+            cost_usd: string | null;
             /** Created At */
             created_at: string;
             /**
@@ -2234,6 +2277,10 @@ export interface components {
             template_name: string;
             /** Template Version */
             template_version: number;
+            /** Wall Clock Seconds */
+            wall_clock_seconds: number | null;
+            /** Workflow */
+            workflow: number;
         };
         /** DetailStepOut */
         DetailStepOut: {
@@ -2428,6 +2475,17 @@ export interface components {
             name: string;
             /** Value */
             value?: string | null;
+        };
+        /** EpicCountOut */
+        EpicCountOut: {
+            /** Frame */
+            frame: string;
+            /** Stories Done */
+            stories_done: number;
+            /** Stories Total */
+            stories_total: number;
+            /** Title */
+            title: string | null;
         };
         /** EpicFilesOut */
         EpicFilesOut: {
@@ -2631,7 +2689,7 @@ export interface components {
             /** Attempt N */
             attempt_n: number | null;
             /** Event */
-            event: ("blocked" | "checkpoint" | "verify_failed" | "budget" | "timeout" | "push_rejected" | "protected_path" | "misconfigured" | "plan_stale" | "internal" | "dependency" | "merge_conflict" | "paused" | "conversation") | ("answer" | "continue" | "retry" | "skip_step" | "skip_story" | "skip_epic" | "budget_raise" | "cancel" | "terminal_start" | "terminal_release" | "terminal_resume" | "start" | "pause" | "session_start" | "session_end" | "step_close") | ("start" | "done" | "failed" | "cancelled" | "started_by_operator") | ("redispatch" | "retry_auto" | "consult" | "senior_answer" | "senior_accept" | "close_discarded") | "spec_edit";
+            event: ("blocked" | "checkpoint" | "verify_failed" | "budget" | "timeout" | "push_rejected" | "protected_path" | "misconfigured" | "plan_stale" | "internal" | "dependency" | "merge_conflict" | "paused" | "conversation") | ("answer" | "continue" | "retry" | "skip_step" | "skip_story" | "skip_epic" | "budget_raise" | "cancel" | "terminal_start" | "terminal_release" | "terminal_resume" | "start" | "pause" | "revoke_rule" | "session_start" | "session_end" | "step_close") | ("start" | "done" | "failed" | "cancelled" | "started_by_operator") | ("redispatch" | "retry_auto" | "consult" | "senior_answer" | "senior_accept" | "close_discarded") | "spec_edit";
             /**
              * Id
              * Format: uuid
@@ -2997,6 +3055,7 @@ export interface components {
             status: "running" | "waiting for her" | "done" | "failed" | "cancelled";
             /** Step */
             step: string;
+            totals: components["schemas"]["InitiativeTotalsOut"];
             /** Updated At */
             updated_at: string;
             /** Workflow */
@@ -3013,6 +3072,51 @@ export interface components {
         InitiativeFolderIn: {
             /** Initiative Folder */
             initiative_folder: string;
+        };
+        /** InitiativeHistoryItemOut */
+        InitiativeHistoryItemOut: {
+            /**
+             * Actor
+             * @enum {string}
+             */
+            actor: "operator" | "machine" | "terminal" | "senior" | "chat";
+            /** At */
+            at: string;
+            /** Attempt N */
+            attempt_n: number | null;
+            /** Event */
+            event: ("blocked" | "checkpoint" | "verify_failed" | "budget" | "timeout" | "push_rejected" | "protected_path" | "misconfigured" | "plan_stale" | "internal" | "dependency" | "merge_conflict" | "paused" | "conversation") | ("answer" | "continue" | "retry" | "skip_step" | "skip_story" | "skip_epic" | "budget_raise" | "cancel" | "terminal_start" | "terminal_release" | "terminal_resume" | "start" | "pause" | "revoke_rule" | "session_start" | "session_end" | "step_close") | ("start" | "done" | "failed" | "cancelled" | "started_by_operator") | ("redispatch" | "retry_auto" | "consult" | "senior_answer" | "senior_accept" | "close_discarded") | "spec_edit";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mode */
+            mode?: string | null;
+            /** Path */
+            path: string | null;
+            /** Round */
+            round: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Text */
+            text: string;
+            /** Workflow */
+            workflow: number;
+            /** Workflow Name */
+            workflow_name: string;
+        };
+        /** InitiativeHistoryOut */
+        InitiativeHistoryOut: {
+            /** Items */
+            items: components["schemas"]["InitiativeHistoryItemOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total */
+            total: number;
         };
         /**
          * InitiativeIn
@@ -3110,6 +3214,31 @@ export interface components {
             workflow_count: number;
         };
         /**
+         * InitiativeTotalsOut
+         * @description The initiative's money and counts, computed in the back end (ARCH-1).
+         */
+        InitiativeTotalsOut: {
+            /** By Workflow */
+            by_workflow: components["schemas"]["WorkflowCostOut"][];
+            /** Cost Partial Runs */
+            cost_partial_runs: number;
+            /** Cost Unrecorded Runs */
+            cost_unrecorded_runs: number;
+            /** Cost Usd */
+            cost_usd: string | null;
+            /** Items Done */
+            items_done: number;
+            /** Items Total */
+            items_total: number;
+            /**
+             * Items Unit
+             * @enum {string}
+             */
+            items_unit: "stories" | "steps";
+            /** Needs You */
+            needs_you: number;
+        };
+        /**
          * InputDeclOut
          * @description One entry of the Template's `inputs:` map, for the screen's inputs table.
          */
@@ -3136,6 +3265,11 @@ export interface components {
             in_engine: components["schemas"]["EngineRunOut"][];
             /** Working */
             working: components["schemas"]["WorkingStepOut"][];
+        };
+        /** InstanceOut */
+        InstanceOut: {
+            /** Name */
+            name: string | null;
         };
         /** LatestAttemptOut */
         LatestAttemptOut: {
@@ -3421,6 +3555,81 @@ export interface components {
             /** Template Version */
             template_version: number;
         };
+        /** OverviewInitiativeOut */
+        OverviewInitiativeOut: {
+            /** Created At */
+            created_at: string;
+            /** Epics */
+            epics: components["schemas"]["EpicCountOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Slug */
+            slug: string;
+        };
+        /** OverviewOut */
+        OverviewOut: {
+            /** Initiatives */
+            initiatives: components["schemas"]["OverviewInitiativeOut"][];
+            instance: components["schemas"]["InstanceOut"];
+            /**
+             * Overview Contract
+             * @constant
+             */
+            overview_contract: 1;
+            /** Projects */
+            projects: components["schemas"]["OverviewProjectOut"][];
+            /** Read At */
+            read_at: string;
+            /** Runs */
+            runs: components["schemas"]["OverviewRunOut"][];
+        };
+        /** OverviewProjectOut */
+        OverviewProjectOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** OverviewRunOut */
+        OverviewRunOut: {
+            /** Cost Usd */
+            cost_usd: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Initiative Id */
+            initiative_id: string | null;
+            /** Label */
+            label: string;
+            park: components["schemas"]["ParkOut"] | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "needs_you";
+            /** Steps */
+            steps: components["schemas"]["RunningStepOut"][];
+        };
         /**
          * PackageIn
          * @description Where the package is: a folder of the Project's hub repository, at a branch.
@@ -3565,6 +3774,17 @@ export interface components {
             items: number[];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /** ParkOut */
+        ParkOut: {
+            /** Reason */
+            reason: string | null;
+            /** Since */
+            since: string | null;
+            /** Step Label */
+            step_label: string | null;
+            /** Step Path */
+            step_path: string | null;
         };
         /**
          * PlanErrorOut
@@ -4173,7 +4393,7 @@ export interface components {
          */
         RunDetailOut: {
             /** Admitted Signals */
-            admitted_signals: ("answer" | "continue" | "retry" | "skip_step" | "skip_story" | "skip_epic" | "budget_raise" | "cancel" | "terminal_start" | "terminal_release" | "terminal_resume" | "start" | "pause" | "session_start" | "session_end" | "step_close")[];
+            admitted_signals: ("answer" | "continue" | "retry" | "skip_step" | "skip_story" | "skip_epic" | "budget_raise" | "cancel" | "terminal_start" | "terminal_release" | "terminal_resume" | "start" | "pause" | "revoke_rule" | "session_start" | "session_end" | "step_close")[];
             alert: components["schemas"]["AlertOut"] | null;
             cost: components["schemas"]["CostOut"];
             /** Gate Record */
@@ -4201,7 +4421,7 @@ export interface components {
             /** Accepted Paths */
             accepted_paths: string[];
             /** Admitted Signals */
-            admitted_signals: ("answer" | "continue" | "retry" | "skip_step" | "skip_story" | "skip_epic" | "budget_raise" | "cancel" | "terminal_start" | "terminal_release" | "terminal_resume" | "start" | "pause" | "session_start" | "session_end" | "step_close")[];
+            admitted_signals: ("answer" | "continue" | "retry" | "skip_step" | "skip_story" | "skip_epic" | "budget_raise" | "cancel" | "terminal_start" | "terminal_release" | "terminal_resume" | "start" | "pause" | "revoke_rule" | "session_start" | "session_end" | "step_close")[];
             /** Branch */
             branch: string;
             /** Budget Usd */
@@ -4247,6 +4467,8 @@ export interface components {
             senior_session?: boolean;
             /** Spend Usd */
             spend_usd: string;
+            /** Standing Rules */
+            standing_rules?: components["schemas"]["StandingRuleOut"][];
             /**
              * Status
              * @enum {string}
@@ -4270,7 +4492,7 @@ export interface components {
          */
         RunEventsOut: {
             /** Admitted Signals */
-            admitted_signals: ("answer" | "continue" | "retry" | "skip_step" | "skip_story" | "skip_epic" | "budget_raise" | "cancel" | "terminal_start" | "terminal_release" | "terminal_resume" | "start" | "pause" | "session_start" | "session_end" | "step_close")[];
+            admitted_signals: ("answer" | "continue" | "retry" | "skip_step" | "skip_story" | "skip_epic" | "budget_raise" | "cancel" | "terminal_start" | "terminal_release" | "terminal_resume" | "start" | "pause" | "revoke_rule" | "session_start" | "session_end" | "step_close")[];
             /** Budget Usd */
             budget_usd: string | null;
             /** Changed */
@@ -4576,7 +4798,7 @@ export interface components {
          */
         RunSummaryOut: {
             /** Admitted Signals */
-            admitted_signals: ("answer" | "continue" | "retry" | "skip_step" | "skip_story" | "skip_epic" | "budget_raise" | "cancel" | "terminal_start" | "terminal_release" | "terminal_resume" | "start" | "pause" | "session_start" | "session_end" | "step_close")[];
+            admitted_signals: ("answer" | "continue" | "retry" | "skip_step" | "skip_story" | "skip_epic" | "budget_raise" | "cancel" | "terminal_start" | "terminal_release" | "terminal_resume" | "start" | "pause" | "revoke_rule" | "session_start" | "session_end" | "step_close")[];
             /** Branch */
             branch: string;
             /** Budget Usd */
@@ -4621,6 +4843,23 @@ export interface components {
             template: string;
             /** Version */
             version: number;
+        };
+        /** RunningStepOut */
+        RunningStepOut: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Model */
+            model: string | null;
+            /** Path */
+            path: string;
+            /** Started At */
+            started_at: string | null;
+            /** Story Id */
+            story_id: string | null;
+            /** Story Title */
+            story_title: string | null;
         };
         /** SameWorkOut */
         SameWorkOut: {
@@ -4768,7 +5007,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "answer" | "continue" | "retry" | "skip_step" | "skip_story" | "skip_epic" | "budget_raise" | "cancel" | "terminal_start" | "terminal_release" | "terminal_resume" | "start" | "pause" | "session_start" | "session_end" | "step_close";
+            kind: "answer" | "continue" | "retry" | "skip_step" | "skip_story" | "skip_epic" | "budget_raise" | "cancel" | "terminal_start" | "terminal_release" | "terminal_resume" | "start" | "pause" | "revoke_rule" | "session_start" | "session_end" | "step_close";
             /** Payload */
             payload?: {
                 [key: string]: unknown;
@@ -4793,6 +5032,23 @@ export interface components {
             files: {
                 [key: string]: string;
             };
+        };
+        /**
+         * StandingRuleOut
+         * @description One standing rule of the Run (issue #99); `id` is what `revoke_rule` names.
+         */
+        StandingRuleOut: {
+            /** At */
+            at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Path */
+            path: string | null;
+            /** Text */
+            text: string;
         };
         /**
          * StartNextIn
@@ -5208,8 +5464,22 @@ export interface components {
             /** Kit Version */
             kit_version: string | null;
         };
+        /**
+         * WorkflowCostOut
+         * @description One shown workflow's share of the initiative's cost, every round.
+         */
+        WorkflowCostOut: {
+            /** Cost Usd */
+            cost_usd: string | null;
+            /** Partial Runs */
+            partial_runs: number;
+            /** Position */
+            position: number;
+        };
         /** WorkflowFileOut */
         WorkflowFileOut: {
+            /** Epic */
+            epic?: number | null;
             /** Path */
             path: string;
             /**
@@ -5217,6 +5487,11 @@ export interface components {
              * Format: uuid
              */
             run_id: string;
+            /**
+             * Working
+             * @default false
+             */
+            working: boolean;
         };
         /** WorkflowFootOut */
         WorkflowFootOut: {
@@ -5291,6 +5566,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
         };
     };
     list_models_api_v1_harnesses__name__models_get: {
@@ -5315,6 +5600,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5385,6 +5680,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No harness has that name. */
             404: {
                 headers: {
@@ -5437,6 +5742,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No harness has that name. */
             404: {
                 headers: {
@@ -5481,6 +5796,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5552,6 +5877,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Project has that id. */
             404: {
                 headers: {
@@ -5598,6 +5933,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5680,6 +6025,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No initiative has that id. */
             404: {
                 headers: {
@@ -5732,6 +6087,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No initiative has that id. */
             404: {
                 headers: {
@@ -5753,6 +6118,71 @@ export interface operations {
                 };
             };
             /** @description An id, the `filter` or the body is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    read_initiative_history_api_v1_initiatives__initiative_id__history_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                initiative_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InitiativeHistoryOut"];
+                };
+            };
+            /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No initiative has that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The id is not valid, `cursor` is not one this endpoint issued, or `limit` is outside its bounds. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5790,6 +6220,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5874,6 +6314,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No initiative has that id. */
             404: {
                 headers: {
@@ -5934,6 +6384,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
         };
     };
     hold_instance_api_v1_instance_hold_post: {
@@ -5960,6 +6420,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6016,6 +6486,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
         };
     };
     prepare_instance_upgrade_api_v1_instance_upgrade_prepare_post: {
@@ -6038,6 +6518,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6096,6 +6586,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description This instance ships no client kit (KIT_DIR holds no install.sh). */
             404: {
                 headers: {
@@ -6129,6 +6629,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                    "text/plain": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6177,6 +6687,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
         };
     };
     read_compare_api_v1_metrics_compare_get: {
@@ -6206,6 +6726,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6271,6 +6801,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Run has that id, or a Run has no such version. */
             404: {
                 headers: {
@@ -6320,6 +6860,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6380,6 +6930,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No project has that id. */
             404: {
                 headers: {
@@ -6430,6 +6990,56 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    read_overview_api_v1_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewOut"];
+                };
+            };
+            /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
         };
     };
     ping_api_v1_ping_get: {
@@ -6452,6 +7062,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6490,6 +7110,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
         };
     };
     create_project_api_v1_projects_post: {
@@ -6516,6 +7146,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6576,6 +7216,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Project has that id. */
             404: {
                 headers: {
@@ -6624,6 +7274,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6694,6 +7354,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Project has that id. */
             404: {
                 headers: {
@@ -6742,6 +7412,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6804,6 +7484,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6876,6 +7566,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Project has that id. */
             404: {
                 headers: {
@@ -6920,6 +7620,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6976,6 +7686,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7054,6 +7774,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Project or repository of it has that id, or it has no package. */
             404: {
                 headers: {
@@ -7116,6 +7846,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Project or Repository has that id. */
             404: {
                 headers: {
@@ -7164,6 +7904,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7238,6 +7988,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Project has that id. */
             404: {
                 headers: {
@@ -7300,6 +8060,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Project has that id. */
             404: {
                 headers: {
@@ -7350,6 +8120,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
         };
     };
     get_repository_api_v1_repositories__repository_id__get: {
@@ -7374,6 +8154,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7430,6 +8220,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7500,6 +8300,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Repository has that id. */
             404: {
                 headers: {
@@ -7544,6 +8354,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7604,6 +8424,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Repository has that id. */
             404: {
                 headers: {
@@ -7652,6 +8482,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7726,6 +8566,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Project or Repository has that id. */
             404: {
                 headers: {
@@ -7779,6 +8629,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description `view` or `project_id` does not match the shape below. */
             422: {
                 headers: {
@@ -7815,6 +8675,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7883,6 +8753,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
         };
     };
     preflight_api_v1_runs_preflight_post: {
@@ -7909,6 +8789,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7951,6 +8841,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8015,6 +8915,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Run has that id. */
             404: {
                 headers: {
@@ -8063,6 +8973,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8125,6 +9045,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No such Run, or no such result version of it. */
             404: {
                 headers: {
@@ -8170,6 +9100,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8224,6 +9164,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8289,6 +9239,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No attempt with that id in this Run. */
             404: {
                 headers: {
@@ -8335,6 +9295,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8390,6 +9360,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8591,6 +9571,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No such Run. */
             404: {
                 headers: {
@@ -8647,6 +9637,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No such Run, epic, story or changed path. */
             404: {
                 headers: {
@@ -8691,6 +9691,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8753,6 +9763,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No such Run, version or calculation. */
             404: {
                 headers: {
@@ -8797,6 +9817,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8868,6 +9898,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No such Run, version or calculation. */
             404: {
                 headers: {
@@ -8912,6 +9952,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8972,6 +10022,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No such Run, version or calculation. */
             404: {
                 headers: {
@@ -9016,6 +10076,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9072,6 +10142,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9152,6 +10232,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Run has that id. */
             404: {
                 headers: {
@@ -9224,6 +10314,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Run has that id. */
             404: {
                 headers: {
@@ -9272,6 +10372,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9344,6 +10454,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No such Run, step or attempt. */
             404: {
                 headers: {
@@ -9389,6 +10509,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9451,6 +10581,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description More files or bytes than the limits allow, or an unsafe path. */
             422: {
                 headers: {
@@ -9499,6 +10639,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description `status` is not one of the tokens this endpoint offers, `cursor` is not one it issued, `harness` is not the shape of a harness name, or `limit` is outside its bounds. */
             422: {
                 headers: {
@@ -9539,6 +10689,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
         };
     };
     reload_folder_api_v1_templates_reload_post: {
@@ -9561,6 +10721,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9603,6 +10773,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9677,6 +10857,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description The posted YAML has no graph; `errors[]` names each problem by line. */
             422: {
                 headers: {
@@ -9711,6 +10901,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9775,6 +10975,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description The posted YAML failed validation; `errors[]` names each problem by line. */
             422: {
                 headers: {
@@ -9809,6 +11019,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9865,6 +11085,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9936,6 +11166,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No Template has that name, or no version has that number. */
             404: {
                 headers: {
@@ -9981,6 +11221,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10041,6 +11291,16 @@ export interface operations {
             };
             /** @description The request carried no valid ORCHESTRATOR_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The bearer is the read-only token and this operation is not on its allow-list. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

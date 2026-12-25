@@ -26,6 +26,9 @@ procedure is `DEPLOY.md`.
   - `repo` — if the same token will be the credential the orchestrator uses to clone and
     push the repositories you register (the usual setup; see `GITHUB_TOKEN` below). Every
     repository you register must be reachable by this one token.
+  - `workflow`, with `repo` (*Workflows: read and write* on a fine-grained token) — without
+    it, GitHub refuses the push of a story that adds or changes a file under
+    `.github/workflows/`.
 - `curl` and `openssl` (both ship with macOS and every mainstream Linux).
 
 ## Which file is whose
@@ -41,6 +44,7 @@ with their hashes; every path it does not name is yours.
 | `bmad/install.sh`, `bmad/README.md` | product | the BMAD script and its notes |
 | `setup/README.md`, `setup/examples/copy-folder.sh` | product | the setup notes and an example script |
 | `templates/README.md`, `templates/shipped/*.yaml` | product | the template format and the shipped examples (nothing there loads) |
+| `package/` | product | the default initiative package, a reference copy: copy it into your hub repository (`package/README.md`); nothing here loads |
 | `compose.override.yml` | seed | written only when absent, then yours |
 | `setup/bmad.choice` | seed | `installed` or `removed`; written only when absent, changed by `bmad remove` and `bmad install` |
 | `setup/*.sh` | client | your scripts, run by `setup` |
@@ -64,7 +68,7 @@ different version than it. Log Docker in first (`docker login ghcr.io -u <your-g
 the token as the password), then:
 
 ```bash
-docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta kit bootstrap | tar x
+docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.15 kit bootstrap | tar x
 cd ai-orchestrator
 ./install.sh
 ```
@@ -78,6 +82,12 @@ command from this folder, `./install.sh upgrade --tag <newer>` (§ Upgrading).
 Offline, or where procurement needs a file to sign for: ask the person who sent you here for
 `make bundle`'s tarball (`ai-orchestrator-deploy-<tag>.tar.gz`), extract it, and run
 `./install.sh` from inside. `docker save` / `docker load` moves the two images the same way.
+
+A compose-only platform (Dokploy, Coolify, Portainer) runs no script: `docker-compose.yml`
+starts with a `.env` holding the secrets of `.env.example`'s REQUIRED section, each with the
+command that generates it above it; `DATABASE_URL` may be left out (the compose file builds it
+from `POSTGRES_PASSWORD`), and `release.env` is optional. The setup step and the upgrade
+checks are then done by hand: § 2b of the repository's `INSTALL.md`.
 
 The script asks for the token and, optionally, the gateway and tracing values, and does the
 rest: it logs Docker in to the registry, writes `.env` with generated secrets, pulls the
@@ -145,7 +155,9 @@ config, never by a container: the one credential a *process* in this stack holds
 Two prompts, and that is deliberate. The first is a GitHub token: a classic PAT. `read:packages`
 pulls the two private images; add `repo` if the same token will be the credential the
 orchestrator uses to clone and push the repositories registered in it — the usual case, and
-there are no per-repository credentials. `docker login ghcr.io` must already have happened for
+there are no per-repository credentials. Add `workflow` with it (*Workflows: read and write*
+on a fine-grained token): without it, GitHub refuses the push of a story that adds or changes
+a file under `.github/workflows/`. `docker login ghcr.io` must already have happened for
 the bootstrap that produced these files; the script does its own login for the pulls. The second
 is the gateway and tracing values, all optional. Blank keeps the gateway, or tracing, off: each
 agent then authenticates on its own, cost figures are provisional, trace links are absent, and
@@ -339,7 +351,10 @@ Local agent on the host or the user only.
 The shipped templates are a starting point, not a fixed part of the product. Five single
 files ship — `staged-initiative-hub` and `staged-initiative-repo` (three agent sessions per
 story: plan, implement, review, each on its own model), `repo-init`, `agent-smoke` and the
-off-menu `harness-readiness` — and none calls another template. The format, with three
+off-menu `harness-readiness` — and none calls another template. The default initiative package
+is the folder `package/` beside `docker-compose.yml`: its spec, merge and build templates are
+a reference copy for your hub repository, installed per project from there, never from this
+folder (guide page `initiatives/package`). The format, with three
 working examples, is in `templates/README.md`.
 
 Your own templates live in the folder `./templates` next to `docker-compose.yml`, mounted
@@ -557,6 +572,11 @@ and the API on every interface. Before doing that, know what it means: one beare
 the entire authentication, the API dispatches coding agents with write access to your
 repositories, and nothing rate-limits login attempts. On any network you do not fully
 trust, keep loopback and put a reverse proxy with TLS (or an SSH tunnel / VPN) in front.
+A proxy that terminates TLS must pass the browser's `Host` header through unchanged and set
+`X-Forwarded-Proto: https` toward the web client, or the login form is refused with 403
+`Cross-site POST form submissions are forbidden`. Traefik (Dokploy, Coolify) and Caddy do
+both by default; with nginx, add `proxy_set_header Host $host;` and
+`proxy_set_header X-Forwarded-Proto $scheme;`. No `.env` value is involved.
 PostgreSQL publishes no port in any case; reach it with
 `docker compose exec postgres psql -U orchestrator orchestrator` from this directory.
 
@@ -573,6 +593,9 @@ Local agent on the host or the user only.
 ```bash
 ./install.sh upgrade --tag <newer>
 ```
+
+On a compose-only platform, where no `install.sh` runs, a new image tag skips every check
+below; the same checks by hand are § 2b step 9 of the repository's `INSTALL.md`.
 
 Run it from this folder, with nothing extracted over it first: `upgrade` takes the release's
 files from the target image itself, and a `kit bootstrap | tar x` over this folder would
@@ -710,7 +733,10 @@ Never run an older `install.sh upgrade` across this release.
 - The backend image is large (~1.2 GB compressed): it carries Python, Node, three
   harness CLIs, Chromium system libraries for in-worktree browser tests, and the docker
   CLI with its compose and buildx plugins.
-- The manual path still works: `cp .env.example .env`, fill in the REQUIRED section,
-  `docker compose pull && docker compose up -d --wait`; `release.env` is read with `.env`. The
-  contract file is the reference; `install.sh` is that procedure with the secrets generated for
-  you.
+- The manual path still works: `cp .env.example .env`, fill in the REQUIRED section (each
+  secret has its generation command above it), `docker compose pull && docker compose up -d
+  --wait`; `release.env` is read with `.env` when present and is not needed, and
+  `DATABASE_URL` is built from `POSTGRES_PASSWORD` when `.env` leaves it out. The contract file
+  is the reference; `install.sh` is that procedure with the secrets generated for you. Without
+  `install.sh` (a compose-only platform) the setup step and the upgrade checks are by hand:
+  `INSTALL.md` § 2b in the repository.

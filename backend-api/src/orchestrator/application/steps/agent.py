@@ -70,6 +70,7 @@ from orchestrator.application.steps import (
     agent_tail,
     agent_workdir,
     records,
+    remote_refs,
 )
 from orchestrator.application.steps.context import (
     StepContext,
@@ -151,7 +152,9 @@ class AgentExecutor:
         # beside the harness lookup and for its reason: a row naming a folder that is no
         # initialized submodule — or a skill this instance cannot resolve, which a harness
         # answers by improvising — must park before any commit is placed (AD-9, H4).
-        misconfigured = agent_workdir.verify(ctx) or agent_skill.verify(ctx)
+        misconfigured = (
+            agent_workdir.verify(ctx) or agent_skill.verify(ctx) or remote_refs.refresh(ctx)
+        )
         if misconfigured is not None:
             return misconfigured
         if agent_workdir.declared(ctx):
@@ -245,6 +248,7 @@ def _start(ctx: StepContext) -> Attempt:
             "pgid": None,
             "harness": _text(ctx, HARNESS_KEY),
             "model": (_text(ctx, MODEL_KEY) or None),
+            "log_path": str(log_path(ctx)),
         }
     )
     committed(ctx, lambda attempts: attempts.mark_started(started))
@@ -289,6 +293,7 @@ def _planned(
         previous,
         prompt_file_content=prompt_file_content,
         workflow_path=workflow,
+        standing=tuple(rule.text for rule in require_run(ctx).standing_rules),
     )
     sent_back = _sent_back(ctx, scope)
     if sent_back:

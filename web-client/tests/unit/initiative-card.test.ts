@@ -39,8 +39,11 @@ it('AC4: aged waiting item is amber everywhere', () => {
     item({ status: 'waiting for her', updated_at: new Date(NOW - 49 * 3600_000).toISOString() }),
   );
   expect(html).toContain('data-left-rule="needs-you"');
-  expect(html).toContain('BLK');
-  expect(html).toMatch(/class="ini-card-token" data-signal="needs-you"/);
+  // orchestrator-ui-rebuild 1-5, 2026-12-13: the waiting state replaces the BLK token chip.
+  expect(html).toContain('data-state="waiting"');
+  expect(html).toContain('>waiting on you<');
+  expect(html).not.toContain('BLK');
+  expect(html).not.toContain('ini-card-token');
   expect(html).toMatch(/class="ini-card-line" data-signal="needs-you"/);
   expect(html).toMatch(/class="ini-card-age" data-signal="needs-you">2d 01h</);
 });
@@ -58,8 +61,9 @@ it('AC5: one link, fields in order', () => {
   expect(html).toContain('data-testid="initiatives-card-initiative-steps"');
   expect(html).toContain('draggable="false"');
   const at = (s: string) => html.indexOf(s);
+  // orchestrator-ui-rebuild 1-5, 2026-12-13: the state component leads, in the token's place.
   const order = [
-    at('RUN'),
+    at('data-state="running"'),
     at('5m'),
     at('Initiative steps'),
     at('Orchestrator'),
@@ -79,3 +83,29 @@ it('a young waiting item has no aged age signal but keeps the rule', () => {
   expect(html).toContain('data-left-rule="needs-you"');
   expect(html).toMatch(/class="ini-card-age">5m</);
 });
+
+// orchestrator-ui-rebuild 1-5, 2026-12-13: each status as its state, from the status field.
+it.each([
+  ['running', 'running', 'running'],
+  ['waiting for her', 'waiting', 'waiting on you'],
+  ['failed', 'failed', 'failed'],
+  ['done', 'done', 'done'],
+  ['cancelled', 'cancelled', 'cancelled'],
+] as const)('shows %s as the %s state with its word and mark', (status, state, word) => {
+  const html = render(item({ status }));
+  expect(html).toContain(`data-state="${state}"`);
+  expect(html).toContain(`data-mark="${state}"`);
+  expect(html).toContain(`>${word}<`);
+  expect(html).not.toMatch(/>(QUE|RUN|BLK|CHK|DON|ERR|CAN|SKP)</);
+});
+
+it.each(['running', 'waiting for her', 'failed', 'done', 'cancelled'] as const)(
+  'AC4 (1-5): no kind chip on a %s card',
+  (status) => {
+    const html = render(item({ status }));
+    expect(html).not.toContain('kind-chip');
+    for (const kind of ['Spec and build', 'Fix', 'Feature', 'Content']) {
+      expect(html).not.toContain(kind);
+    }
+  },
+);

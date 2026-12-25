@@ -16,6 +16,7 @@ from orchestrator.domain.ports.notifier import Notifier
 from orchestrator.infrastructure.db.repositories import (
     SQLAlchemyChatNoticeRepository,
     SQLAlchemyChatThreadRepository,
+    SQLAlchemyInitiativeRepository,
     SQLAlchemyProjectChannelRepository,
     SQLAlchemyProjectRepository,
     SQLAlchemyRepositoryRepository,
@@ -36,4 +37,5 @@ def open_chat_ports(
             notices=SQLAlchemyChatNoticeRepository(session),
             projects=SQLAlchemyProjectRepository(session),
             repositories=SQLAlchemyRepositoryRepository(session),
+            initiatives=SQLAlchemyInitiativeRepository(session),
         )

@@ -1,24 +1,17 @@
 ---
 /**
- * Step-run detail page (story 1-2, AD-15): the full history for one step of a Run.
- *
- * The `[id]` segment is the Run id (same as `workflows/[id].astro`).
- * The `[...path]` catch-all receives the step path in dot-index encoding, e.g.
- * `epics.0.stories.3.build` — `StepDetail` decodes it to bracket form before calling
- * the API.
- *
- * No server-side read: the island fetches and polls client-side, the same pattern as
- * `workflows/[id].astro`'s `RunDetail` island.
+ * The beta.7 step address (ARCHITECTURE.md UI-4): a permanent 308 to `/runs/{id}/steps/{path}`.
+ * The remainder is taken from the still-encoded pathname, not `Astro.params.path`, so a bracket
+ * path keeps its encoding; the step view decodes the dot-index and the bracket form alike.
  */
-import Shell from '../../../../layouts/Shell.astro';
-import StepDetail from '../../../../islands/StepDetail';
+import { redirect, stepRedirect } from '../../../../lib/run/old-address';
 
 export const prerender = false;
 
-const { id, path } = Astro.params;
-if (!id || path === undefined) return Astro.redirect('/workflows');
----
+const id = Astro.params.id!;
+const prefix = `/workflows/${id}/steps/`;
+const { pathname } = Astro.url;
+const rest = pathname.startsWith(prefix) ? pathname.slice(prefix.length) : '';
 
-<Shell active="workflows" title="STEP DETAIL">
-  <StepDetail client:load runId={id} dotPath={path} />
-</Shell>
+return redirect(stepRedirect(id, rest, Astro.url.search));
+---

@@ -8,13 +8,6 @@
  * by construction, and `tests/unit/stylesheets.test.ts` keeps them that way.
  */
 
-:root {
-  /* dark-first, and there is no light theme: telling the browser so is what makes the
-     scrollbars, the text-field interiors and the form controls it draws itself sit on the
-     same ground as the app instead of arriving white in the middle of an instrument */
-  color-scheme: dark;
-}
-
 *,
 *::before,
 *::after {

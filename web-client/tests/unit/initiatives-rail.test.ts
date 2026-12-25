@@ -14,24 +14,29 @@ const rail = (props: Record<string, unknown>) => container.renderToString(AppRai
 const item = (html: string, id: string) =>
   html.match(new RegExp(`<a[^>]*nav-${id}"[\\s\\S]*?</a>`))![0];
 
+// Revised for orchestrator-ui-rebuild 1-4, 2026-12-13: the rail takes no count props; the
+// count and the "waiting on you" line are server-rendered empty and hidden, and filled from the
+// live read (`app-shell.test.tsx` asserts the filled figures).
+const waitingLine = (html: string, id: string) =>
+  html.match(new RegExp(`<a[^>]*data-testid="${id}"[^>]*>`))![0];
+
 describe('AppRail Initiatives item', () => {
-  it('AC1: first item, with count and need-you line', async () => {
-    const html = await rail({ active: 'workflows', initiatives: 6, initiativesNeedYou: 2 });
-    expect(html.indexOf('nav-initiatives"')).toBeLessThan(html.indexOf('nav-workflows'));
+  it('AC1: first item, with an empty count and a hidden waiting line', async () => {
+    const html = await rail({ active: 'runs' });
     expect(html.indexOf('nav-initiatives"')).toBeGreaterThan(-1);
+    expect(html.indexOf('nav-initiatives"')).toBeLessThan(html.indexOf('nav-runs"'));
     const a = item(html, 'initiatives');
     expect(a).toContain('href="/initiatives"');
-    expect(a).toContain('class="count');
-    expect(a).toContain('>6<');
-    expect(html).toMatch(
-      /data-testid="nav-initiatives-needs-you"[^>]*data-signal="needs-you"[^>]*>\s*2 need you|data-signal="needs-you"[^>]*data-testid="nav-initiatives-needs-you"[^>]*>\s*2 need you/,
-    );
+    expect(a).toMatch(/data-testid="nav-initiatives-count"[^>]*><\/span>/);
+    const line = waitingLine(html, 'nav-initiatives-waiting');
+    expect(line).toContain('href="/initiatives?filter=needs_you"');
+    expect(line).toMatch(/\shidden[\s>=]/);
   });
 
-  it('AC2: absent at zero', async () => {
-    const html = await rail({ active: 'workflows', initiatives: 0, initiativesNeedYou: 0 });
+  it('AC2: no "need you" wording in the server render', async () => {
+    const html = await rail({ active: 'runs' });
+    expect(html).not.toContain('need you');
     expect(html).not.toContain('nav-initiatives-needs-you');
-    expect(item(html, 'initiatives')).not.toContain('count');
   });
 
   it('AC2: only the active item is current', async () => {
@@ -40,18 +45,19 @@ describe('AppRail Initiatives item', () => {
     expect(item(html, 'initiatives')).toContain('aria-current="page"');
   });
 
-  it('AC2: Shell forwards both props', async () => {
+  it('AC2: Shell renders the same Initiatives structure', async () => {
     const html = await container.renderToString(Shell, {
-      props: { active: 'initiatives', title: 'INITIATIVES', initiatives: 4, initiativesNeedYou: 1 },
+      props: { active: 'initiatives', title: 'INITIATIVES' },
     });
-    expect(item(html, 'initiatives')).toContain('>4<');
-    expect(html).toContain('1 need you');
+    expect(item(html, 'initiatives')).toContain('aria-current="page"');
+    expect(item(html, 'initiatives')).toMatch(/data-testid="nav-initiatives-count"[^>]*><\/span>/);
+    expect(waitingLine(html, 'nav-initiatives-waiting')).toMatch(/\shidden[\s>=]/);
   });
 
-  it('leaves the Workflows need-you line unchanged', async () => {
-    const html = await rail({ active: 'workflows', needsYou: 3 });
-    expect(html).toContain('nav-needs-you');
-    expect(html).toContain('3 need you');
-    expect(html).not.toContain('nav-initiatives-needs-you');
+  it('renders the Runs waiting line to the Runs board, hidden', async () => {
+    const html = await rail({ active: 'runs' });
+    const line = waitingLine(html, 'nav-runs-waiting');
+    expect(line).toContain('href="/"');
+    expect(line).toMatch(/\shidden[\s>=]/);
   });
 });

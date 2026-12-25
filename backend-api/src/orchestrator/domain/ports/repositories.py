@@ -17,6 +17,7 @@ from uuid import UUID
 
 from orchestrator.domain.entities.attempt import Attempt
 from orchestrator.domain.entities.chat_thread import (
+    ChatBuildNotice,
     ChatNotice,
     ChatThread,
     ChatThreadState,
@@ -243,7 +244,8 @@ class AttemptRepository(Protocol):
         ...
 
     def mark_started(self, attempt: Attempt) -> None:
-        """Write the start half: `started_at`, `start_sha`, `frozen_test_files`, `pgid`.
+        """Write the start half: `started_at`, `start_sha`, `frozen_test_files`, `pgid`,
+        `log_path` (the file a harness streams into, named before it starts).
 
         Takes the whole updated entity rather than a keyword per column: AD-8 requires this
         half to commit in its own unit of work before the harness is awaited, and passing
@@ -357,4 +359,19 @@ class ChatNoticeRepository(Protocol):
 
     def set_error(self, gate_record_id: UUID, error: str) -> None:
         """Keep why the claimed record's post failed."""
+        ...
+
+    def add_build(self, notice: ChatBuildNotice) -> bool:
+        """Claim a build Run's `Build started` post; `False`, storing nothing, when it is
+        already claimed."""
+        ...
+
+    def unposted_builds(self, project_id: UUID, since: datetime) -> list[Run]:
+        """Every initiative Run of this Project that started at or after `since`, is still
+        `queued`, `running` or `needs_you`, and has no build claim, oldest start first.
+        Which of them is the initiative's build is the caller's to decide."""
+        ...
+
+    def set_build_error(self, run_id: UUID, error: str) -> None:
+        """Keep why the claimed build post failed."""
         ...

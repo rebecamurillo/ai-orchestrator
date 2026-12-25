@@ -232,21 +232,32 @@ is pulled. `make bundle TAG=<tag>` packs the same directory as a tarball for an 
 A release is a version bump merged on `main`, then a `v<VERSION>` tag; `release.yml` does the
 building and pushing. `DEPLOY.md` §4 holds the reasons, this is the checklist.
 
-1. **Bump, on a branch** (`chore/release-<version>`). The version lives in seven places, nine with the compose
-   image tags; `make lint` (`scripts/check_version.py`) fails when the first five
-   disagree, and the compose tags' agreement is a deployment test (`make test-deploy`):
+1. **Bump, on a branch** (`chore/release-<version>`). The version lives in eight places, twelve with the
+   compose image tags; `make lint` (`scripts/check_version.py`) fails when the first six
+   disagree, the deploy compose tags' agreement is a deployment test (`make test-deploy`),
+   and Garden's compose tag is checked by `make test`:
    - `VERSION` — the number itself (`1.0.0-beta.3`, never a `v` prefix)
-   - `backend-api/pyproject.toml`, `web-client/package.json`,
+   - `backend-api/pyproject.toml`, `web-client/package.json`, `dashboard/package.json`,
      `deploy/kit/.claude-plugin/plugin.json`, `deploy/kit/manifest.json`
    - `contracts/openapi.json` (`info.version`; `make openapi` regenerates it)
    - `backend-api/uv.lock` — the `orchestrator` package entry, in PEP 440 form
      (`1.0.0b3`); `cd backend-api && uv lock --check` proves it
-   - the two `image:` tags in `deploy/docker-compose.yml`, set to `VERSION`
-   - `deploy/release.env` — its pins reviewed
-2. **Pull request, CI green, merge.** The merge commit on `main` gets its own `ci.yml` run;
-   wait for it to succeed. `release.yml` refuses a tag on a commit with no successful
-   `ci.yml` run for that exact SHA. Run `make test-deploy` locally before tagging (its
-   workflow is on manual dispatch for now).
+   - the three `image:` tags in `deploy/docker-compose.yml` (backend-api, web-client and the
+     `setup` service, which runs the backend image), set to `VERSION`
+   - the `image:` tag in `deploy/garden/docker-compose.yml`, set to `VERSION`
+     (`dashboard/tests/unit/release-files.test.ts`, in `make test`)
+   - `deploy/release.env` — its pins reviewed. A compose-only install reads no `release.env`
+     and runs on the defaults of `scripts/harness/*.sh` and `infrastructure/settings.py`;
+     `make test` (settings against `.env.example` against `release.env`) and `make test-deploy`
+     (the scripts against `release.env`) fail when they differ
+   - the literal tag in the install commands of `INSTALL.md`, `README.md` and
+     `guide/host/install.md`; `python3 scripts/check_guide.py --write` copies the guide page
+     into `deploy/README.md`
+2. **Local gates, pull request, merge.** Run `make lint test` (and `make test-deploy`, whose
+   workflow is on manual dispatch) locally before tagging. `release.yml` no longer waits for
+   a green `ci.yml` run on the tagged commit (Operator, 2026-12-21), so the tag can follow the
+   merge at once; CI's run on the merge commit still reports, and a red one means a new
+   patch version, never a moved tag.
 3. **Tag the merge commit and push the tag:**
 
    ```bash

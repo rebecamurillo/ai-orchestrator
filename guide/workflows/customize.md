@@ -123,25 +123,28 @@ A step with no `gate` still runs, and is reported `unvalidated` — never shown 
 
 | Kind | `with` keys | What it does |
 | --- | --- | --- |
-| `run:` (shell) | — | Runs the command in the Run's worktree with the Project's env. A command that resolves empty plans the row `skipped` |
-| `agent` | `harness`, `model`, `workdir`, and one dispatch form: `skill` (+ `args`, `prompt_extra`), `prompt`, or `prompt_file` | Dispatches a coding agent |
+| `run:` (shell) | — | Runs the command in the Run's worktree with the Project's env. The orchestrator fetches the origin first, so `origin/*` refs are current on every run and every retry. The command itself holds no git credential, and the base clone is blobless: refs, commits and trees are local (`git rev-parse`, `git diff --name-only`), but file contents of an `origin/*` ref that was never checked out may not be, and fetching them fails; `GIT_NO_LAZY_FETCH=1` makes such a read fail at once instead of trying. A command that resolves empty plans the row `skipped` |
+| `agent` | `harness`, `model`, `workdir`, and one dispatch form: `skill` (+ `intent`, `prompt_extra`), `prompt`, or `prompt_file`. `intent` fills the `{intent}` token of the `dispatch` clause; `args` is accepted and sends nothing | Dispatches a coding agent. The orchestrator fetches the origin before each dispatch; the agent holds no git credential, so its prompt must not tell it to `git fetch` or push — it reads `origin/*` as already fetched |
 | `checkpoint` | `when` | Stops the Run for a human; a falsy `when` plans it `skipped` |
 | `template` | `name`, `version` (omit to follow latest), `inputs` | Calls another template. No `timeout_min`/`on_fail` on the call itself |
 | `git.worktree` | `base`, `branch`, `mode` | Opens the Run's worktree |
 | `git.sync` | — | Fetch and fast-forward |
-| `git.merge` | `from` | Merges `origin/{from}` into the Run's branch |
-| `git.submodule` | none or `update`, **or** `workdir` + `branch` (+ `base`) | Init/update submodules, or check out a branch inside one |
+| `git.merge` | `from` | Merges `origin/{from}` into the Run's branch, first fast-forwarding that branch to its origin head when it is strictly behind; a branch with commits of its own is merged as it stands |
+| `git.submodule` | none, `update` or `recursive`, **or** `workdir` + `branch` (+ `base`) | Init/update submodules, or check out a branch inside one. The update recurses into the members' own submodules; `recursive: false` stops at the first level. A failed update names the submodule git stopped on: `submodule update failed: <path>` |
 | `git.commit` | `message`, `workdir` | Commits (the protected-path check runs here) |
-| `git.push` | `branch`, `workdir`, `allow_default_branch` | Pushes; refuses the default branch unless `allow_default_branch: true` in an `interactive` template on an attached worktree. A step-level `retry: {max: 1-3, sync_first: true}` syncs and pushes again after a rejection, each try in the step log |
+| `git.push` | `branch`, `workdir`, `allow_default_branch` | Pushes; refuses the default branch unless `allow_default_branch: true` in an `interactive` template on an attached worktree. A step-level `retry: {max: 1-3, sync_first: true}` syncs and pushes again after a rejection, each try in the step log. The sync only fast-forwards: a branch holding commits the moved origin lacks (a merge commit included) still parks `push_rejected`. When the remote explains its refusal (`remote:` lines, `! [remote rejected] … (reason)`), the park reason quotes it, for example a token without the `workflow` scope |
 | `pr.link` | `branch` | Records the compare URL |
 | `bmad.install` | — | Installs the BMAD method into the worktree |
 
 An `agent` step also takes, beside `with`:
 
-- `prompts: {dispatch, rendered, answer, halt, redispatch}` — every sentence the agent is
-  sent is written here; the orchestrator adds none of its own. The `skill` form requires
-  `dispatch` and `rendered`; `pause_when` requires `halt`. Single-brace tokens (`{skill}`,
-  `{spec_folder}`, `{story_id}`, `{path}`, `{condition}`, `{answer}`) are filled at dispatch.
+- `prompts: {dispatch, rendered, answer, halt, redispatch, standing}` — every sentence the
+  agent is sent is written here; the orchestrator adds none of its own. The `skill` form
+  requires `dispatch` and `rendered`; `pause_when` requires `halt`. Single-brace tokens
+  (`{skill}`, `{spec_folder}`, `{story_id}`, `{intent}`, `{path}`, `{condition}`, `{answer}`)
+  are filled at dispatch. `standing` fronts the Run's standing rules (`runs/parks`) on every
+  dispatch while the Run holds one; `{rules}` is where the list goes, one `- ` line per
+  rule. A row with no `standing` clause still receives the rules, bare.
 - `expect: {files: [glob], success: [...], blocked: [...], checkpoint: [...],
   misconfigured_when: [...]}` — the result file the step must leave and how its status
   routes.

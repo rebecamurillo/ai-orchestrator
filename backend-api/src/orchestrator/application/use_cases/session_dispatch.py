@@ -4,7 +4,8 @@ span, its group committed before it is awaited, and the exit recorded. Split out
 `session_turn.py`, which reads the turn and closes it.
 
 Every write here is the turn's own attempt row, through `attempt_writes` (AD-8). `ended_at`
-is never written: a turn stays open until `session_commit` has committed and billed it.
+is never written: a turn stays open until `session_commit` has committed and billed it, and
+the harness's exit leaves it `running` until then.
 """
 
 from __future__ import annotations
@@ -15,10 +16,12 @@ from typing import Any
 from orchestrator.application.rules import consult, push_anchors, session
 from orchestrator.application.rules.conversation import STEP_KEY, close_clause
 from orchestrator.application.rules.merge_conflict import unmerged_paths
+from orchestrator.application.rules.routing import HARNESS_EXIT
 from orchestrator.application.steps import (
     CONVERSATION_KIND,
     MERGE_KIND,
     agent_env,
+    agent_failure,
     agent_tail,
     agent_workdir,
     records,
@@ -48,7 +51,7 @@ from orchestrator.domain.entities.run import Run
 from orchestrator.domain.entities.step_run import StepRun
 from orchestrator.domain.ids import new_id
 from orchestrator.domain.ports.git import GitError
-from orchestrator.domain.ports.harness import Harness, HarnessHandle
+from orchestrator.domain.ports.harness import Harness, HarnessHandle, HarnessResult
 
 UNKNOWN_HARNESS = "unknown harness {name}"
 NOT_INSTALLED = "skill {name} is not installed on {harness}; name its repository path in with.skill"
@@ -152,8 +155,14 @@ def dispatch(turn: Turn) -> None:
         workspace.remove(path)
     workspace.write(consult.IGNORE_FILE, consult.IGNORE_ALL)
     workspace.write(session.REPLY_FILE, "")
+    # the harness streams into this file from its first line, so it is readable while it runs
     started = ctx.attempt.model_copy(
-        update={**agent_workdir.start_shas(ctx), "status": "running", "pgid": None}
+        update={
+            **agent_workdir.start_shas(ctx),
+            "status": "running",
+            "pgid": None,
+            "log_path": str(log_path(ctx)),
+        }
     )
     committed(ctx, lambda attempts: attempts.mark_started(started))
     tracer = ctx.ports.tracer
@@ -179,18 +188,29 @@ def _run(turn: Turn, harness: Harness, started: Attempt, traceparent: str, ref: 
     if not still_open:
         require_process(ctx).kill_group(handle.pgid)
     result = harness.wait(handle)
-    closed = {} if still_open else {"status": "error", "output_ref": SESSION_CLOSED}
+    closed = {} if still_open else {"output_ref": SESSION_CLOSED}
+    # the turn stays `running`: readers take `done` as final, so `session_commit` writes the
+    # status with the reply and `ended_at` (issue #76)
     finished = running.model_copy(
         update={
-            "status": "done" if result.exit_code == 0 else "error",
             "exit_code": result.exit_code,
             "session_id": result.session_id,
             "log_path": str(result.log_path),
             **agent_tail.usage(result),
+            **_failed(ctx, result),
             **closed,
         }
     )
     committed(ctx, lambda attempts: attempts.update(finished))
+
+
+def _failed(ctx: StepContext, result: HarnessResult) -> dict[str, Any]:
+    """A non-zero exit's reason, the sentence an `agent` row would park with (issue #89 A4):
+    `output_ref` is what the initiative page shows as the turn's failure reason."""
+    if not result.exit_code:
+        return {}
+    reason = agent_failure.failure_reason(ctx, result)
+    return {"output_ref": reason or HARNESS_EXIT.format(code=result.exit_code)}
 
 
 def _commit_group(ctx: StepContext, running: Attempt) -> bool:

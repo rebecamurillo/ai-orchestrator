@@ -67,6 +67,7 @@ every single-tree test keeps the behaviour it had.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -118,6 +119,7 @@ class FakeGit(FakeAnalysisGit):
         status: list[Any] | None = None,
         status_ignoring_submodules: list[Any] | None = None,
         stage: list[Any] | None = None,
+        ignored: list[Any] | None = None,
         commit: list[Any] | None = None,
         diff_names: list[Any] | None = None,
         diff_changes: list[Any] | None = None,
@@ -172,6 +174,8 @@ class FakeGit(FakeAnalysisGit):
             # so every test written before H7 keeps the answer it scripted (H7, 2026-09-24).
             "status_ignoring_submodules": status_ignoring_submodules or [],
             "stage": stage or [None],
+            # nothing ignored: a fake nobody scripted stages every path it is handed (#53)
+            "ignored": ignored or [frozenset()],
             "commit": commit or [DEFAULT_SHA],
             "diff_names": diff_names or [()],
             "diff_changes": diff_changes or [()],
@@ -283,6 +287,10 @@ class FakeGit(FakeAnalysisGit):
     def stage(self, worktree: Path, pathspec: str | None = None) -> None:
         self._answer("stage", (worktree, pathspec))
 
+    def ignored(self, worktree: Path, paths: Sequence[str]) -> frozenset[str]:
+        answer: frozenset[str] = self._answer("ignored", (worktree, tuple(paths)))
+        return answer
+
     def commit(self, worktree: Path, message: str, workdir: str | None = None) -> str | None:
         # `workdir` joins the recorded call only when the caller passed one — every existing
         # `.called("commit")` unpacking (a dozen tests outside this story's scope: `agent.py`'s
@@ -326,8 +334,10 @@ class FakeGit(FakeAnalysisGit):
 
     # ── the submodule half (H1) ──────────────────────────────────────────────
 
-    def submodule_update(self, worktree: Path) -> tuple[str, ...]:
-        answer: tuple[str, ...] = self._answer("submodule_update", (worktree,))
+    def submodule_update(self, worktree: Path, *, recursive: bool = True) -> tuple[str, ...]:
+        """Recorded as `(worktree,)` for the default, `(worktree, False)` for a shallow one."""
+        arguments = (worktree,) if recursive else (worktree, False)
+        answer: tuple[str, ...] = self._answer("submodule_update", arguments)
         return answer
 
     def submodule_path(self, worktree: Path, workdir: str) -> str | None:

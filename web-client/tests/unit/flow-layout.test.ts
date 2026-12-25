@@ -319,7 +319,8 @@ describe('flowLayout — the attempts gutter', () => {
       expect(edge.sourceHandle).toBe('back');
       expect(edge.targetHandle).toBe('retry');
       expect(edge.label).toBe('retry');
-      expect(edge.markerEnd.color).toBe('var(--color-signal-failed)');
+      // orchestrator-ui-rebuild 1-5, 2026-12-13: the signal alias is renamed to its non-state name.
+      expect(edge.markerEnd.color).toBe('var(--color-danger)');
     }
   });
 
@@ -473,8 +474,10 @@ describe('flowLayout — the column heads', () => {
     const drawn = flowLayout(buildHierarchy(frameLessGraph(), frameLessSteps(), new Set()));
     const heads = drawn.nodes.filter((node) => node.data.kind === 'head');
 
+    // orchestrator-ui-rebuild 2-2 (2026-12-13): the run head is the word `Run`, drawn uppercase
+    // by the column-head style, so the page's text holds no `RUN` token (AC7)
     expect(heads.map((head) => (head.data.kind === 'head' ? head.data.label : ''))).toEqual([
-      'RUN',
+      'Run',
       'AGENTS',
     ]);
   });

@@ -95,7 +95,8 @@ describe('workflowText / workflowHref', () => {
   });
 
   it('links to the run detail route', () => {
-    expect(workflowHref(run({ id: 'r1' }))).toBe('/workflows/r1');
+    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    expect(workflowHref(run({ id: 'r1' }))).toBe('/runs/r1');
   });
 });
 

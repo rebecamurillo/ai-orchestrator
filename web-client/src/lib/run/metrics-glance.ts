@@ -5,6 +5,8 @@
 import type { components } from '../../api/schema';
 import { countSpans, formatValue } from '../metrics/format';
 import type { OriginTarget } from '../../stores/metric-ui';
+import type { RunMetricsState } from '../../stores/run-metrics';
+import type { RunDetailOut } from './detail';
 
 type MetricValueOut = components['schemas']['MetricValueOut'];
 type ResultVersionOut = components['schemas']['ResultVersionOut'];
@@ -124,5 +126,21 @@ export function targetFor(value: MetricValueOut, ctx: TargetContext): OriginTarg
     projectName: ctx.projectName,
     spans: countSpans(ctx.items),
     subscription: ctx.subscription,
+  };
+}
+
+export function metricsContext(
+  detail: RunDetailOut,
+  glance: RunMetricsState,
+  subscription: boolean,
+): TargetContext {
+  return {
+    runLabel: detail.run.label ?? detail.run.branch,
+    versions: glance.versions,
+    selected: glance.selected,
+    latest: glance.metrics?.latest ?? null,
+    projectName: detail.header.meta.project,
+    items: glance.metrics?.items ?? [],
+    subscription,
   };
 }

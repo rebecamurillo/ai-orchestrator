@@ -100,6 +100,7 @@ REFUSAL_SPEC_MD_MISSING = "refusal-spec-md-missing"
 REFUSAL_MODELS_UNLISTED = "refusal-models-unlisted"
 REFUSAL_MODELS_GATEWAY_UNREACHABLE = "refusal-models-gateway-unreachable"
 REFUSAL_GIT_REMOTE_FAILED = "refusal-git-remote-failed"
+REFUSAL_READ_ONLY_TOKEN = "refusal-read-only-token"
 
 #: Reason text -> code, written out so a reworded reason is a visible change here.
 CODE_BY_REASON: Mapping[str, str] = {
@@ -237,6 +238,14 @@ REFUSALS: Mapping[str, CodeEntry] = {
         "instance `GITHUB_TOKEN` is expired, revoked or lacks access to the repository: rotate "
         "it in the instance `.env` and restart from the deploy folder. Otherwise check the "
         "repository URL and the backend's network, then retry; nothing was stored.",
+        "check",
+    ),
+    REFUSAL_READ_ONLY_TOKEN: CodeEntry(
+        REFUSAL_READ_ONLY_TOKEN,
+        "refusal",
+        "the read-only token cannot use this operation",
+        "The bearer is the instance `ORCHESTRATOR_READ_TOKEN`, which reads `GET /api/v1/overview` "
+        "only. Every other operation, and every change, uses `ORCHESTRATOR_TOKEN`.",
         "check",
     ),
 }

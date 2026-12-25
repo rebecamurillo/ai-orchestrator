@@ -20,7 +20,6 @@ a contract, and the executor must survive the row the plan really writes.
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 from orchestrator.application.steps.agent import AgentExecutor
@@ -32,10 +31,11 @@ from tests.unit.application.steps.agent_tail_fixtures import LOG_PATH, a_tail_wo
 from tests.unit.application.templates import plan_fixtures as fixtures
 from tests.unit.fakes.templates import FakeTemplateVersionRepository
 
-#: `templates/repo-init.yaml`, off disk — the same text the shipped-template suite reads, so
-#: this cannot pass against a Template that no longer has the step it is about.
-REPO_ROOT = Path(__file__).resolve().parents[5]
-TEMPLATE = (REPO_ROOT / "templates" / "repo-init.yaml").read_text()
+#: The frozen `repo-init` exemplar, whose `context` row declares no `expect`. Revised (issue
+#: #88, 2026-12-23): this read the shipped `templates/repo-init.yaml`, whose `context` row now
+#: declares a result file, which hard rule 6 says no test may pin; the frameless shape this
+#: module guards is the exemplar's, unchanged.
+TEMPLATE = fixtures.TEXTS["repo-init"]
 
 CONTEXT_ROW = "context"
 

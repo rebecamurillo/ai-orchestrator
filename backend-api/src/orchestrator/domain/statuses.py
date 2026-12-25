@@ -91,6 +91,8 @@ SignalKind = Literal[
     "terminal_resume",
     "start",
     "pause",
+    #: Removes one of the Run's standing rules (issue #99); like `pause`, no Run transition.
+    "revoke_rule",
     "session_start",
     "session_end",
     "step_close",

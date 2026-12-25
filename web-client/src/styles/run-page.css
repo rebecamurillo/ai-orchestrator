@@ -1,0 +1,1018 @@
+/* Run page frame (orchestrator-ui-rebuild 2-1; DESIGN.md, mockups/run.html). The state
+   block's 2 px rule is `.state-rule` of components/state/state.css, the one owner of state
+   colours. */
+
+/* The height chain (EXPERIENCE § 4.1, AC-2.1): above 760 px the page itself never scrolls and
+   each pane scrolls inside. Every `:has()` is anchored on `.rp-frame`, so no other page is
+   touched; `body` lifts these over the layout's scoped rules of equal specificity. */
+body .shell:has(.rp-frame) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+body .surface:has(.rp-frame),
+body main:has(.rp-frame) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.rp-frame {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--space-5);
+  min-height: 0;
+}
+
+.rp-frame > * {
+  flex: none;
+}
+
+.rp-frame > .rp-panes {
+  flex: 1;
+}
+
+.rp-head {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rp-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--type-micro);
+  line-height: var(--type-micro-line);
+  color: var(--color-text-tertiary);
+}
+
+.rp-crumb a {
+  color: var(--color-text-secondary);
+}
+
+.rp-crumb a[aria-current='page'] {
+  font-family: var(--font-mono);
+}
+
+.rp-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.rp-title {
+  margin: 0;
+  font-size: var(--type-detail-title);
+  line-height: var(--type-detail-title-line);
+  font-weight: 400;
+}
+
+.rp-branch {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-title-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.rp-apart {
+  margin-left: var(--space-6);
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--color-line);
+}
+
+.rp-details {
+  position: relative;
+}
+
+.rp-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-2));
+  z-index: 20;
+  min-width: 320px;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface-raised);
+}
+
+.rp-details-table th {
+  padding: var(--space-1) var(--space-5) var(--space-1) 0;
+  text-align: left;
+  font-weight: 400;
+  color: var(--color-text-tertiary);
+}
+
+.rp-details-table td {
+  padding: var(--space-1) 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  overflow-wrap: anywhere;
+}
+
+.rp-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-control);
+  color: var(--color-text);
+  font-size: var(--type-meta);
+}
+
+.rp-btn:hover {
+  text-decoration: none;
+  border-color: var(--color-line-strong);
+}
+
+.rp-btn:disabled {
+  cursor: not-allowed;
+  color: var(--color-text-tertiary);
+}
+
+.rp-btn-primary {
+  border-color: var(--color-accent);
+}
+
+.rp-btn-danger {
+  color: var(--color-danger);
+}
+
+.rp-btn-quiet {
+  border-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+.rp-btn-sm {
+  padding: 0 var(--space-2);
+  font-size: var(--type-micro);
+}
+
+.rp-state {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  padding: var(--space-4) var(--space-6);
+  background: var(--color-surface-raised);
+  position: relative;
+}
+
+.rp-state-rule {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.rp-state-reason {
+  font-size: var(--type-row-body);
+  line-height: var(--type-row-body-line);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.rp-state-next {
+  margin-top: var(--space-1);
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-state-act {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.rp-state-summary,
+.rp-state-links {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-state-tail {
+  margin: var(--space-2) 0 0;
+  max-height: 10lh;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  white-space: pre-wrap;
+}
+
+.rp-state-note {
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-signal-error {
+  margin: 0;
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-figs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-4) 0;
+}
+
+.rp-fig {
+  min-width: 120px;
+  margin-right: var(--space-8);
+  padding-right: var(--space-8);
+  border-right: 1px solid var(--color-line);
+}
+
+.rp-fig:last-of-type {
+  border-right: 0;
+}
+
+.rp-fig-value {
+  display: block;
+  font-size: var(--type-detail-title);
+  line-height: var(--type-detail-title-line);
+  color: var(--color-text);
+}
+
+.rp-fig-value:hover {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.rp-fig-key {
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-fig-origin {
+  font-size: var(--type-micro);
+  color: var(--color-text-tertiary);
+}
+
+.rp-figs-more {
+  align-self: center;
+  margin-left: auto;
+  font-size: var(--type-meta);
+}
+
+.rp-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: var(--color-bg);
+}
+
+.rp-dialog {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 560px;
+  padding: var(--space-8);
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface-raised);
+}
+
+.rp-dialog p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rp-dialog-title {
+  margin: 0;
+  font-size: var(--type-surface-title);
+  font-weight: 400;
+}
+
+.rp-dialog-field {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-dialog-field input {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-control);
+  background: var(--color-surface-input);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+}
+
+.rp-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+/* Panes (orchestrator-ui-rebuild 2-2; EXPERIENCE § 4.2, § 10; mockups/mock.css `panes`). Which
+   pane shows is decided here, on `data-panes` and `data-phone-pane`, and nowhere else. */
+.rp-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  min-height: 0;
+}
+
+.rp-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.rp-pane-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.rp-pane-ctl {
+  display: flex;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.rp-strip {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--type-micro);
+  letter-spacing: 0.06em;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  cursor: pointer;
+}
+
+.rp-strip:hover {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.rp-phone-switch {
+  display: none;
+}
+
+.rp-panes[data-panes='left'] {
+  grid-template-columns: minmax(0, 1fr) var(--space-15);
+}
+
+.rp-panes[data-panes='right'] {
+  grid-template-columns: var(--space-15) minmax(0, 1fr);
+}
+
+.rp-panes[data-panes='left'] .rp-pane-r > :not(.rp-strip),
+.rp-panes[data-panes='right'] .rp-pane-l > :not(.rp-strip) {
+  display: none;
+}
+
+.rp-panes[data-panes='left'] .rp-pane-r > .rp-strip,
+.rp-panes[data-panes='right'] .rp-pane-l > .rp-strip {
+  display: flex;
+}
+
+/* The diagram fills its pane; the old page keeps flow.css's fixed canvas height. */
+.rp-pane-l .rp-pane-body > div:has(> .wf-flow) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.rp-pane-l .wf-flow {
+  flex: 1;
+  height: auto;
+  min-height: 240px;
+}
+
+.rp-pane-l .wf-flow-bar {
+  flex-wrap: wrap;
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.rp-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.rp-pane-head {
+  display: flex;
+  align-items: stretch;
+  padding-right: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.rp-pane-head .rp-pane-ctl {
+  align-items: center;
+}
+
+.rp-tabs {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.rp-tab {
+  padding: var(--space-4) var(--space-6) var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: var(--type-row-body);
+  cursor: pointer;
+}
+
+.rp-tab[aria-selected='true'] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.rp-tabpanel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-6);
+}
+
+.rp-now {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.rp-now-head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rp-now-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.rp-now-name {
+  color: var(--color-text);
+}
+
+.rp-now-path,
+.rp-now-meta {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-now-open,
+.rp-now-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rp-notice {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-raised);
+}
+
+.rp-notice p {
+  margin: 0;
+}
+
+.rp-notice[data-state='failed'] {
+  border-left: 2px solid var(--color-danger);
+}
+
+.rp-now-log {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rp-log,
+.rp-now-tail pre,
+.rp-now-last {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  line-height: var(--type-micro-line);
+  white-space: pre-wrap;
+}
+
+.rp-log {
+  max-height: 60vh;
+  overflow: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+}
+
+.rp-log-line[data-first-error] {
+  border-left: 2px solid var(--color-danger);
+  padding-left: var(--space-2);
+}
+
+.rp-log-line[data-first-error]::before {
+  content: 'first error · ';
+  color: var(--color-text-secondary);
+}
+
+.rp-follow {
+  justify-self: start;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-control);
+  color: var(--color-text-secondary);
+  font-size: var(--type-micro);
+}
+
+.rp-now-tail summary {
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta);
+  cursor: pointer;
+}
+
+.rp-keys {
+  position: fixed;
+  top: var(--space-16);
+  right: var(--space-16);
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rp-keys-note {
+  font-size: var(--type-micro);
+  color: var(--color-text-tertiary);
+}
+
+.rp-request {
+  position: relative;
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-surface-raised);
+}
+
+.rp-request-attrib {
+  margin: 0;
+  font-size: var(--type-micro);
+  color: var(--color-text-tertiary);
+}
+
+.rp-request-sec {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--type-row-body);
+  line-height: var(--type-row-body-line);
+}
+
+.rp-request-sec p {
+  margin: 0;
+}
+
+.rp-request-label {
+  font-size: var(--type-micro);
+  color: var(--color-text-secondary);
+}
+
+.rp-request-asked {
+  font-size: var(--type-question);
+  line-height: var(--type-question-line);
+  color: var(--color-text);
+}
+
+.rp-request-ref {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+}
+
+.rp-request-material {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rp-choices {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rp-choice-card {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rp-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  cursor: pointer;
+}
+
+.rp-choice:has(input:checked) {
+  border-color: var(--color-accent);
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+
+.rp-choice-label {
+  color: var(--color-text);
+}
+
+.rp-choice-causes {
+  grid-column: 2;
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-choice-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0 var(--space-4);
+  list-style: none;
+  font-size: var(--type-meta);
+}
+
+.rp-choice-mode {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.rp-request textarea {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-control);
+  background: var(--color-surface-input);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.rp-request-send {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.rp-request-after {
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-request-refusal {
+  position: relative;
+  margin: 0;
+  padding-left: var(--space-3);
+  font-size: var(--type-meta);
+}
+
+.rp-unsent-note blockquote {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--color-line-strong);
+  white-space: pre-wrap;
+}
+
+/* The step and file views of the left pane (EXPERIENCE § 4.7). */
+.rp-step-view,
+.rp-file-view {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-6);
+}
+
+.rp-left-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rp-left-name {
+  color: var(--color-text);
+}
+
+.rp-left-meta {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-left-addr {
+  margin: 0;
+}
+
+.rp-addr {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-raised);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.rp-step-tabs {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.rp-step-panel pre,
+.rp-file-reader pre {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  line-height: var(--type-micro-line);
+  white-space: pre-wrap;
+}
+
+.rp-step-line {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+}
+
+.rp-step-log {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rp-step-log-bar {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.rp-step-attempts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--type-meta);
+}
+
+.rp-step-attempts th,
+.rp-step-attempts td {
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.rp-step-attempts tr[data-selected='true'] td {
+  border-bottom-color: var(--color-line-strong);
+}
+
+.rp-step-retry pre {
+  margin: var(--space-1) 0 0;
+  white-space: pre-wrap;
+}
+
+.rp-steps-open {
+  font-family: var(--font-mono);
+}
+
+.rp-step-attempts button[aria-pressed='true'] {
+  border-color: var(--color-accent);
+}
+
+.rp-file-reader {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+}
+
+.rp-seg {
+  display: inline-flex;
+}
+
+.rp-seg .rp-btn + .rp-btn {
+  border-left: 0;
+}
+
+.rp-seg .rp-btn[aria-pressed='true'] {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+}
+
+@media (max-width: 1100px) {
+  /* AC-2.9: "both" shows the panel and folds the diagram to its strip */
+  .rp-panes[data-panes='both'] {
+    grid-template-columns: var(--space-15) minmax(0, 1fr);
+  }
+
+  .rp-panes[data-panes='both'] .rp-pane-l > :not(.rp-strip) {
+    display: none;
+  }
+
+  .rp-panes[data-panes='both'] .rp-pane-l > .rp-strip {
+    display: flex;
+  }
+}
+
+@media (max-width: 760px) {
+  /* P-3: one pane at a time; the page may scroll down, never sideways */
+  html:has(.rp-frame) {
+    min-width: 0;
+  }
+
+  body .shell:has(.rp-frame) {
+    height: auto;
+    overflow: visible;
+  }
+
+  .rp-panes,
+  .rp-panes[data-panes] {
+    display: block;
+  }
+
+  .rp-pane {
+    min-height: 70vh;
+  }
+
+  .rp-panes[data-panes] .rp-pane > .rp-strip,
+  .rp-panes .rp-pane-ctl {
+    display: none;
+  }
+
+  .rp-phone-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+
+  .rp-panes[data-panes] .rp-pane > :not(.rp-strip) {
+    display: flex;
+  }
+
+  .rp-panes[data-phone-pane='panel'] .rp-pane-l,
+  .rp-panes[data-phone-pane='diagram'] .rp-pane-r {
+    display: none;
+  }
+
+  .rp-tab {
+    padding: var(--space-4) var(--space-4) var(--space-3);
+  }
+
+  /* the workspace map folds to one toggle line above the run bar (EXPERIENCE § 5 Phone); each
+     selector outweighs its workspace.css rule, whichever sheet loads last */
+  .ws-page .ws-body > .ws-map {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+
+  .ws-map > .ws-map-toggle {
+    display: inline-flex;
+    gap: var(--space-2);
+    width: 100%;
+    padding: var(--space-3) var(--space-4);
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .ws-map[data-open='false'] .ws-map-body {
+    display: none;
+  }
+
+  .ws-maincol .ws-main > .rp-frame {
+    height: auto;
+    min-height: 0;
+  }
+}
+
+/* Steps and History (EXPERIENCE § 4.6): each table scrolls inside the pane. */
+.rp-steps-tab,
+.rp-history-tab {
+  display: grid;
+  gap: var(--space-4);
+  min-height: 0;
+}
+
+.rp-steps-scroll {
+  min-height: 0;
+  overflow: auto;
+}
+
+.rp-steps,
+.rp-history {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rp-steps th,
+.rp-steps td,
+.rp-history th,
+.rp-history td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.rp-steps thead th,
+.rp-history thead th {
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-steps-group th {
+  padding-top: var(--space-4);
+  background: var(--color-surface-rail);
+  color: var(--color-text);
+}
+
+.rp-steps-id,
+.rp-history-time {
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.rp-steps-num {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.rp-steps tr[data-current='true'] {
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+
+.rp-steps tr[data-marked='true'] {
+  background: var(--color-surface-raised);
+  outline: 1px solid var(--color-line-strong);
+  outline-offset: -1px;
+}
+
+.rp-steps-live {
+  font-size: var(--type-meta);
+  color: var(--color-text-tertiary);
+}
+
+.rp-history td {
+  color: var(--color-text-secondary);
+}
+
+.rp-history td.rp-you {
+  color: var(--color-text);
+}
+
+.rp-history-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  font-size: var(--type-meta);
+  color: var(--color-text-secondary);
+}
+
+.rp-read-failed {
+  position: relative;
+  padding-left: var(--space-5);
+}

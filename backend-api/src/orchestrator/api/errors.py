@@ -192,6 +192,18 @@ UNAUTHORIZED_RESPONSE = {
     "content": {PROBLEM_MEDIA_TYPE: {"schema": PROBLEM_SCHEMA_REF}},
 }
 
+FORBIDDEN_RESPONSE = {
+    "model": ProblemDetail,
+    "description": "The bearer is the read-only token and this operation is not on its allow-list.",
+    "content": {PROBLEM_MEDIA_TYPE: {"schema": PROBLEM_SCHEMA_REF}},
+}
+
+#: What every route behind the bearer dependency declares, passed to `include_router`.
+PROTECTED_RESPONSES: dict[int | str, dict[str, Any]] = {
+    401: UNAUTHORIZED_RESPONSE,
+    403: FORBIDDEN_RESPONSE,
+}
+
 
 def problem_response(detail: ProblemDetail, headers: dict[str, str] | None = None) -> Response:
     """Render a problem document with the media type that makes it machine-readable."""

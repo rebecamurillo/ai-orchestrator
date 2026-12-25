@@ -2,8 +2,11 @@
 /**
  * Every surface opens with one of these and never with a hero (UX-DR3): the surface name,
  * a count readout beside it, then whatever filters the surface offers, right-aligned, over
- * a hairline. The bar states where you are and how much is here — nothing else.
+ * a hairline. The bar states where you are and how much is here — nothing else. `+ New run`
+ * closes the filters on every page (SPEC CAP-4).
  */
+import Button from './Button.astro';
+
 interface Props {
   title: string;
   count?: string;
@@ -15,7 +18,10 @@ const { title, count } = Astro.props;
 <header class="bar">
   <h1 class="title" data-testid="surface-title">{title}</h1>
   {count && <span class="count">{count}</span>}
-  <div class="filters"><slot name="filters" /></div>
+  <div class="filters">
+    <slot name="filters" />
+    <Button label="+ New run" href="/workflows/new" testId="new-run" />
+  </div>
 </header>
 
 <style>

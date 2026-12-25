@@ -14,11 +14,14 @@ WEB := web-client
 PYTHON_RUN := $(UV) run --locked --directory $(BACKEND)
 # --dir: the web-client scripts run from the repository root, with no `cd` in a recipe
 NODE_RUN := $(PNPM) --dir $(WEB) run
+# Garden, the third component (ARCHITECTURE G-7): its steps follow web-client's in each gate
+GARDEN := dashboard
+GARDEN_RUN := $(PNPM) --dir $(GARDEN) run
 
-.PHONY: install install-e2e doctor lint test coverage e2e e2e-api e2e-ui durability images openapi guide env up down logs platform-up platform-down platform-logs platform-doctor platform-env-sync local local-backend local-web bundle push
+.PHONY: install install-e2e doctor lint test coverage e2e e2e-api e2e-ui e2e-garden durability images openapi guide env up down logs platform-up platform-down platform-logs platform-doctor platform-env-sync local local-backend local-web bundle push
 
 ## install — a fresh checkout to a machine the gates run on (scripts/install.sh)
-## Syncs backend-api's virtualenv from uv.lock, installs web-client from pnpm-lock.yaml at
+## Syncs backend-api's virtualenv from uv.lock, installs web-client and dashboard from their pnpm-lock.yaml at
 ## the pinned pnpm, and writes `.env` and `.env.e2e` if they are absent. Every step is a
 ## no-op the second time, so this is the first line of a session, not a one-time ritual.
 ## What it deliberately does NOT do: install uv, Node or Docker. Those are the machine's,
@@ -37,7 +40,8 @@ doctor:
 
 ## lint — ruff · mypy (strict on domain/ and application/) · import-linter · env-contract check
 ##        · test pairs · version manifests · guide pages · contract drift · eslint · prettier --check · tsc --noEmit · astro check
-## the web-client half of the test-pair check runs inside `pnpm lint`
+## then the same contract drift check and `pnpm lint` (plus check-env) for dashboard/
+## the web-client and dashboard halves of the test-pair check run inside their `pnpm lint`
 lint:
 	$(PYTHON_RUN) ruff check . ../scripts ../deploy-tests
 	$(PYTHON_RUN) ruff format --check . ../scripts ../deploy-tests
@@ -49,8 +53,10 @@ lint:
 	$(PYTHON) scripts/check_guide.py
 	$(NODE_RUN) gen:api -- --check
 	$(NODE_RUN) lint
+	$(GARDEN_RUN) gen:api -- --check
+	$(GARDEN_RUN) lint
 
-## test — backend unit tests (pytest) + web-client unit tests (vitest); no Postgres, no network
+## test — backend unit tests (pytest) + web-client and dashboard unit tests (vitest); no Postgres, no network
 ## coverage is measured in the same run (AD-18): the second line re-reports over the two rule
 ## packages alone, where 100 % branch coverage is the gate. `coverage.xml` is what `make
 ## coverage` reads; both it and `.coverage` are git-ignored.
@@ -58,6 +64,7 @@ test:
 	$(PYTHON_RUN) pytest tests/unit -q --cov --cov-report=term-missing:skip-covered --cov-report=xml
 	$(PYTHON_RUN) coverage report --include='src/orchestrator/domain/*,src/orchestrator/application/*' --fail-under=100
 	$(NODE_RUN) test
+	$(GARDEN_RUN) test
 
 ## coverage — changed lines >= 90 % (AD-18), against the branch this work forks from.
 ## Reads the `coverage.xml` that `make test` wrote, so it runs after it, and needs the base
@@ -127,11 +134,24 @@ e2e-ui:
 	$(NODE_RUN) build
 	$(NODE_RUN) e2e
 
-## images — build both container images without starting anything
-## `make up` builds them too, but only as a side effect of running the stack; this is the
-## gate that proves a Dockerfile still builds, on a runner with no ports to bind
+## e2e-garden — playwright: Garden's demo flows (EXPERIENCE § 10) against stub instances
+## A CI gate, not a Run command (G-8). It binds its own ports, never the dev stack's, and
+## builds with placeholder secrets as dashboard/Dockerfile does: nothing is inlined, but
+## `validateSecrets` refuses a build without them. The browser install is a no-op once present.
+GARDEN_E2E_PORT ?= 4391
+GARDEN_E2E_STUB_PORT ?= 4392
+e2e-garden:
+	$(PNPM) --dir $(GARDEN) exec playwright install chromium
+	GARDEN_TOKEN=unset-at-build GARDEN_SESSION_SECRET=unset-at-build GARDEN_SECRET_KEY=unset-at-build $(GARDEN_RUN) build
+	GARDEN_E2E_PORT=$(GARDEN_E2E_PORT) GARDEN_E2E_STUB_PORT=$(GARDEN_E2E_STUB_PORT) $(PNPM) --dir $(GARDEN) exec playwright test tests/e2e/demo.spec.ts
+
+## images — build the three container images without starting anything
+## `make up` builds the two compose images too, but only as a side effect of running the stack;
+## this is the gate that proves a Dockerfile still builds, on a runner with no ports to bind.
+## Garden is not in the root compose file (R3), so its image is built from its own Dockerfile.
 images:
 	docker compose build
+	docker build -t dashboard:dev $(GARDEN)
 
 ## ── the release version: one file, reused everywhere ────────────────────────
 ## `VERSION` at the repository root is the image tag (`ghcr.io/…/backend-api:$(TAG)`), the
@@ -150,12 +170,13 @@ push:
 bundle:
 	./scripts/bundle.sh $(TAG)
 
-## openapi — export contracts/openapi.json, then regenerate the web-client types (AD-3)
+## openapi — export contracts/openapi.json, then regenerate the web-client and dashboard types (AD-3)
 ## the exporter writes through a temporary file: `> contracts/openapi.json` would empty the
 ## committed contract before the export ran, and leave it empty when the export failed
 openapi:
 	$(PYTHON_RUN) python -m orchestrator.tools.export_openapi --output ../contracts/openapi.json
 	$(NODE_RUN) gen:api
+	$(GARDEN_RUN) gen:api
 
 ## guide — build guide/ into guide-build/ as the image does (AD-32)
 ## writes stamped pages, errors/{code}.md and guide-index.json; guide-build/ is git-ignored

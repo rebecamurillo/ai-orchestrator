@@ -337,6 +337,26 @@ def test_a_dirty_hub_is_swept_at_the_root_while_the_member_checkout_is_left_alon
     assert all(len(call) == ROOT_COMMIT_CALL for call in wip)
 
 
+def test_a_root_row_whose_only_dirt_is_inside_a_submodule_makes_no_wip_commit() -> None:
+    """A submodule holding untracked files shows in the hub's plain status, but `Git.stage`
+    never stages a gitlink, so committing it fails with nothing staged — on every turn of
+    every session, since nothing the agent does cleans the member. The root sweep reads the
+    hub in the scope it stages, exactly as the `workdir` sweep's hub half already did."""
+    world = a_tail_world(
+        previous=an_attempt(an_agent_row(), 1, status="error", end_sha=None),
+        git=FakeGit(
+            statuses={WORKTREE: f" m {WORKDIR}\n"},
+            status_ignoring_submodules=[""],
+            head_sha=[HEAD_SHA, END_SHA],
+        ),
+    )
+
+    run(world)
+
+    assert [call for call in world.git.called("commit") if call[1].startswith("wip:")] == []
+    assert (Path(WORKTREE), True) in world.git.called("status")
+
+
 # ── the frozen test set: globs on workdir-relative paths ────────────────────
 
 

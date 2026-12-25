@@ -10,10 +10,16 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  *
  * Every metrics route is answered with `page.route()` (the stub backend holds no Run), the
  * `run-detail-tabs.spec.ts` precedent. The catalogue below is a fixture this spec owns.
+ *
+ * orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1): the tests that opened the run panel's
+ * Metrics tab assert the same behaviour on `/runs/{id}/metrics` — the cost glance is the What it
+ * cost box, the figures-differ card its "differs · why?" chip, the version selector and
+ * Recalculate sit behind ⋯, the tables and charts are the page's Breakdowns.
  */
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939ab';
-const URL = `/workflows/${RUN_ID}`;
+const URL = `/runs/${RUN_ID}`;
+const PAGE = `/runs/${RUN_ID}/metrics`;
 const LABEL = 'familio familio-snake-v2 bench-v1-staged 2026-11-10 10:23';
 const BRANCH = 'feat/snake-v2';
 const LIVE_LINE = 'Run running · values so far, stored as each attempt ends';
@@ -241,9 +247,16 @@ function calculation(state: string, output = ''): Record<string, unknown> {
   };
 }
 
-/** The METRICS tab's own version selector; the cost block carries a second one. */
-const tabVersion = (page: Page, name: string | RegExp) =>
-  page.getByTestId('wf-metrics-head').getByRole('button', { name, exact: true });
+// orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1): the version selector is ⋯ › Earlier calculations
+const menuVersion = (page: Page, name: string | RegExp) =>
+  page.getByTestId('mp-menu').getByRole('button', { name, exact: true });
+const openMore = async (page: Page) => {
+  const more = page.getByRole('button', { name: 'more' });
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+  await expect(page.getByTestId('mp-menu')).toBeVisible();
+};
+const heading = (page: Page) => page.getByRole('heading', { level: 1, name: /^Metrics · / });
+const costRow = (page: Page, id: string) => page.getByTestId(`mp-box-row-${id}`);
 
 async function mockBackend(page: Page, over: Partial<Backend> = {}): Promise<Backend> {
   const state: Backend = {
@@ -287,6 +300,8 @@ async function mockBackend(page: Page, over: Partial<Backend> = {}): Promise<Bac
         version: live ? null : v,
       });
     }
+    // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1): the page reads the analysis of an ended run
+    if (rest === '/analysis') return json(route, { items: [], step_entries: [] });
     if (rest === '/metrics/calculate' && request.method() === 'POST') {
       return json(route, calculation('queued'), 202);
     }
@@ -302,62 +317,74 @@ async function mockBackend(page: Page, over: Partial<Backend> = {}): Promise<Bac
   return state;
 }
 
-test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics epic 3)', () => {
-  test('an ended Run opens on METRICS with its label as title and the branch first', async ({
+test.describe('/runs/[id] — Run page metrics (orchestrator-run-metrics epic 3) (story 7, 2026-12-14)', () => {
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1): "All metrics ›" opens the page in place of the Metrics tab
+  test('an ended Run opens its metrics page from the run page, with its label as title and the branch first', async ({
     page,
   }) => {
     await mockBackend(page);
     await page.goto(URL);
 
-    await expect(page.getByTestId('wf-title')).toHaveText(LABEL);
-    await expect(page.getByTestId('wf-meta')).toContainText(new RegExp(`^${BRANCH} · `));
-    await expect(page.getByRole('button', { name: 'METRICS', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(page.getByTestId('wf-metrics')).toBeVisible();
+    await page.getByRole('link', { name: 'All metrics ›' }).click();
+    await expect(page).toHaveURL(new RegExp(`${PAGE}$`));
+    await expect(heading(page)).toBeVisible();
+    await expect(page.getByTestId('metrics-page')).toBeVisible();
     // the arrival URL is left alone until the Operator changes something
     expect(page.url()).not.toContain('tab=');
-  });
 
-  test('the cost block shows both figures and the figures-differ card', async ({ page }) => {
-    await mockBackend(page);
-    await page.goto(URL);
-
-    const glance = page.getByTestId('wf-glance');
-    await expect(glance).toContainText('GATEWAY');
-    await expect(glance).toContainText('HARNESS');
+    await page.goBack();
+    // the label moved into the header's Details popover; the branch sits beside the title
+    await expect(page.locator('.rp-title-row .rp-branch')).toHaveText(BRANCH);
+    await page.getByRole('button', { name: 'Details', exact: true }).click();
     await expect(
-      glance.getByRole('button', { name: `${LABEL} gateway cost $15.35` }),
-    ).toBeVisible();
-    await expect(
-      glance.getByRole('button', { name: `${LABEL} harness cost $16.01` }),
-    ).toBeVisible();
-
-    const card = page.getByTestId('wf-figures-differ');
-    await expect(card).toContainText(
-      'gateway $15.35 · harness $16.01 · harness is $0.66 higher (4.3 %)',
-    );
-    await expect(card).toContainText('the budget gate uses the higher figure');
+      page.getByRole('dialog', { name: 'Run details' }).getByTestId('wf-title'),
+    ).toHaveText(LABEL);
   });
 
-  test('equal figures at cent precision show no figures-differ card', async ({ page }) => {
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1): the cost glance is the What it cost box, the
+  // figures-differ card its "differs · why?" chip
+  test('the cost box shows both figures and the "differs · why?" chip (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
     await mockBackend(page);
-    await page.goto(`${URL}?tab=metrics&view=table&v=1`);
+    await page.goto(PAGE);
 
-    await expect(page.getByTestId('wf-glance')).toContainText('showing v1 of 2 · latest is v2');
-    await expect(page.getByTestId('wf-figures-differ')).toHaveCount(0);
+    await expect(
+      costRow(page, 'cost.gateway').getByRole('button', { name: `${LABEL} gateway cost $15.35` }),
+    ).toBeVisible();
+    const harness = costRow(page, 'cost.harness');
+    await expect(
+      harness.getByRole('button', { name: `${LABEL} harness cost $16.01` }),
+    ).toBeVisible();
+    await expect(harness.getByText('differs · why?')).toBeVisible();
+    await harness.getByText('differs · why?').click();
+    await expect(harness).toContainText('method text of cost.figure_gap');
   });
 
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+  test('equal figures at cent precision show no "differs · why?" chip (story 7, 2026-12-14)', async ({
+    page,
+  }) => {
+    await mockBackend(page);
+    await page.goto(`${PAGE}?view=table&v=1`);
+
+    await expect(page.getByTestId('mp-head')).toContainText('calculation 1 ·');
+    await expect(
+      costRow(page, 'cost.harness').getByRole('button', { name: `${LABEL} harness cost $12.00` }),
+    ).toBeVisible();
+    await expect(page.getByText('differs · why?')).toHaveCount(0);
+  });
+
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
   test('a hint opens on click and Enter, never on hover, and Escape returns focus', async ({
     page,
   }) => {
     await mockBackend(page);
-    await page.goto(URL);
+    await page.goto(PAGE);
 
-    const control = page
-      .getByTestId('wf-glance')
-      .getByRole('button', { name: 'how gateway cost is calculated' });
+    const control = costRow(page, 'cost.gateway').getByRole('button', {
+      name: 'how gateway cost is calculated',
+    });
     const dialog = page.getByRole('dialog', { name: 'how gateway cost is calculated' });
 
     await control.hover();
@@ -378,12 +405,12 @@ test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics ep
     await expect(dialog).toHaveCount(0);
   });
 
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
   test('a value opens its origin drawer, which names the n/a reason', async ({ page }) => {
     await mockBackend(page);
-    await page.goto(URL);
+    await page.goto(PAGE);
 
-    await page
-      .getByTestId('wf-glance')
+    await costRow(page, 'cost.gateway')
       .getByRole('button', { name: `${LABEL} gateway cost $15.35` })
       .click();
 
@@ -397,14 +424,15 @@ test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics ep
     await expect(drawer).toHaveCount(0);
   });
 
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1): the by-role table is in the page's Breakdowns
   test('the by-role table is sorted by gateway descending with senior as a row', async ({
     page,
   }) => {
     await mockBackend(page);
-    await page.goto(URL);
+    await page.goto(PAGE);
 
-    const metrics = page.getByTestId('wf-metrics');
-    await expect(metrics.getByText('BY ROLE')).toBeVisible();
+    const metrics = page.getByTestId('mp-breakdowns');
+    await expect(metrics.getByRole('heading', { name: 'BY ROLE', exact: true })).toBeVisible();
     const roleTable = metrics.locator('table', { has: page.getByText('senior') }).first();
     const rows = roleTable.locator('tbody tr');
     await expect(rows).toHaveCount(3);
@@ -415,118 +443,117 @@ test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics ep
     await expect(metrics.getByText('not recorded').first()).toBeVisible();
   });
 
-  test('a view change is written to the URL; ?v=1 reads v1 and says so', async ({ page }) => {
-    const backend = await mockBackend(page);
-    await page.goto(`${URL}?v=1`);
-
-    await expect(page.getByTestId('wf-metrics-head')).toContainText(
-      'showing v1 of 2 · latest is v2',
-    );
-    await expect(tabVersion(page, 'v1')).toHaveAttribute('aria-pressed', 'true');
-    expect(backend.metricUrls.some((u) => u.includes('v=1'))).toBe(true);
-
-    await page.getByRole('button', { name: 'CHART' }).click();
-    await expect(page).toHaveURL(/[?&]tab=metrics(&|$)/);
-    await expect(page).toHaveURL(/[?&]view=chart(&|$)/);
-    await expect(page).toHaveURL(/[?&]v=1(&|$)/);
-
-    await page.getByRole('button', { name: 'ALL METRICS' }).click();
-    await expect(page).toHaveURL(/[?&]metrics=all(&|$)/);
-
-    await tabVersion(page, 'v2 latest').click();
-    await expect(page).not.toHaveURL(/[?&]v=/);
-    await expect(page.getByTestId('wf-metrics-head')).not.toContainText('showing v1');
-  });
-
+  // Declared removal, story 7, 2026-12-14 (Operator answer, park 7): "a view change is written
+  // to the URL; ?v=1 reads v1 and says so" is deleted — the run page does not mirror the metrics
+  // view into its address; the metrics page's "Earlier calculations" carries it later, and the
+  // `?v` arrival itself is `redirect-metrics.spec.ts` and `panel-metrics.test.tsx`.
   test('edit label: Enter saves through PATCH, Escape sends nothing', async ({ page }) => {
     const backend = await mockBackend(page);
     await page.goto(URL);
-    await expect(page.getByTestId('wf-title')).toHaveText(LABEL);
+    // the label editor moved into the header's Details popover (BR-5)
+    const details = page.getByRole('dialog', { name: 'Run details' });
+    const openDetails = async () => {
+      if ((await details.count()) === 0) {
+        await page.getByRole('button', { name: 'Details', exact: true }).click();
+      }
+      await expect(details).toBeVisible();
+    };
+    await openDetails();
+    await expect(details.getByTestId('wf-title')).toHaveText(LABEL);
 
-    await page.getByTestId('wf-label-edit').click();
-    const field = page.getByRole('textbox', { name: 'Run label' });
+    await details.getByTestId('wf-label-edit').click();
+    const field = details.getByRole('textbox', { name: 'Run label' });
     await field.fill('never sent');
     await field.press('Escape');
-    await expect(page.getByTestId('wf-title')).toHaveText(LABEL);
+    // Escape also closes the popover; reopening shows the unchanged label
+    await openDetails();
+    await expect(details.getByTestId('wf-title')).toHaveText(LABEL);
     expect(backend.patches).toEqual([]);
 
-    await page.getByTestId('wf-label-edit').click();
+    await details.getByTestId('wf-label-edit').click();
     await field.fill('snake round 1');
     await field.press('Enter');
-    await expect(page.getByTestId('wf-title')).toHaveText('snake round 1');
+    await expect(details.getByTestId('wf-title')).toHaveText('snake round 1');
     expect(backend.patches).toEqual([{ label: 'snake round 1' }]);
-    await expect(page.getByTestId('wf-header')).toContainText('your label');
+    await expect(details).toContainText('your label');
 
-    await page.getByTestId('wf-label-edit').click();
+    await details.getByTestId('wf-label-edit').click();
     await field.fill('');
     await field.press('Enter');
-    await expect(page.getByTestId('wf-title')).toHaveText(LABEL);
+    await expect(details.getByTestId('wf-title')).toHaveText(LABEL);
     expect(backend.patches).toEqual([{ label: 'snake round 1' }, { label: null }]);
-    await expect(page.getByTestId('wf-header')).toContainText('default label');
+    await expect(details).toContainText('default label');
   });
 
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1): Recalculate is ⋯ › Recalculate
   test('RECALCULATE METRICS confirms, shows the calculation, then selects v3 latest', async ({
     page,
   }) => {
     const backend = await mockBackend(page);
-    await page.goto(URL);
+    await page.goto(PAGE);
+    await openMore(page);
 
     await page.getByTestId('wf-signal-recalculate').click();
     await expect(page.getByTestId('wf-confirm-recalculate-line')).toHaveText(
-      "Creates v3 of this Run's metrics: part A from the Run record. v1 to v2 are kept.",
+      'runs the calculation again; writes result version 3; earlier versions stay',
     );
     await page.getByTestId('wf-confirm-recalculate-yes').click();
 
+    await openMore(page);
     await expect(page.getByTestId('wf-calc-line')).toHaveText('calculating v3 · started 10:00:01');
     await expect(page.getByTestId('wf-signal-recalculate')).toHaveCount(0);
 
     backend.calcState = 'done';
-    await expect(tabVersion(page, 'v3 latest')).toBeVisible({
+    await expect(page.getByTestId('mp-head')).toContainText('calculation 3 ·', {
       timeout: 15_000,
     });
+    await openMore(page);
+    await expect(menuVersion(page, 'v3 latest')).toBeVisible();
     await expect(page.getByTestId('wf-calc-line')).toHaveCount(0);
     await expect(page.getByTestId('wf-signal-recalculate')).toBeVisible();
   });
 
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
   test('a failed calculation prints its line and output and creates no version', async ({
     page,
   }) => {
     await mockBackend(page, { calcState: 'failed', calcOutput: 'MethodError: tokens.input@1' });
-    await page.goto(URL);
+    await page.goto(PAGE);
+    await openMore(page);
 
     await page.getByTestId('wf-signal-recalculate').click();
     await page.getByTestId('wf-confirm-recalculate-yes').click();
 
+    await openMore(page);
     await expect(page.getByTestId('wf-calc-line')).toHaveText(
       'calculation v3 failed · no version created ·',
     );
     await expect(page.getByTestId('wf-calc-output')).toHaveText('MethodError: tokens.input@1');
     await expect(page.getByRole('button', { name: /^v3/ })).toHaveCount(0);
-    await expect(tabVersion(page, 'v2 latest')).toBeVisible();
+    await expect(menuVersion(page, 'v2 latest')).toBeVisible();
   });
 
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1): ⋯ holds no Recalculate and the header reads
+  // "values so far · updated"
   test('a running Run has no RECALCULATE METRICS and states its values so far', async ({
     page,
   }) => {
     await mockBackend(page, { run: { status: 'running' }, versions: [], latest: null });
-    await page.goto(URL);
+    await page.goto(PAGE);
 
-    await expect(page.getByTestId('wf-header')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'GATE', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await expect(heading(page)).toBeVisible();
+    await expect(page.getByTestId('mp-head')).toContainText('values so far · updated');
+    await expect(page.getByTestId('mp-breakdowns')).toContainText(LIVE_LINE);
+    await openMore(page);
     await expect(page.getByTestId('wf-signal-recalculate')).toHaveCount(0);
-
-    await page.getByRole('button', { name: 'METRICS', exact: true }).click();
-    await expect(page.getByTestId('wf-metrics')).toContainText(LIVE_LINE);
   });
 
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
   test('the CHART view draws figures whose marks are focusable and show a tooltip', async ({
     page,
   }) => {
     await mockBackend(page);
-    await page.goto(`${URL}?tab=metrics&view=chart`);
+    await page.goto(`${PAGE}?view=chart`);
 
     const charts = page.getByTestId('wf-metrics-charts');
     await expect(charts).toBeVisible();
@@ -542,11 +569,12 @@ test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics ep
     await expect(byRole.getByRole('tooltip')).toContainText('$9.00');
   });
 
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
   test('PNG downloads a 1640 px wide PNG named after project, label, chart and date', async ({
     page,
   }) => {
     await mockBackend(page);
-    await page.goto(`${URL}?tab=metrics&view=chart`);
+    await page.goto(`${PAGE}?view=chart`);
 
     await expect(page.getByRole('group', { name: 'PNG background' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'TRANSPARENT' })).toHaveAttribute(
@@ -568,11 +596,12 @@ test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics ep
     await expect(page.getByText(/^PNG not written/)).toHaveCount(0);
   });
 
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
   test('the PNG control takes a mouse click', async ({ page }) => {
     // A real pointer click (no force, no dispatchEvent): Playwright's actionability check
     // fails if the chart head paints over the control (epic 3 retro E1).
     await mockBackend(page);
-    await page.goto(`${URL}?tab=metrics&view=chart`);
+    await page.goto(`${PAGE}?view=chart`);
 
     const control = page.getByRole('button', { name: 'PNG cost by role' });
     await expect(control).toBeVisible();
@@ -584,9 +613,10 @@ test.describe('/workflows/[id] — Run page metrics (orchestrator-run-metrics ep
     await expect(page.getByText(/^PNG not written/)).toHaveCount(0);
   });
 
+  // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
   test('the preview switch swaps the screen chart for the export image', async ({ page }) => {
     await mockBackend(page);
-    await page.goto(`${URL}?tab=metrics&view=chart`);
+    await page.goto(`${PAGE}?view=chart`);
 
     await expect(page.getByRole('figure', { name: 'cost by role' })).toBeVisible();
     await page.getByRole('button', { name: 'DARK PAGE' }).click();

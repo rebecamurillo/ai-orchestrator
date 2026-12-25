@@ -1,0 +1,119 @@
+---
+import { GARDEN_SESSION_SECRET, GARDEN_TOKEN } from 'astro:env/server';
+
+import { attemptLogin } from '../lib/login';
+import '../styles/garden.css';
+
+export const prerender = false;
+
+let rejected = false;
+if (Astro.request.method === 'POST') {
+  // a body that is not a form (JSON, text) makes `formData()` throw; it is a rejected login, not a 500
+  const form = await Astro.request.formData().catch(() => null);
+  const response =
+    form &&
+    attemptLogin(
+      form,
+      Astro.request,
+      { token: GARDEN_TOKEN, sessionSecret: GARDEN_SESSION_SECRET },
+      Date.now(),
+    );
+  if (response) return response;
+  rejected = true;
+}
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Log in · Garden</title>
+  </head>
+  <body>
+    <main class="login">
+      <p class="brand">Garden</p>
+      <h1>Log in to Garden</h1>
+      <p class="lead">Paste the Garden token. Everyone who views Garden uses the same one.</p>
+      <form method="post" action="/login">
+        <div class:list={['field', { error: rejected }]}>
+          <label for="garden-token">Garden token</label>
+          <input
+            id="garden-token"
+            name="token"
+            type="password"
+            autocomplete="off"
+            autofocus
+            aria-invalid={rejected ? 'true' : undefined}
+          />
+          {
+            rejected && (
+              <p class="message" role="alert">
+                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                  <path d="M2 2 8 8M8 2 2 8" stroke="currentColor" stroke-width="2" fill="none" />
+                </svg>
+                Token not accepted.
+              </p>
+            )
+          }
+        </div>
+        <button type="submit">Log in</button>
+      </form>
+    </main>
+  </body>
+</html>
+
+<style>
+  .login {
+    max-width: 380px;
+    margin: 12vh auto 0;
+    padding: 0 24px;
+  }
+  .brand {
+    font-weight: 600;
+    color: var(--accent);
+  }
+  h1 {
+    margin-top: 16px;
+    font-size: 1.5rem;
+    font-weight: 600;
+  }
+  .lead {
+    margin-top: 8px;
+    color: var(--text-2);
+  }
+  form {
+    margin-top: 20px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  label {
+    font-weight: 500;
+  }
+  input {
+    padding: 8px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+  }
+  .error input {
+    border-color: var(--state-failed);
+  }
+  .message {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--state-failed);
+  }
+  button {
+    margin-top: 14px;
+    padding: 8px 16px;
+    border-radius: 6px;
+    background: var(--accent);
+    color: var(--surface);
+    font-weight: 600;
+  }
+</style>

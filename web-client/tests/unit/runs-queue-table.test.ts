@@ -52,7 +52,8 @@ describe('QueueTable', () => {
     expect(html).toMatch(/<td>—<\/td>/);
     expect(html).toContain('22222222-2222-2222-2222-222222222222');
     expect(html).toContain('initiative v1 · epics/1');
-    expect(html).toContain('href="/workflows/r1"');
+    // story 2-7, 2026-12-14: the run page is at /runs/{id} (UI-3, UI-4)
+    expect(html).toContain('href="/runs/r1"');
     expect(html).toContain('plan');
     expect(html).toContain('running');
   });

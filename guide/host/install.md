@@ -12,7 +12,7 @@ different version than it. Log Docker in first (`docker login ghcr.io -u <your-g
 the token as the password), then:
 
 ```bash
-docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta kit bootstrap | tar x
+docker run --rm ghcr.io/rebecamurillo/ai-orchestrator/backend-api:1.0.0-beta.15 kit bootstrap | tar x
 cd ai-orchestrator
 ./install.sh
 ```
@@ -26,6 +26,12 @@ command from this folder, `./install.sh upgrade --tag <newer>` (§ Upgrading).
 Offline, or where procurement needs a file to sign for: ask the person who sent you here for
 `make bundle`'s tarball (`ai-orchestrator-deploy-<tag>.tar.gz`), extract it, and run
 `./install.sh` from inside. `docker save` / `docker load` moves the two images the same way.
+
+A compose-only platform (Dokploy, Coolify, Portainer) runs no script: `docker-compose.yml`
+starts with a `.env` holding the secrets of `.env.example`'s REQUIRED section, each with the
+command that generates it above it; `DATABASE_URL` may be left out (the compose file builds it
+from `POSTGRES_PASSWORD`), and `release.env` is optional. The setup step and the upgrade
+checks are then done by hand: § 2b of the repository's `INSTALL.md`.
 
 The script asks for the token and, optionally, the gateway and tracing values, and does the
 rest: it logs Docker in to the registry, writes `.env` with generated secrets, pulls the
@@ -93,7 +99,9 @@ config, never by a container: the one credential a *process* in this stack holds
 Two prompts, and that is deliberate. The first is a GitHub token: a classic PAT. `read:packages`
 pulls the two private images; add `repo` if the same token will be the credential the
 orchestrator uses to clone and push the repositories registered in it — the usual case, and
-there are no per-repository credentials. `docker login ghcr.io` must already have happened for
+there are no per-repository credentials. Add `workflow` with it (*Workflows: read and write*
+on a fine-grained token): without it, GitHub refuses the push of a story that adds or changes
+a file under `.github/workflows/`. `docker login ghcr.io` must already have happened for
 the bootstrap that produced these files; the script does its own login for the pulls. The second
 is the gateway and tracing values, all optional. Blank keeps the gateway, or tracing, off: each
 agent then authenticates on its own, cost figures are provisional, trace links are absent, and

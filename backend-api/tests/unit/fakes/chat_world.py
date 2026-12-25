@@ -40,6 +40,7 @@ from tests.unit.fakes.clock import FakeClock
 from tests.unit.fakes.crypto import FakeCrypto
 from tests.unit.fakes.db import FakeUnitOfWork
 from tests.unit.fakes.engine import FakeWorkflowEngine
+from tests.unit.fakes.initiatives import FakeInitiativeRepository
 from tests.unit.fakes.project_channel import FakeProjectChannelRepository
 from tests.unit.fakes.projects import FakeProjectRepository, FakeRepositoryRepository
 from tests.unit.fakes.runs import (
@@ -142,6 +143,7 @@ class World:
         self.channels = FakeProjectChannelRepository()
         self.projects = FakeProjectRepository()
         self.repositories = FakeRepositoryRepository()
+        self.initiatives = FakeInitiativeRepository()
         self.crypto = FakeCrypto()
         self.chat = FakeChatChannel()
         self.factory = FakeChatChannelFactory(self.chat)
@@ -269,6 +271,7 @@ class World:
             notices=self.notices,
             projects=self.projects,
             repositories=self.repositories,
+            initiatives=self.initiatives,
         )
 
     def ports(self) -> ChatPollPorts:

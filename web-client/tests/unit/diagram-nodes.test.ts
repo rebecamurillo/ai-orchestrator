@@ -35,7 +35,13 @@ describe('RootCard', () => {
 
     expect(html).toContain('data-testid="wf-diagram-node-root"');
     expect(html).toContain('3 epics · 5 stories');
-    expect(html).toContain('>RUN<');
+    // orchestrator-ui-rebuild 2-2 (2026-12-13), nodes drawn with the state set (UI-1): the
+    // root's state is the state component's word and mark, no longer the token `RUN`
+    expect(html).toContain('data-state="running"');
+    expect(html).toContain('data-mark="running"');
+    expect(html).toContain('<span class="state-word">running</span>');
+    expect(html).not.toContain('>RUN<');
+    expect(html).not.toContain('wf-node-token');
     // a running ancestor keeps the strong hairline; blue is the current step's alone
     expect(html).toContain('data-status="inflight"');
   });
@@ -377,5 +383,42 @@ describe('the Files button (epic 2 story 1)', () => {
     );
     expect(root).not.toContain('wf-diagram-files-');
     expect(agent).not.toContain('wf-diagram-files-');
+  });
+});
+
+describe('the state on every card (orchestrator-ui-rebuild 2-2)', () => {
+  it.each([
+    ['queued', 'queued', 'queued'],
+    ['running', 'running', 'running'],
+    ['blocked', 'waiting', 'waiting on you'],
+    ['checkpoint', 'waiting', 'waiting on you'],
+    ['done', 'done', 'done'],
+    ['error', 'failed', 'failed'],
+    ['skipped', 'skipped', 'skipped'],
+    ['planned', 'to-come', 'to come'],
+  ])('a %s agent row draws the %s state', (status, state, word) => {
+    const built = buildHierarchy(
+      twoEpicGraph({ status, token: null }),
+      twoEpicSteps(),
+      new Set(['epics[1]', 'epics[1].stories[0]']),
+    );
+    const card = built.nodes.find((entry) => entry.id === 'epics[1].stories[0].build')!;
+    const html = renderToStaticMarkup(createElement(AgentCard, { node: card, runId: 'r1' }));
+
+    expect(html).toContain(`data-state="${state}"`);
+    expect(html).toContain(`<span class="state-word">${word}</span>`);
+    expect(html).not.toContain('wf-node-token');
+  });
+
+  it('draws the cancelled state for a cancelled run root, and nothing when the wire is silent', () => {
+    const cancelled = renderToStaticMarkup(
+      createElement(RootCard, { node: { ...node('root'), shown: 'cancelled' } }),
+    );
+    expect(cancelled).toContain('data-state="cancelled"');
+
+    const silent = renderToStaticMarkup(
+      createElement(RootCard, { node: { ...node('root'), shown: null } }),
+    );
+    expect(silent).not.toContain('class="state"');
   });
 });

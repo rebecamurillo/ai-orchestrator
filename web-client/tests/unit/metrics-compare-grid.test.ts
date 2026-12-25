@@ -45,7 +45,8 @@ describe('CompareGrid header', () => {
     ).toBeTruthy();
     const first = within(cols[0]);
     expect(first.getByText('DON')).toBeTruthy();
-    expect(first.getByText(A.slice(0, 8)).getAttribute('href')).toBe(`/workflows/${A}`);
+    // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+    expect(first.getByText(A.slice(0, 8)).getAttribute('href')).toBe(`/runs/${A}/metrics`);
     expect(first.getByText('story@3')).toBeTruthy();
     expect(first.getByText('claude')).toBeTruthy();
     expect(first.getByText('coder: m1 · m2')).toBeTruthy();
@@ -169,7 +170,8 @@ describe('CompareGrid body', () => {
     mount(payload);
     expect(screen.getByTestId(`compare-diff-size-${A}`).textContent).toContain('not run');
     const link = within(screen.getByTestId(`compare-diff-size-${A}`)).getByText('recalculate');
-    expect(link.getAttribute('href')).toBe(`/workflows/${A}?tab=metrics&recalculate=1`);
+    // orchestrator-ui-rebuild 5-3, 2026-12-15: metrics on their own page (AC-2.2, AC-5.1)
+    expect(link.getAttribute('href')).toBe(`/runs/${A}/metrics?recalculate=1`);
     expect(screen.getByTestId(`compare-diff-size-${B}`).textContent).toBe('+10 −2 · 3 files');
     expect(within(screen.getByTestId(`compare-col-${B}`)).queryByText('recalculate')).toBeNull();
   });

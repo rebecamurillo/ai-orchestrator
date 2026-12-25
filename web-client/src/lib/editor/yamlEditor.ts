@@ -1,7 +1,7 @@
 /**
- * CodeMirror 6 wiring for the Template YAML editor (3.5): line numbers, the instrument-dark
- * palette (keys in `text-secondary`, `uses:`/`run:` values in `accent`), and the "cursor
- * inside a step" highlight (`surface-raised`). `rewriteVersionLine`, `findStepRange`,
+ * CodeMirror 6 wiring for the Template YAML editor (3.5): line numbers, the palette of the
+ * value set `tokens.css` applies (`editorTheme.ts`: keys in `text-secondary`, `uses:`/`run:`
+ * values in `accent`), and the "cursor inside a step" highlight (`surface-raised`). `rewriteVersionLine`, `findStepRange`,
  * `keyRanges` and `accentRanges` are pure text functions with no DOM dependency, unit-tested
  * directly; `buildYamlExtensions` wires them into the `Extension[]` `TemplateEditor.tsx`
  * mounts. Whether a decoration actually paints a pixel is a real browser's job
@@ -16,6 +16,8 @@
 import { EditorState, RangeSetBuilder, StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, lineNumbers, type DecorationSet } from '@codemirror/view';
 import { yaml } from '@codemirror/lang-yaml';
+
+import { editorTheme } from './editorTheme';
 
 export interface Range {
   from: number;
@@ -194,29 +196,6 @@ export const yamlStepHighlightField = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field),
 });
 
-/** The instrument-dark palette (DESIGN.md): the editor's own ground and gutter, plus the
- * three decoration classes the two `StateField`s above apply. Every colour is a CSS custom
- * property, resolved by the browser exactly as `src/styles/*.css` resolves one, so this
- * module carries no literal hex despite not being a stylesheet `stylesheets.test.ts` scans. */
-const theme = EditorView.theme({
-  '&': {
-    color: 'var(--color-text)',
-    backgroundColor: 'var(--color-surface)',
-    fontFamily: 'var(--font-mono)',
-    fontSize: 'var(--type-command)',
-  },
-  '.cm-content': { caretColor: 'var(--color-accent)' },
-  '.cm-scroller': { fontFamily: 'var(--font-mono)' },
-  '.cm-gutters': {
-    backgroundColor: 'var(--color-surface-rail)',
-    color: 'var(--color-text-tertiary)',
-    border: 'none',
-  },
-  '.cm-yaml-key': { color: 'var(--color-text-secondary)' },
-  '.cm-yaml-accent': { color: 'var(--color-accent)' },
-  '.cm-yaml-step-active': { backgroundColor: 'var(--color-surface-raised)' },
-});
-
 export interface YamlEditorOptions {
   /** Called on every document change, with the editor's full current text. */
   onChange: (value: string) => void;
@@ -230,7 +209,7 @@ export function buildYamlExtensions({ onChange }: YamlEditorOptions): Extension[
     yaml(),
     yamlKeyField,
     yamlStepHighlightField,
-    theme,
+    editorTheme(),
     EditorView.updateListener.of((update) => {
       if (update.docChanged) onChange(update.state.doc.toString());
     }),

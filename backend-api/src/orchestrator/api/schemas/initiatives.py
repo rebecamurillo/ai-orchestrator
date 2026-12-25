@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from orchestrator.api.schemas.common import StorableText, UtcTimestamp
+from orchestrator.api.schemas.common import MoneyStr, StorableText, UtcTimestamp
 from orchestrator.api.schemas.initiative_detail import (
     DetailStepOut,
     DetailWorkflowOut,
@@ -25,7 +26,9 @@ from orchestrator.application.use_cases.initiative_view_types import (
     InitiativeDetail,
     InitiativeList,
     InitiativeRow,
+    InitiativeTotals,
     ListCounts,
+    WorkflowCost,
     WorkflowFoot,
     WorkflowState,
 )
@@ -39,11 +42,13 @@ __all__ = [
     "InitiativeIn",
     "InitiativeListOut",
     "InitiativeRowOut",
+    "InitiativeTotalsOut",
     "ReopenIn",
     "ReopenOut",
     "StartNextIn",
     "StepFileOut",
     "TurnOut",
+    "WorkflowCostOut",
 ]
 
 
@@ -157,6 +162,11 @@ class DetailRunOut(BaseModel):
     position: int
     status: RunStatus
     created_at: UtcTimestamp
+    workflow: int
+    wall_clock_seconds: int | None
+    cost_usd: MoneyStr | None
+    cost_partial_n: int | None
+    cost_partial_m: int | None
 
     @classmethod
     def of(cls, run: DetailRun) -> DetailRunOut:
@@ -168,6 +178,51 @@ class DetailRunOut(BaseModel):
             position=run.position,
             status=run.status,
             created_at=run.created_at,
+            workflow=run.workflow,
+            wall_clock_seconds=run.wall_clock_seconds,
+            cost_usd=run.cost_usd,
+            cost_partial_n=run.cost_partial_n,
+            cost_partial_m=run.cost_partial_m,
+        )
+
+
+class WorkflowCostOut(BaseModel):
+    """One shown workflow's share of the initiative's cost, every round."""
+
+    position: int
+    cost_usd: MoneyStr | None
+    partial_runs: int
+
+    @classmethod
+    def of(cls, share: WorkflowCost) -> WorkflowCostOut:
+        return cls(
+            position=share.position, cost_usd=share.cost_usd, partial_runs=share.partial_runs
+        )
+
+
+class InitiativeTotalsOut(BaseModel):
+    """The initiative's money and counts, computed in the back end (ARCH-1)."""
+
+    cost_usd: MoneyStr | None
+    cost_unrecorded_runs: int
+    cost_partial_runs: int
+    by_workflow: list[WorkflowCostOut]
+    items_done: int
+    items_total: int
+    items_unit: Literal["stories", "steps"]
+    needs_you: int
+
+    @classmethod
+    def of(cls, totals: InitiativeTotals) -> InitiativeTotalsOut:
+        return cls(
+            cost_usd=totals.cost_usd,
+            cost_unrecorded_runs=totals.cost_unrecorded_runs,
+            cost_partial_runs=totals.cost_partial_runs,
+            by_workflow=[WorkflowCostOut.of(share) for share in totals.by_workflow],
+            items_done=totals.items_done,
+            items_total=totals.items_total,
+            items_unit=totals.items_unit,
+            needs_you=totals.needs_you,
         )
 
 
@@ -194,6 +249,7 @@ class InitiativeDetailOut(RowCoreOut):
     last_opened_at: UtcTimestamp | None
     owners: list[str]
     sessions: list[SessionEntryOut]
+    totals: InitiativeTotalsOut
 
     @classmethod
     def of(cls, detail: InitiativeDetail) -> InitiativeDetailOut:
@@ -219,6 +275,7 @@ class InitiativeDetailOut(RowCoreOut):
             last_opened_at=detail.last_opened_at,
             owners=list(detail.owners),
             sessions=[SessionEntryOut.of(entry) for entry in detail.sessions],
+            totals=InitiativeTotalsOut.of(detail.totals),
         )
 
 

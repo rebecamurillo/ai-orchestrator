@@ -30,7 +30,7 @@
  * columns live inside a pannable, scaled transform, and a static row would sit over the
  * wrong ones after the first pan.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '@nanostores/react';
 import type { Edge, ReactFlowInstance } from '@xyflow/react';
 
@@ -56,13 +56,15 @@ type RunGraphOut = components['schemas']['RunGraphOut'];
 interface Props {
   runId: string;
   detail: RunDetailOut;
+  /** The run page's pane controls, last in the bar (EXPERIENCE § 4.3); the old page has none. */
+  paneControls?: ReactNode;
 }
 
 type Phase = { kind: 'loading' } | { kind: 'ready' } | { kind: 'error'; status: number | null };
 
 export const EMPTY_PLAN_TEXT = 'no steps planned';
 
-export default function DiagramSection({ runId, detail }: Props) {
+export default function DiagramSection({ runId, detail, paneControls }: Props) {
   const [mounted, setMounted] = useState(false);
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [graph, setGraph] = useState<RunGraphOut | null>(null);
@@ -159,14 +161,20 @@ export default function DiagramSection({ runId, detail }: Props) {
     );
   }
 
+  // the pane controls stay reachable when there is no canvas to draw
+  const bareBar = paneControls ? <div className="wf-flow-bar">{paneControls}</div> : null;
+
   if (phase.kind === 'error') {
     return (
-      <FailedFetch
-        method="GET"
-        path={`/api/runs/${runId}/graph`}
-        status={phase.status}
-        onRetry={() => void fetchGraph()}
-      />
+      <>
+        {bareBar}
+        <FailedFetch
+          method="GET"
+          path={`/api/runs/${runId}/graph`}
+          status={phase.status}
+          onRetry={() => void fetchGraph()}
+        />
+      </>
     );
   }
 
@@ -193,6 +201,7 @@ export default function DiagramSection({ runId, detail }: Props) {
   if (graph.nodes.length === 0) {
     return (
       <div>
+        {bareBar}
         <p className="wf-diagram-empty">{EMPTY_PLAN_TEXT}</p>
         <footer className="wf-diagram-footer" data-testid="wf-diagram-footer">
           {footer}
@@ -226,6 +235,7 @@ export default function DiagramSection({ runId, detail }: Props) {
         <span className="wf-flow-zoom" data-testid="wf-diagram-zoom">
           {Math.round(zoom * 100)}%
         </span>
+        {paneControls}
       </div>
       <FlowCanvas
         layout={layout}

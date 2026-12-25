@@ -75,7 +75,8 @@ class ChatRateLimited(ChatError):
 
 @runtime_checkable
 class ChatChannel(Protocol):
-    """Post, reply, read replies and check access in one channel. Every failure is `ChatError`.
+    """Post, reply, react, read replies and check access in one channel. Every failure is
+    `ChatError`.
 
     An adapter delivers text as one message or raises `ChatError`; it never splits.
     """
@@ -97,6 +98,11 @@ class ChatChannel(Protocol):
     ) -> None:
         """Post `text` in `thread`, naming `mentions` and appending `trusted_suffix` as
         `post` does."""
+        ...
+
+    def react(self, thread: ThreadRef, emoji: str) -> None:
+        """Add the bot's `emoji` reaction (a short name, e.g. `white_check_mark`, which both
+        platforms share) to the thread's root post. A reaction already there is no failure."""
         ...
 
     def rendered_length(

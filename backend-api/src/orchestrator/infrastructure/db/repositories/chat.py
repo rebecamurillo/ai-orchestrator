@@ -2,15 +2,17 @@
 
 They mirror `tests/unit/fakes/chat_thread.py`. Each `add` is one `INSERT … ON CONFLICT DO
 NOTHING` with no conflict target, so a taken stop, `ref` or id, or an already claimed
-record, writes nothing and answers `False` (`rowcount` is 1 only for a row written): that is
-what keeps two overlapping fires from both posting. `get_for_update` takes a row lock and
-re-reads the row, as `runs.py::get_for_update` does.
+record, writes nothing and answers `False`: that is what keeps two overlapping fires from both
+posting. The answer is the `RETURNING` row, never `rowcount`, which psycopg 3 reported as -1
+for a row it had written (1.0.0-beta.10), so no claim was ever won. `get_for_update` takes a
+row lock and re-reads the row, as `runs.py::get_for_update` does.
 
 4-2's three notice lists hold every filter in the query: `list_notices_due` and
 `list_watched` join the Run for its Project, and `list_watched` is cut at its `limit` there.
 
 `unposted_accepts` is an anti-join: every `senior_accept` on the Project's Runs at or after
-`since` with no `chat_notice` row, with no filter on the Run's status.
+`since` with no `chat_notice` row, with no filter on the Run's status. `unposted_builds` is
+the same shape over `chat_build_notice`: the Project's started, live initiative Runs.
 """
 
 from __future__ import annotations
@@ -23,22 +25,31 @@ from sqlalchemy import exists, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from orchestrator.domain.entities.chat_thread import (
+    ChatBuildNotice,
     ChatNotice,
     ChatThread,
     ChatThreadState,
     NoticeState,
 )
 from orchestrator.domain.entities.gate_record import GateRecord
+from orchestrator.domain.entities.run import Run
 from orchestrator.domain.ports.chat import ChatProvider
 from orchestrator.domain.statuses import ParkKind
-from orchestrator.infrastructure.db.models.chat import ChatNoticeRow, ChatThreadRow
+from orchestrator.infrastructure.db.models.chat import (
+    ChatBuildNoticeRow,
+    ChatNoticeRow,
+    ChatThreadRow,
+)
 from orchestrator.infrastructure.db.models.run import GateRecordRow, RunRow
 from orchestrator.infrastructure.db.repositories.gate_records import to_entity as to_record
+from orchestrator.infrastructure.db.repositories.runs import to_entity as to_run
 
 if TYPE_CHECKING:  # pragma: no cover — typing only
     from sqlalchemy.orm import Session
 
 ACCEPT_EVENT = "senior_accept"
+#: The Run statuses whose build may still get its `Build started` line.
+LIVE = ("queued", "running", "needs_you")
 
 
 def thread_values(thread: ChatThread) -> dict[str, Any]:
@@ -98,10 +109,12 @@ class SQLAlchemyChatThreadRepository:
 
     def add(self, thread: ChatThread) -> bool:
         statement = (
-            insert(ChatThreadRow.__table__).values(**thread_values(thread)).on_conflict_do_nothing()
+            insert(ChatThreadRow.__table__)
+            .values(**thread_values(thread))
+            .on_conflict_do_nothing()
+            .returning(ChatThreadRow.__table__.c.id)
         )
-        result = self._session.execute(statement)
-        return bool(result.rowcount == 1)
+        return self._session.execute(statement).first() is not None
 
     def get(self, thread_id: UUID) -> ChatThread | None:
         row = self._session.get(ChatThreadRow, thread_id)
@@ -207,9 +220,9 @@ class SQLAlchemyChatNoticeRepository:
                 error=notice.error,
             )
             .on_conflict_do_nothing()
+            .returning(ChatNoticeRow.__table__.c.gate_record_id)
         )
-        result = self._session.execute(statement)
-        return bool(result.rowcount == 1)
+        return self._session.execute(statement).first() is not None
 
     def unposted_accepts(self, project_id: UUID, since: datetime) -> list[GateRecord]:
         claimed = exists().where(ChatNoticeRow.gate_record_id == GateRecordRow.id)
@@ -230,5 +243,36 @@ class SQLAlchemyChatNoticeRepository:
         self._session.execute(
             update(ChatNoticeRow)
             .where(ChatNoticeRow.gate_record_id == gate_record_id)
+            .values(error=error)
+        )
+
+    def add_build(self, notice: ChatBuildNotice) -> bool:
+        statement = (
+            insert(ChatBuildNoticeRow.__table__)
+            .values(run_id=notice.run_id, created_at=notice.created_at, error=notice.error)
+            .on_conflict_do_nothing()
+            .returning(ChatBuildNoticeRow.__table__.c.run_id)
+        )
+        return self._session.execute(statement).first() is not None
+
+    def unposted_builds(self, project_id: UUID, since: datetime) -> list[Run]:
+        claimed = exists().where(ChatBuildNoticeRow.run_id == RunRow.id)
+        statement = (
+            select(RunRow)
+            .where(
+                RunRow.project_id == project_id,
+                RunRow.initiative_id.is_not(None),
+                RunRow.started_at >= since,
+                RunRow.status.in_(LIVE),
+                ~claimed,
+            )
+            .order_by(RunRow.started_at, RunRow.id)
+        )
+        return [to_run(row) for row in self._session.scalars(statement).all()]
+
+    def set_build_error(self, run_id: UUID, error: str) -> None:
+        self._session.execute(
+            update(ChatBuildNoticeRow)
+            .where(ChatBuildNoticeRow.run_id == run_id)
             .values(error=error)
         )

@@ -17,6 +17,17 @@ export default defineConfig({
   // address rather than leaving it at `localhost` also keeps the Playwright `webServer`
   // check unambiguous, since `localhost` resolves to both ::1 and 127.0.0.1.
   server: { host: '127.0.0.1', port: 4321 },
+  security: {
+    // Behind a TLS-terminating proxy the socket is plain HTTP, so without this Astro builds
+    // `http://<host>` and its origin check refuses the browser's `Origin: https://<host>`
+    // (issue #81). The image is built before any host is known, so no real hostname can be
+    // listed here: this pattern makes Astro take the scheme from `X-Forwarded-Proto` (https
+    // only) while trusting no `X-Forwarded-Host` and so no `X-Forwarded-For` either — the
+    // origin is still the browser's own `Host` header, which a cross-site page cannot set.
+    // The hostname is upper case on purpose: WHATWG URL parsing lower-cases every hostname,
+    // so it can never equal one and the pattern matches no host. `checkOrigin` stays on.
+    allowedDomains: [{ protocol: 'https', hostname: 'NO-FORWARDED-HOST' }],
+  },
   env: {
     schema: {
       // the base URL of backend-api; only `src/api/server.ts` ever reads it

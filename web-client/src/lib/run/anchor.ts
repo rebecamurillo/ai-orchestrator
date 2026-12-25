@@ -1,11 +1,11 @@
 /**
  * The `#step-{seq}` fragment the Runs history links a row with (7.5, SPEC CAP-5, UX-DR14).
  *
- * A history row links to `/workflows/{run_id}#step-{seq}` (`lib/runs/history.ts::rowHref`),
- * and the Run detail has to land on that row rather than at the top of a table with fifty of
- * them. The browser cannot do it on its own: the Steps table is inside a `client:load`
- * island that renders nothing until its first fetch resolves (`RunDetail.tsx`), so by the
- * time the row exists the browser has long since given up on the fragment. `RunDetail.tsx`
+ * A history row links to `/runs/{run_id}#step-{seq}` (`lib/runs/history.ts::rowHref`),
+ * and the run page has to land on that row rather than at the top of a table with fifty of
+ * them. The browser cannot do it on its own: the Steps tab is inside a `client:load`
+ * island that renders nothing until its first fetch resolves (`RunPage.tsx`), so by the
+ * time the row exists the browser has long since given up on the fragment. The Steps tab
  * scrolls to it itself, and these are the pure pieces of that — the id an anchored row
  * carries, the seq a fragment names, and how long the row stays promoted afterwards.
  *
@@ -35,4 +35,19 @@ export function stepAnchorId(seq: number): string {
 export function anchoredSeq(hash: string): number | null {
   const match = /^#step-(\d+)$/.exec(hash);
   return match ? Number(match[1]) : null;
+}
+
+/**
+ * What a `#step-` fragment names on the run page: a seq, or the text as written when it is not
+ * one (the page says that step is not in this run); `null` when the hash is no `#step-` at all.
+ */
+export function stepFragment(hash: string): { seq: number } | { raw: string } | null {
+  if (!hash.startsWith('#step-')) return null;
+  const rest = hash.slice('#step-'.length);
+  if (/^\d+$/.test(rest)) return { seq: Number(rest) };
+  try {
+    return { raw: decodeURIComponent(rest) };
+  } catch {
+    return { raw: rest };
+  }
 }

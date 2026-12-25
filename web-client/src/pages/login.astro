@@ -15,13 +15,20 @@
 import { actions } from 'astro:actions';
 
 import Button from '../components/Button.astro';
+import { safeNext } from '../lib/login-next';
+import { themeScript } from '../stores/prefs';
 import '../styles/tokens.css';
 import '../styles/base.css';
 
 export const prerender = false;
 
+// the page the guard turned away (UI-4); it stays in the form's action so a rejected attempt
+// keeps it, and `safeNext` decides on success whether it is followed at all
+const next = Astro.url.searchParams.get('next');
+const action = next ? `${actions.login}&next=${encodeURIComponent(next)}` : actions.login;
+
 const result = Astro.getActionResult(actions.login);
-if (result && !result.error) return Astro.redirect('/');
+if (result && !result.error) return Astro.redirect(safeNext(next, Astro.url.origin));
 
 const locked = result?.error?.code === 'FORBIDDEN';
 const rejected = Boolean(result?.error) && !locked;
@@ -34,11 +41,24 @@ const attemptsText = message.replace(/^token rejected/, '');
 // for "go and log in". The page itself rendered — it is the login attempt that failed, and
 // the screen says so in the line the Operator can read.
 if (rejected || locked) Astro.response.status = 200;
+
+// The fragment of the address turned away (`#step-7`) never reached the server; this appends
+// the page's own `location.hash` to the action's `next`, which `safeNext` re-checks on success.
+const hashScript = `(function () {
+  var form = document.getElementById('login-form');
+  if (!form || !location.hash) return;
+  var url = new URL(form.action, location.href);
+  var next = url.searchParams.get('next');
+  if (!next || next.indexOf('#') !== -1) return;
+  url.searchParams.set('next', next + location.hash);
+  form.action = url.pathname + url.search;
+})();`;
 ---
 
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <script is:inline set:html={themeScript()} />
     <meta name="viewport" content="width=device-width" />
     <title>LOGIN · ai-orchestrator</title>
   </head>
@@ -47,10 +67,9 @@ if (rejected || locked) Astro.response.status = 200;
       <section class="panel">
         <div class="brand">
           <span class="name">ai-orchestrator</span>
-          <span class="subtitle">MVP · single operator</span>
         </div>
 
-        <form class="form" method="POST" action={actions.login} data-lockout={locked}>
+        <form class="form" id="login-form" method="POST" action={action} data-lockout={locked}>
           <label class="label" for="login-token">ACCESS TOKEN</label>
           <input
             class="input"
@@ -89,6 +108,7 @@ if (rejected || locked) Astro.response.status = 200;
         }
       </section>
     </main>
+    <script is:inline set:html={hashScript} />
   </body>
 </html>
 
@@ -117,11 +137,6 @@ if (rejected || locked) Astro.response.status = 200;
   .name {
     color: var(--color-text);
     font-size: var(--type-body);
-  }
-
-  .subtitle {
-    color: var(--color-text-tertiary);
-    font-size: var(--type-micro);
   }
 
   .form {
@@ -156,7 +171,7 @@ if (rejected || locked) Astro.response.status = 200;
 
   /* the only signal colour this screen can ever paint, and only after a rejection */
   .rejected {
-    color: var(--color-signal-failed);
+    color: var(--color-danger);
     font-size: var(--type-meta);
     line-height: var(--type-meta-line);
   }

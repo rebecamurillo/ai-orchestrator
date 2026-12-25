@@ -115,6 +115,7 @@ def _claim(
             facts = stop_facts(chat, run, run_link(ports.public_base_url, run.id))
         thread = _new_thread(ports, opened, run, kind)
         if not chat.threads.add(thread):
+            log.info("chat thread claim lost", run_id=str(run_id), park_seq=thread.park_seq)
             return None
         chat.writers.uow.commit()
     if facts is None:

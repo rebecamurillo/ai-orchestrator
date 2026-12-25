@@ -483,3 +483,23 @@ Rounded corners, pill badges, and circular indicators are the visual grammar of 
 | Print costs, budgets, and counts as literal ratios | Visualise a budget as a bar, ring, or dial |
 | Let an empty board column stay visibly empty | Collapse or hide empty stage columns, or imply parallelism the M1 engine cannot deliver (FR-47) |
 | Keep the command block a verbatim, copyable, unwrapped quotation of the shell | Prettify, syntax-theme, soft-wrap, or paraphrase the `claude --resume` command |
+
+## Slice 1 delta (orchestrator-ui-rebuild, 2026-12-12)
+
+Where this section conflicts with an earlier one, this section holds.
+
+- **A light value set beside the dark one, under the same names.** It applies through
+  `data-theme` on `<html>`: `light` applies it; `system` applies it when the computer prefers
+  light (`prefers-color-scheme: light`); anything else, or no attribute, keeps the dark set.
+  The values live in `web-client/src/styles/tokens.css` and
+  `initiatives/orchestrator-ui-rebuild/DESIGN.md` § 2. "There is no light theme in M1" no
+  longer holds.
+- **State colour names** `running · waiting · failed · done · idle` replace the escalation
+  `signal-*` names. Green means done only; running is blue. The `signal-*` variables remain
+  as aliases until their last user moves (story 5 of epic 1).
+- **`control`** is added: the boundary of a button, field, segmented control or chip that is
+  a control. `line` and `line-strong` stay below 3:1 and never carry a control's only boundary.
+- **Dark `text-tertiary`** is lifted from `#5C686C` to `#808C90`.
+- **Contrast floor (P-6)**, both value sets, on every ground (`bg`, `surface`, `raised`,
+  `rail`, `inset`): text and state colours 4.5:1; marks, `control` and the focus ring 3:1.
+  Held by `web-client/tests/unit/contrast.test.ts`.

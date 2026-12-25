@@ -8,7 +8,11 @@ exactly that reason: a model nothing imported would be invisible to `alembic
 from __future__ import annotations
 
 from orchestrator.infrastructure.db.models.analysis import AnalysisArtifactRow, AnalysisRow
-from orchestrator.infrastructure.db.models.chat import ChatNoticeRow, ChatThreadRow
+from orchestrator.infrastructure.db.models.chat import (
+    ChatBuildNoticeRow,
+    ChatNoticeRow,
+    ChatThreadRow,
+)
 from orchestrator.infrastructure.db.models.facts import (
     ActivityFactRow,
     EventFactRow,
@@ -45,6 +49,7 @@ __all__ = [
     "AnalysisArtifactRow",
     "AnalysisRow",
     "AttemptRow",
+    "ChatBuildNoticeRow",
     "ChatNoticeRow",
     "ChatThreadRow",
     "EventFactRow",

@@ -1,0 +1,42 @@
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--type-micro);
+  line-height: var(--type-micro-line);
+  letter-spacing: 0.04em;
+}
+
+.state-mark {
+  flex: none;
+}
+
+.state[data-state='running'] {
+  color: var(--color-running);
+}
+
+.state[data-state='waiting'] {
+  color: var(--color-waiting);
+}
+
+.state[data-state='failed'] {
+  color: var(--color-failed);
+}
+
+.state[data-state='done'] {
+  color: var(--color-done);
+}
+
+.state[data-state='queued'],
+.state[data-state='cancelled'],
+.state[data-state='skipped'],
+.state[data-state='to-come'],
+.state[data-state='raw'] {
+  color: var(--color-idle);
+}
+
+/* A 2 px rule in the state's colour, on a block that says one state in full: an empty
+   `.state` element, so the colour comes from the rules above and nowhere else. */
+.state-rule {
+  border-left: 2px solid currentColor;
+}

@@ -287,6 +287,12 @@ def _within_spec_folder(path: str, run: Run) -> bool:
     return bool(folder) and (path == folder or path.startswith(f"{folder}/"))
 
 
+def in_scope(path: str, run: Run) -> bool:
+    """Whether this module's reads admit `path` for `run`: inside the workspace and inside
+    the Run's own scope folder — the 422 and 403 checks, as a predicate."""
+    return not _escapes(path) and _within_spec_folder(path, run)
+
+
 def _read(workspace: Workspace, path: str) -> RunFile | None:
     resolved = _resolve(workspace, path)
     if resolved is None:

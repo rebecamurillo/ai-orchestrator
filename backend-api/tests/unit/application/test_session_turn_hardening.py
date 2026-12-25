@@ -51,6 +51,9 @@ def test_a_reply_file_that_is_a_link_is_replaced_and_its_target_left_alone(
     assert not reply.is_symlink()
     assert reply.read_text() == ""
     assert not ignore.is_symlink()
+    # issue #76, 2026-12-20: the harness ran; `session_commit` is what writes `done`
+    assert world.attempt(turn.attempt_id).exit_code == 0
+    world.commit(turn.attempt_id)
     assert world.attempt(turn.attempt_id).status == "done"
 
 
@@ -110,9 +113,14 @@ def test_a_cancel_landing_before_the_group_is_committed_kills_the_group() -> Non
         {"method": "kill_group", "pgid": world.harness.pgid}
     ]
     stored = world.attempt(turn.attempt_id)
-    assert (stored.status, stored.output_ref) == ("error", SESSION_CLOSED)
+    # issue #76, 2026-12-20: the turn stays `running` until `session_commit` closes it `error`
+    assert (stored.status, stored.output_ref) == ("running", SESSION_CLOSED)
     assert stored.pgid == world.harness.pgid
     assert world.session.world.stored_run().status == "cancelled"
+    world.commit(turn.attempt_id)
+    closed = world.attempt(turn.attempt_id)
+    assert (closed.status, closed.output_ref) == ("error", SESSION_CLOSED)
+    assert closed.ended_at is not None
 
 
 # ── only a dispatched turn is committed ─────────────────────────────────────

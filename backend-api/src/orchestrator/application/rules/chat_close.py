@@ -70,6 +70,12 @@ STOP_ENDED: Final = "the stop ended"
 AFTER_SESSION: Final = " after a senior session"
 NO_LONGER_READ: Final = "Replies in this thread are no longer read."
 CLOSED_THREAD: Final = "This thread is closed. Act on the Run page"
+#: The reaction a closed thread's root gets once its closing notice has posted.
+CLOSED_REACTION: Final = "white_check_mark"
+#: The ending signals that put the Run back to work (owner approval, 2026-12-17/18).
+RESUMING: Final = frozenset({"answer", "continue", "retry", "terminal_resume", BUDGET_RAISE})
+LIVE: Final = frozenset({"queued", "running", "needs_you"})
+RUN_RUNNING_AGAIN: Final = " · Run running again"
 
 _PARKS: Final = frozenset[str](PARK_KINDS)
 
@@ -84,6 +90,29 @@ class Ending:
     park: GateRecord | None
     record: GateRecord | None
     session: bool = False
+
+
+@dataclass(frozen=True)
+class Resume:
+    """Where the stop's work resumes: whether the Run is an initiative's build, and the
+    stop's own story and epic."""
+
+    build: bool
+    story: str | None = None
+    epic: int | None = None
+
+
+def running_again(ending: Ending, status: str, where: Resume) -> str:
+    """The closing line's clause when the ending signal resumed work and the Run is live;
+    `""` for every other ending, so a cancel or a lifecycle end keeps today's words."""
+    record = ending.record
+    if record is None or record.event not in RESUMING or status not in LIVE:
+        return ""
+    if not (where.build and where.story):
+        return RUN_RUNNING_AGAIN
+    of_epic = f" of epic {where.epic}" if where.epic is not None else ""
+    story = _one_line(where.story.replace("\n", " "))
+    return f" · build running again on story {story}{of_epic}"
 
 
 def stop_ended(run: Run, thread: ChatThread) -> bool:
@@ -132,10 +161,15 @@ def how(ending: Ending) -> str:
 
 
 def close_line(
-    ending: Ending, park_seq: int, run_url: str | None, measure: Measure = plain_length
+    ending: Ending,
+    park_seq: int,
+    run_url: str | None,
+    measure: Measure = plain_length,
+    resumed: str = "",
 ) -> ChatPost:
-    """The closing notice of stop `park_seq`, within the limit, its link kept."""
-    text = f"Closed · stop {park_seq} · {how(ending)}\n{NO_LONGER_READ}"
+    """The closing notice of stop `park_seq`, within the limit, its link kept; `resumed` is
+    `running_again`'s clause."""
+    text = f"Closed · stop {park_seq} · {how(ending)}{resumed}\n{NO_LONGER_READ}"
     return _fitted(ChatPost(text, f"\nRun: {run_url}" if run_url else ""), measure)
 
 

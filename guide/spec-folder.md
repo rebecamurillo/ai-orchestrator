@@ -20,7 +20,7 @@ fields**. Decide which one you are authoring for before writing the file:
 
 | Flavor | Launched via | Repos | Extra `epics.yaml` fields |
 | --- | --- | --- | --- |
-| **Hub run** (`staged-initiative-hub`) — the current multi-repo path | `POST /runs` | one hub repo whose `repos/*` submodules are the members | `workdir`, `install`, `test`, `quality_gate` |
+| **Hub run** (`staged-initiative-hub`, or the default package's build, which has the same rows) — the current multi-repo path | `POST /runs`, or the package's merge | one hub repo whose `repos/*` submodules are the members | `workdir`, `install`, `test`, `quality_gate` |
 | Single-repo (`staged-initiative-repo`) | `POST /runs` | one repo | none |
 
 A file written for one flavor does not run under another: a hub `epics.yaml` without
@@ -63,9 +63,10 @@ Core fields, required in **every** flavor:
 | `spec_folder` | bare folder name (relative to the list file) holding `SPEC.md` + `stories.yaml` |
 
 Optional in every flavor: `done_checkpoint: true` — park the Run for the operator after
-the epic finishes.
+the epic finishes. The default package's build (`initiative-3-build-auto`) does not read it:
+it never stops after an epic.
 
-### Hub-run fields (`staged-initiative-hub`)
+### Hub-run fields (`staged-initiative-hub`, the default package's build)
 
 Each entry also carries the member submodule and its **full** commands. The command
 strings are the entry's own data, `cd` included — the template never builds

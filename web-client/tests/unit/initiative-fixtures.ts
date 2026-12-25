@@ -70,6 +70,19 @@ export function detail(over: Partial<Detail> = {}): Detail {
       workflow('spec', 1, { token: 'RUN', line: 'ux · your turn', steps }),
       workflow('build', 2, { type: 'auto', token: null, line: 'waits for spec' }),
     ],
+    totals: {
+      cost_usd: null,
+      cost_unrecorded_runs: 0,
+      cost_partial_runs: 0,
+      by_workflow: [
+        { position: 1, cost_usd: null, partial_runs: 0 },
+        { position: 2, cost_usd: null, partial_runs: 0 },
+      ],
+      items_done: 0,
+      items_total: 0,
+      items_unit: 'steps',
+      needs_you: 0,
+    },
     ...over,
   } as unknown as Detail;
 }

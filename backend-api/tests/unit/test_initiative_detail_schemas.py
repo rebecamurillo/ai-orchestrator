@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from uuid import UUID
 
 from orchestrator.api.schemas import initiative_detail, initiatives
@@ -20,10 +21,12 @@ from orchestrator.application.use_cases.initiative_view_types import (
     DetailStep,
     DetailWorkflow,
     HubRef,
+    InitiativeTotals,
     ProjectRef,
     SessionEntry,
     StepFile,
     Turn,
+    WorkflowCost,
     WorkflowFile,
 )
 
@@ -123,7 +126,9 @@ def test_a_workflow_maps_its_line_and_files() -> None:
     out = DetailWorkflowOut.of(workflow).model_dump(mode="json")
 
     assert out["line"] == "Run done"
-    assert out["files"] == [{"path": "s.md", "run_id": str(ID)}]
+    # Revised for the owner's option 1, 2026-12-15 (epic 4 story 1, park 10): a workflow file
+    # also carries its epic index and whether it is an agent working file.
+    assert out["files"] == [{"path": "s.md", "run_id": str(ID), "epic": None, "working": False}]
 
 
 def test_the_refs_and_a_session_entry_map_field_for_field() -> None:
@@ -132,9 +137,21 @@ def test_the_refs_and_a_session_entry_map_field_for_field() -> None:
         "name": "Acme",
     }
     assert HubRefOut.of(HubRef(ID, "hub")).model_dump(mode="json") == {"id": str(ID), "slug": "hub"}
+    # Revised for the owner's option 1, 2026-12-15 (epic 4 story 1, park 10): `epic` and
+    # `working` map field for field too.
     assert WorkflowFileOut.of(WorkflowFile("s.md", ID)).model_dump(mode="json") == {
         "path": "s.md",
         "run_id": str(ID),
+        "epic": None,
+        "working": False,
+    }
+    assert WorkflowFileOut.of(WorkflowFile("e/.auto/a.md", ID, epic=2, working=True)).model_dump(
+        mode="json"
+    ) == {
+        "path": "e/.auto/a.md",
+        "run_id": str(ID),
+        "epic": 2,
+        "working": True,
     }
     assert SessionEntryOut.of(SessionEntry("spec", "ux", "session", ID, 2, "open")).model_dump(
         mode="json"
@@ -151,3 +168,41 @@ def test_the_refs_and_a_session_entry_map_field_for_field() -> None:
 def test_the_classes_the_detail_re_exports_are_the_moved_ones() -> None:
     for name in ("TurnOut", "StepFileOut", "DetailStepOut", "DetailWorkflowOut"):
         assert getattr(initiatives, name) is getattr(initiative_detail, name)
+
+
+def test_totals_money_str() -> None:
+    # orchestrator-ui-rebuild 3-1, 2026-12-14 (ARCH-1): the initiative totals are money.
+    share = WorkflowCost(position=2, cost_usd=Decimal("3.305"), partial_runs=1)
+    totals = InitiativeTotals(
+        cost_usd=Decimal("3.305"),
+        cost_unrecorded_runs=1,
+        cost_partial_runs=1,
+        by_workflow=(share, WorkflowCost(position=3, cost_usd=None, partial_runs=0)),
+        items_done=3,
+        items_total=5,
+        items_unit="stories",
+        needs_you=1,
+    )
+
+    assert initiatives.InitiativeTotalsOut.of(totals).model_dump(mode="json") == {
+        "cost_usd": "3.305000",
+        "cost_unrecorded_runs": 1,
+        "cost_partial_runs": 1,
+        "by_workflow": [
+            {"position": 2, "cost_usd": "3.305000", "partial_runs": 1},
+            {"position": 3, "cost_usd": None, "partial_runs": 0},
+        ],
+        "items_done": 3,
+        "items_total": 5,
+        "items_unit": "stories",
+        "needs_you": 1,
+    }
+    for zero in (Decimal(0), Decimal("0E-6")):
+        dumped = initiatives.WorkflowCostOut.of(WorkflowCost(1, zero, 0)).model_dump(mode="json")
+        assert dumped["cost_usd"] == "0.000000"
+        zero_total = initiatives.InitiativeTotalsOut.of(InitiativeTotals(cost_usd=zero))
+        assert zero_total.model_dump(mode="json")["cost_usd"] == "0.000000"
+    assert (
+        initiatives.InitiativeTotalsOut.of(InitiativeTotals()).model_dump(mode="json")["cost_usd"]
+        is None
+    )

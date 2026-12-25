@@ -18,6 +18,7 @@ from orchestrator.application.rules.initiative_status import (
 )
 from orchestrator.application.steps.context import WorkspaceFactory
 from orchestrator.application.use_cases import initiative_detail_extras as extras
+from orchestrator.application.use_cases import initiative_totals
 from orchestrator.application.use_cases.initiative_detail_lines import StepContext
 from orchestrator.application.use_cases.initiative_detail_steps import (
     detail_runs,
@@ -44,6 +45,7 @@ from orchestrator.application.use_cases.initiative_view_types import (
     WorkflowFoot,
     WorkflowState,
 )
+from orchestrator.application.use_cases.metrics_read import MetricsQueryPorts
 from orchestrator.application.use_cases.run_files_by_epic import FilesByEpicPorts
 from orchestrator.application.use_cases.run_views_board import board_current_step_label
 from orchestrator.application.use_cases.run_views_summary import progress
@@ -114,7 +116,11 @@ def list_initiatives(
 
 
 def initiative_detail(
-    ports: InitiativeReadPorts, initiative_id: UUID, *, prior: PriorView | None = None
+    ports: InitiativeReadPorts,
+    initiative_id: UUID,
+    *,
+    prior: PriorView | None = None,
+    metrics: MetricsQueryPorts | None = None,
 ) -> InitiativeDetail:
     """The page's every fact. `prior` is what `open_initiative` found before it wrote a new
     `last_opened_at`; `None` means no write happened and the stored value is the cutoff."""
@@ -138,6 +144,10 @@ def initiative_detail(
         prior=cutoff,
         history_files=extras.auto_files(_files_ports(ports)),
     )
+    costs = initiative_totals.read_costs(metrics, loaded.runs)
+    runs = detail_runs(loaded, costs=costs, now=ports.clock.now())
+    workflows = detail_workflows(context)
+    build = initiative_totals.build_progress(initiative, loaded.runs, loaded.rows)
     return InitiativeDetail(
         row=row,
         first_message=initiative.first_message,
@@ -149,8 +159,8 @@ def initiative_detail(
         package=initiative.sequence.package,
         sha=initiative.sequence.sha,
         park_seq=stop.park_seq,
-        workflows=detail_workflows(context),
-        runs=detail_runs(loaded),
+        workflows=workflows,
+        runs=runs,
         project=extras.project_ref(ports.projects, initiative),
         hub=extras.hub_ref(repository),
         folder=base or "",
@@ -161,6 +171,7 @@ def initiative_detail(
         last_opened_at=initiative.last_opened_at,
         owners=extras.owners(loaded),
         sessions=extras.sessions(loaded),
+        totals=initiative_totals.totals(runs, workflows, reading.status, build),
     )
 
 

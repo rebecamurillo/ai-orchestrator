@@ -1,0 +1,22 @@
+# The default initiative package: spec, then merge, then build, all three files of this folder.
+# Copy this folder into your hub repository as `package/` and replace `acme` below with your
+# own short name (one edit); the templates are then installed as `<name>.initiative-1-spec`,
+# `<name>.initiative-2-merge` and `<name>.initiative-3-build-auto`. Install it per project
+# with the MCP tool install_package, {repository_id: the hub, path: package, ref: main}:
+# install reads this folder at the ref's commit, so a change reaches a project only after it is
+# pushed and installed again. An initiative keeps the sequence and versions it was created with.
+# README.md in this folder is the walkthrough; guide page `initiatives/package` is the format.
+name: acme
+sequence:
+  - { workflow: spec,  template: templates/initiative-1-spec.yaml }
+  - { workflow: merge, template: templates/initiative-2-merge.yaml }
+  - { workflow: build, template: templates/initiative-3-build-auto.yaml }
+gate: { pass: [pass], fail: [fail], owners_key: owners }
+# Step-file word -> initiative status. An unmapped word reads `failed`. The words that close
+# each conversation step are the `expect.success` lists of templates/initiative-1-spec.yaml.
+status_map:
+  draft: running
+  final: done
+  accepted: done
+  ui-out-of-scope: done
+  blocked: waiting for her

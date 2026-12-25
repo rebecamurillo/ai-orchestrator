@@ -1,0 +1,47 @@
+---
+/**
+ * The run page (orchestrator-ui-rebuild epic 2; ARCHITECTURE.md UI-3). An id that is not a
+ * UUID, or a UUID with no run behind it, answers a real 404 before the island mounts; any
+ * other failure of the existence read still mounts the island, which names its own failed
+ * read. Every beta.7 run address answers 308 to here, and `?tab=metrics` answers 308 to the
+ * metrics page, which answers its own 404 (`lib/run/old-address.ts`, UI-4).
+ */
+import Shell from '../../layouts/Shell.astro';
+import RunPage from '../../islands/RunPage';
+import { backend } from '../../api/server';
+import { isMetricsSearch, metricsRedirect, redirect } from '../../lib/run/old-address';
+import { isRunId } from '../../lib/run/run-header';
+
+export const prerender = false;
+
+const { id } = Astro.params;
+if (isMetricsSearch(Astro.url.search)) return redirect(metricsRedirect(id!, Astro.url.search));
+let missing: string | null = null;
+
+if (!isRunId(id)) {
+  missing = 'This address does not name a run.';
+} else {
+  try {
+    const { response } = await backend().GET('/api/v1/runs/{run_id}', {
+      params: { path: { run_id: id } },
+    });
+    if (response.status === 404) missing = `No run ${id} on this instance.`;
+  } catch {
+    missing = null;
+  }
+}
+
+if (missing !== null) Astro.response.status = 404;
+---
+
+<Shell active="runs" title="Run">
+  {
+    missing !== null ? (
+      <p class="rp-missing" data-testid="run-missing">
+        {missing}
+      </p>
+    ) : (
+      <RunPage client:load runId={id as string} host="page" />
+    )
+  }
+</Shell>

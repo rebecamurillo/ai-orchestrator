@@ -23,6 +23,7 @@ from orchestrator.infrastructure.db.models.run import GATE_RECORD_TABLE, RUN_TAB
 
 CHAT_THREAD_TABLE = "chat_thread"
 CHAT_NOTICE_TABLE = "chat_notice"
+CHAT_BUILD_NOTICE_TABLE = "chat_build_notice"
 STATE_CHECK = "state IN ('posting', 'open', 'closed', 'failed')"
 #: Story 4-2's four CHECKs, by name; migration 0030 writes the same text.
 CLOSE_CHECKS = {
@@ -79,5 +80,17 @@ class ChatNoticeRow(Base):
         Uuid(), ForeignKey(f"{GATE_RECORD_TABLE}.id", ondelete="CASCADE"), primary_key=True
     )
     run_id: Mapped[UUID] = mapped_column(Uuid(), ForeignKey(f"{RUN_TABLE}.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(Text(), nullable=True)
+
+
+class ChatBuildNoticeRow(Base):
+    """The claim on posting one build Run's `Build started` line (migration 0050)."""
+
+    __tablename__ = CHAT_BUILD_NOTICE_TABLE
+
+    run_id: Mapped[UUID] = mapped_column(
+        Uuid(), ForeignKey(f"{RUN_TABLE}.id", ondelete="CASCADE"), primary_key=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(Text(), nullable=True)

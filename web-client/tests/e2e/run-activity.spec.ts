@@ -12,7 +12,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 const RUN_ID = '01a06887-79ab-759b-97a0-71c32ad939aa';
-const URL = `/workflows/${RUN_ID}`;
+const URL = `/runs/${RUN_ID}`;
 
 function run(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -84,7 +84,7 @@ async function mockDetail(page: Page, body: Record<string, unknown>): Promise<vo
   );
 }
 
-test.describe('activity tracking (8.2)', () => {
+test.describe('activity tracking (8.2) (story 7, 2026-12-14)', () => {
   test('at least one POST /activity fires with a numeric focused_seconds after 65 s', async ({
     page,
   }) => {
@@ -106,12 +106,13 @@ test.describe('activity tracking (8.2)', () => {
     await page.clock.install();
     await page.goto(URL);
 
-    // Wait for the detail island to hydrate.
-    await expect(page.getByTestId('wf-header')).toBeVisible();
+    // Wait for the run page island to hydrate; its header replaced the old page's `wf-header`.
+    const header = page.getByTestId('run-page').locator('header.rp-head');
+    await expect(header).toBeVisible();
 
     // Ensure the page has focus (document.hasFocus() must be true for ticks to count).
     // Clicking on the header also fires a pointer event that resets the idle timer.
-    await page.locator('[data-testid="wf-header"]').click({ force: true });
+    await header.click({ force: true });
 
     // Advance 65 s — enough to trigger the 60 s batch interval.
     await page.clock.runFor(65_000);

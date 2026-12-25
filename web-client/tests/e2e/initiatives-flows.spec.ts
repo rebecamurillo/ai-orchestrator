@@ -90,7 +90,11 @@ test('cards sit in their workflow column, an empty column reads —, the BLK car
 
   const spec = page.getByTestId('initiatives-col-spec');
   await expect(spec.getByTestId('initiatives-card-site-redesign')).toBeVisible();
-  await expect(spec.getByTestId('initiatives-card-chores-v3')).toContainText('BLK');
+  // orchestrator-ui-rebuild 1-5, 2026-12-13: the waiting state (word + mark) replaces BLK
+  const chores = spec.getByTestId('initiatives-card-chores-v3');
+  await expect(chores.locator('.state[data-state="waiting"] svg.state-mark')).toBeVisible();
+  await expect(chores.locator('.state-word')).toHaveText('waiting on you');
+  await expect(chores).not.toContainText('BLK');
   await expect(page.getByTestId('initiatives-col-deploy')).toContainText('—');
   await expect(
     page.getByTestId('initiatives-col-done').getByTestId('initiatives-card-shipped'),
@@ -114,22 +118,35 @@ test('cancelled initiatives stay hidden until show', async ({ page }) => {
   await expect(page.getByTestId('initiatives-card-gone-2')).toBeVisible();
 });
 
-test('the rail shows the need-you line from the response counts', async ({ page }) => {
+// orchestrator-ui-rebuild 1-4, 2026-12-13: the shell reads the rail's counts itself, with no
+// query, and the line reads "waiting on you"
+async function mockRail(page: Page, body: unknown): Promise<void> {
+  await page.route(/\/api\/initiatives$/, (route: Route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+  );
+}
+
+test('the rail shows the waiting line from the response counts', async ({ page }) => {
   await mockInitiatives(page, MIXED);
+  await mockRail(page, MIXED);
   await page.goto('/initiatives');
 
-  await expect(page.getByTestId('nav-initiatives-needs-you')).toHaveText('1 need you');
+  await expect(page.getByTestId('nav-initiatives-waiting')).toHaveText(/^\s*1 waiting on you\s*$/);
   await expect(page.getByTestId('initiatives-readout')).toContainText('2 ongoing · 1 need you');
 });
 
-test('NEEDS YOU requests filter=needs_you and writes it to the URL', async ({ page }) => {
+// orchestrator-ui-rebuild 1-5, 2026-12-13: the filter reads "Waiting on you"
+test('Waiting on you requests filter=needs_you and writes it to the URL', async ({ page }) => {
   const seen: string[] = [];
   await mockInitiatives(page, MIXED, seen);
   await page.goto('/initiatives');
   await expect(page.getByTestId('initiatives-board')).toBeVisible();
 
   const request = page.waitForRequest((r) => r.url().includes('filter=needs_you'));
-  await page.getByTestId('initiatives-filter').getByRole('button', { name: 'NEEDS YOU' }).click();
+  await page
+    .getByTestId('initiatives-filter')
+    .getByRole('button', { name: 'Waiting on you', exact: true })
+    .click();
   await request;
   await expect(page).toHaveURL(/[?&]filter=needs_you/);
   expect(seen[0]).toContain('filter=ongoing');
@@ -139,6 +156,7 @@ test('an empty response reads NO INITIATIVES with a link to the New initiative p
   page,
 }) => {
   await mockInitiatives(page, listResponse([]));
+  await mockRail(page, listResponse([]));
   await page.goto('/initiatives');
 
   const empty = page.getByTestId('initiatives-empty');
@@ -147,7 +165,8 @@ test('an empty response reads NO INITIATIVES with a link to the New initiative p
     'href',
     '/initiatives/new',
   );
-  await expect(page.getByTestId('nav-initiatives-needs-you')).toHaveCount(0);
+  await expect(page.getByTestId('footer-readout')).toContainText('updated');
+  await expect(page.getByTestId('nav-initiatives-waiting')).toBeHidden();
 });
 
 test('a failed read swaps the board for the failed-fetch readout', async ({ page }) => {
@@ -165,4 +184,29 @@ test('a failed read swaps the board for the failed-fetch readout', async ({ page
   await expect(failed).toContainText('COULD NOT REACH BACKEND-API');
   await expect(failed).toContainText('/api/initiatives?filter=ongoing');
   await expect(page.getByTestId('fetch-retry')).toBeVisible();
+});
+
+// orchestrator-ui-rebuild 1-5, 2026-12-13 (AC7): nothing waiting, with the shell's running count
+test('an empty Waiting on you filter says nothing is waiting and how many runs are running', async ({
+  page,
+}) => {
+  await mockInitiatives(page, listResponse([]));
+  await mockRail(page, listResponse([]));
+  await page.route('**/api/runs?view=board*', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        columns: { queued: [], running: [], needs_you: [], done: [], failed: [] },
+        counts: { queued: 0, running: 2, needs_you: 0 },
+        generated_at: new Date().toISOString(),
+      }),
+    }),
+  );
+  await page.goto('/initiatives?filter=needs_you');
+
+  const empty = page.getByTestId('initiatives-empty');
+  await expect(empty).toContainText('Nothing is waiting on you.');
+  await expect(empty).toContainText('2 runs are running.');
+  await expect(empty).not.toContainText('NO INITIATIVES');
 });

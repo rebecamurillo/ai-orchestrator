@@ -36,13 +36,14 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, EnvSettingsSource, SettingsConfigDict
 from pydantic_settings.sources import PydanticBaseSettingsSource
 
-from orchestrator.domain.entities.harness import HARNESS_NAMES
 from orchestrator.infrastructure.settings_types import (
     CLAUDE_ALLOWED_TOOLS_DEFAULT,
     LOCAL_MODELS_DEFAULT,
     READINESS_MODELS_DEFAULT,
     CommaSeparated,
     CommaSeparatedPairs,
+    covers_every_harness,
+    read_token_errors,
 )
 
 LogLevel = Literal["debug", "info", "warning", "error", "critical"]
@@ -117,7 +118,9 @@ class _BlankMeansUnset(EnvSettingsSource):
 class Settings(BaseSettings):
     """Typed view of the environment contract for backend-api."""
 
-    model_config = SettingsConfigDict(case_sensitive=False, extra="ignore")
+    model_config = SettingsConfigDict(
+        case_sensitive=False, extra="ignore", hide_input_in_errors=True
+    )
 
     @classmethod
     def settings_customise_sources(
@@ -138,6 +141,8 @@ class Settings(BaseSettings):
 
     # ── Access (AD-4, AD-5) ──────────────────────────────────────────────────
     orchestrator_token: SecretStr
+    orchestrator_read_token: SecretStr = SecretStr("")
+    orchestrator_instance_name: str = ""
     orchestrator_secret_key: SecretStr
 
     # ── Database (AD-6) ──────────────────────────────────────────────────────
@@ -242,8 +247,8 @@ class Settings(BaseSettings):
 
     # ── Pinned tool versions carried by the image (AD-16) ────────────────────
     bmad_version: str = "6.12.4"
-    claude_code_version: str = "2.1.332"
-    codex_version: str = "0.172.0"
+    claude_code_version: str = "2.1.355"
+    codex_version: str = "0.179.0"
     opencode_version: str = "1.19.6"
     langfuse_opencode_plugin_version: str = "0.7.0"
 
@@ -328,7 +333,7 @@ class Settings(BaseSettings):
         refused here, at bind time, rather than silently at the first request that needs it.
         Blank the base URL to disable the service entirely; that is the intended off switch.
         """
-        errors: list[str] = []
+        errors = read_token_errors(self.orchestrator_token, self.orchestrator_read_token)
 
         if self.litellm_base_url.strip() and not self.litellm_api_key.get_secret_value().strip():
             errors.append(
@@ -356,22 +361,7 @@ class Settings(BaseSettings):
     @field_validator("readiness_models")
     @classmethod
     def _covers_every_harness(cls, value: dict[str, str]) -> dict[str, str]:
-        """Exactly the three harnesses the image installs, no more and no fewer.
-
-        Missing: that harness's readiness Run would bind no model, which is the failure the
-        setting exists to remove — refused here, at start-up, rather than at the dispatch,
-        because a partly-filled line looks configured. Extra: a name that is not a harness
-        is a typo (`opencode` for `local`), and ignoring it would leave the harness it was
-        meant for unbound while the line looks complete.
-        """
-        missing = [name for name in HARNESS_NAMES if name not in value]
-        unknown = sorted(name for name in value if name not in HARNESS_NAMES)
-        if missing or unknown:
-            raise ValueError(
-                f"missing {missing or 'nothing'}, unknown {unknown or 'nothing'} — "
-                "one `name=model` pair for each harness the image installs, and no other"
-            )
-        return value
+        return covers_every_harness(value)
 
     @field_validator("public_base_url")
     @classmethod

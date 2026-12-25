@@ -1,0 +1,45 @@
+---
+/**
+ * The run page with a step view in its left pane (EXPERIENCE § 4.7; ARCHITECTURE.md UI-3,
+ * § 3 T-12). The step path is read off the still-encoded pathname, not `Astro.params`, so a
+ * bracket path and an encoded one name the same step.
+ */
+import Shell from '../../../../layouts/Shell.astro';
+import RunPage from '../../../../islands/RunPage';
+import { backend } from '../../../../api/server';
+import { leftViewOf } from '../../../../lib/run/left-address';
+import { isRunId } from '../../../../lib/run/run-header';
+
+export const prerender = false;
+
+const { id } = Astro.params;
+let missing: string | null = null;
+
+if (!isRunId(id)) {
+  missing = 'This address does not name a run.';
+} else {
+  try {
+    const { response } = await backend().GET('/api/v1/runs/{run_id}', {
+      params: { path: { run_id: id } },
+    });
+    if (response.status === 404) missing = `No run ${id} on this instance.`;
+  } catch {
+    missing = null;
+  }
+}
+
+if (missing !== null) Astro.response.status = 404;
+const initialLeft = leftViewOf(Astro.url.pathname, Astro.url.search, id ?? '');
+---
+
+<Shell active="runs" title="Step">
+  {
+    missing !== null ? (
+      <p class="rp-missing" data-testid="run-missing">
+        {missing}
+      </p>
+    ) : (
+      <RunPage client:load runId={id as string} host="page" initialLeft={initialLeft} />
+    )
+  }
+</Shell>

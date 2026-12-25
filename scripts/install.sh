@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # scripts/install.sh — bring a fresh checkout to the state the gates assume.
 #
-# `make lint`, `make test`, `make e2e` and `make e2e-ui` each assume three things that a
-# `git clone` does not give you: a synced backend virtualenv, an installed web-client
+# `make lint`, `make test`, `make e2e` and `make e2e-ui` each assume what a `git clone` does
+# not give you: a synced backend virtualenv, installed web-client and dashboard
 # `node_modules`, and an environment file. Every one of them fails with a tooling error
 # rather than a test failure when one is missing, and a tooling error is the one failure a
 # coding agent cannot act on — it looks like a broken story. So the setup is a command:
@@ -92,10 +92,11 @@ else
 	note "docker   missing — needed by 'make up', 'make e2e', 'make images'; lint and unit tests do not use it"
 fi
 
-# ── the three things a checkout is missing ──────────────────────────────────
+# ── what a checkout is missing ──────────────────────────────────────────────
 if [ "$mode" = check ]; then
 	[ -d backend-api/.venv ] && note "backend  .venv present" || problem "backend-api/.venv is missing — run 'make install'"
 	[ -d web-client/node_modules ] && note "web      node_modules present" || problem "web-client/node_modules is missing — run 'make install'"
+	[ -d dashboard/node_modules ] && note "garden   dashboard/node_modules present" || problem "dashboard/node_modules is missing — run 'make install'"
 	[ -f .env ] && note "env      .env present" || problem ".env is missing — run 'make install' (or ./scripts/generate-env.sh dev)"
 	if [ -f .env ]; then
 		# The contract is two-tier (Operator decision 2026-09-20, two-tier configuration
@@ -152,12 +153,15 @@ else
 		echo "installing web-client (pnpm install --frozen-lockfile) …"
 		pnpm --dir web-client install --frozen-lockfile
 
+		echo "installing dashboard (pnpm install --frozen-lockfile) …"
+		pnpm --dir dashboard install --frozen-lockfile
+
 		if [ "$want_browsers" = 1 ]; then
 			echo "installing the Playwright chromium build (~95 MB) …"
 			pnpm --dir web-client exec playwright install chromium
 		fi
 	else
-		echo "skipping web-client: it needs node >=${node_pin} and corepack"
+		echo "skipping web-client and dashboard: they need node >=${node_pin} and corepack"
 	fi
 
 	echo "writing the environment files …"

@@ -1,0 +1,298 @@
+name: initiative-1-spec
+version: 1
+type: interactive
+description: >-
+  the spec workflow of an initiative: intake, product, UX and tech as four conversations
+  with the package's personas, each committed and pushed on spec/{slug}, then the spec gate
+# Installed as <package name>.initiative-1-spec (package.yaml). Its `gate` row is the
+# package's one initiative gate: it lists every word of package.yaml's `gate`. Every path below that starts
+# with `package/` assumes this folder sits at `package/` in the hub; a hub that keeps it
+# elsewhere changes those paths with the folder.
+# `with.skill` must be a path (it holds a /): a step session's opening line names it as
+# written, and a bare name the harness does not list errors the turn "skill ... is not
+# installed". The opening line is `{skill} {step} {persona}`, then the turn's text.
+# `first_turn` replaces `prompts.open` on the first conversation row (and on every row of a
+# reopened round), so the opening line's procedure and persona are all such a turn gets.
+# `prompts.close` is appended to every turn and is the only place that can tell the persona
+# to write .orchestrator/session/reply.md: without that sentence every turn's reply is empty.
+# `harness` values are the instance's registry names: `local` is the opencode adapter.
+inputs:
+  project:           { type: project,    required: true }
+  repository:        { type: repository, required: true }   # the hub
+  base_branch:       { type: string,     required: true }   # the hub's default branch
+  slug:              { type: string,     required: true }
+  initiative_folder: { type: path,       required: true }   # bound from repository.initiative_folder
+  harness:           { type: enum, values: [claude, codex, local], default: claude }
+  model:             { type: string,     required: false }
+  round_steps:       { type: string,     required: false }  # comma-joined step ids of a round
+  first_turn:        { type: string,     required: false }  # first message, gate defects or reopen reason
+
+steps:
+  - id: checkout
+    role: deterministic
+    uses: git.worktree
+    with: { base: "{{base_branch}}", branch: "spec/{{slug}}", mode: attach }
+    gate: deterministic
+
+  # The bare form: init + update the hub's repos/* submodules, so a persona can read the
+  # members and the tech step can execute the commands it writes into epics.yaml. A session
+  # holds no git credential; only this row can fetch a member.
+  - id: submodules
+    role: deterministic
+    uses: git.submodule
+    gate: deterministic
+
+  # --- 1. intake --------------------------------------------------------------------------
+  - id: intake
+    role: plan
+    uses: conversation
+    with:
+      skill: package/procedure/chain.md
+      persona: package/agents/intake-router.md
+      step: intake
+    writes: [intake.md]   # relative to {{initiative_folder}}/{{slug}}/
+    prompts:
+      open: >-
+        You are the intake-router for initiative {{slug}}. Read {{initiative_folder}}/{{slug}}/intake.md
+        if it exists, the chain procedure in package/procedure/chain.md and your persona file.
+        Classify what the operator brought, group it into one initiative, and write intake.md
+        with YAML frontmatter whose `status` is `draft` while you work. Ask one question at a
+        time.
+      close: >-
+        At the end of every turn, write your full answer to the operator to
+        .orchestrator/session/reply.md in the directory you run in, replacing what is there;
+        the operator reads that file, not your terminal output.
+        The operator closes this step with a word of their own, in any language ("done", "ok",
+        "c'est bon", "listo", ...). A message that begins with `[the operator's agent] ` is the
+        operator's own agent speaking for them: treat it as theirs and answer it as you would
+        answer them; a close word in it counts as theirs. When your reading of the operator's
+        last message is that they closed it: confirm in one line that the step is closed,
+        adding "(closed by the operator's agent)" when the word came in such a message, set
+        `status: final` in the frontmatter of {{initiative_folder}}/{{slug}}/intake.md, then
+        write the attestation file .orchestrator/session/close holding exactly the attempt id
+        of this turn ({attempt_id}) and nothing else. If the operator is only agreeing with a
+        point, or the file is not final, write no attestation. If a later message of theirs is
+        waiting, do not attest.
+    expect:
+      files: ["{{initiative_folder}}/{{slug}}/intake.md"]
+      success: [final]
+      blocked: [blocked]
+    gate: human
+
+  - id: commit-intake
+    role: deterministic
+    uses: git.commit
+    with: { message: "{{slug}}: intake (orchestrator)" }
+    gate: deterministic
+
+  - id: push-intake
+    role: deterministic
+    uses: git.push
+    with: { branch: "spec/{{slug}}" }
+    gate: deterministic
+
+  # --- 2. product -------------------------------------------------------------------------
+  - id: product
+    role: plan
+    uses: conversation
+    with:
+      skill: package/procedure/chain.md
+      persona: package/agents/product-lead.md
+      step: product
+    writes: [PRD.md]
+    prompts:
+      open: >-
+        You are the product-lead for initiative {{slug}}. Read {{initiative_folder}}/{{slug}}/intake.md,
+        INITIATIVE.md if it exists and package/procedure/chain.md, then drive chain steps 0 to 2
+        (context, research, requirements) with the operator, one decision at a time. PRD.md
+        carries YAML frontmatter with `status`: `draft` while you work, `final` when the
+        operator closes the step.
+      close: >-
+        At the end of every turn, write your full answer to the operator to
+        .orchestrator/session/reply.md in the directory you run in, replacing what is there;
+        the operator reads that file, not your terminal output.
+        The operator closes this step with a word of their own, in any language. A message that
+        begins with `[the operator's agent] ` is the operator's own agent speaking for them:
+        treat it as theirs and answer it as you would answer them; a close word in it counts as
+        theirs. When your reading of the operator's last message is that they closed it:
+        confirm in one line that the step is closed, adding "(closed by the operator's agent)"
+        when the word came in such a message, set `status: final` in the frontmatter of
+        {{initiative_folder}}/{{slug}}/PRD.md, then write the attestation file
+        .orchestrator/session/close holding exactly the attempt id of this turn ({attempt_id})
+        and nothing else. If the operator is only agreeing with a point, or open questions
+        remain, write no attestation. If a later message of theirs is waiting, do not attest.
+    expect:
+      files: ["{{initiative_folder}}/{{slug}}/PRD.md"]
+      success: [final]
+      blocked: [blocked]
+    gate: human
+
+  - id: commit-product
+    role: deterministic
+    uses: git.commit
+    with: { message: "{{slug}}: product (orchestrator)" }
+    gate: deterministic
+
+  - id: push-product
+    role: deterministic
+    uses: git.push
+    with: { branch: "spec/{{slug}}" }
+    gate: deterministic
+
+  # --- 3. ux ------------------------------------------------------------------------------
+  - id: ux
+    role: plan
+    uses: conversation
+    with:
+      skill: package/procedure/chain.md
+      persona: package/agents/ux-designer.md
+      step: ux
+    writes: [DESIGN.md, EXPERIENCE.md]
+    prompts:
+      open: >-
+        You are the ux-designer for initiative {{slug}}. Read {{initiative_folder}}/{{slug}}/PRD.md and
+        package/procedure/chain.md, then drive chain step 3 with the operator. EXPERIENCE.md is
+        this step's file and carries YAML frontmatter with `status`: `draft` while you work,
+        `final` when the operator closes the step, or `ui-out-of-scope` when the initiative has
+        no UI (then write EXPERIENCE.md as one short note saying so).
+      close: >-
+        At the end of every turn, write your full answer to the operator to
+        .orchestrator/session/reply.md in the directory you run in, replacing what is there;
+        the operator reads that file, not your terminal output.
+        The operator closes this step with a word of their own, in any language. A message that
+        begins with `[the operator's agent] ` is the operator's own agent speaking for them:
+        treat it as theirs and answer it as you would answer them; a close word in it counts as
+        theirs. When your reading of the operator's last message is that they closed it:
+        confirm in one line that the step is closed, adding "(closed by the operator's agent)"
+        when the word came in such a message, set `status: final` (or `ui-out-of-scope`) in the
+        frontmatter of {{initiative_folder}}/{{slug}}/EXPERIENCE.md, then write the attestation
+        file .orchestrator/session/close holding exactly the attempt id of this turn
+        ({attempt_id}) and nothing else. If the operator is only agreeing with a point, or the
+        mockups are not accepted, write no attestation. If a later message of theirs is
+        waiting, do not attest.
+    expect:
+      files: ["{{initiative_folder}}/{{slug}}/EXPERIENCE.md"]
+      success: [final, ui-out-of-scope]
+      blocked: [blocked]
+    gate: human
+
+  - id: commit-ux
+    role: deterministic
+    uses: git.commit
+    with: { message: "{{slug}}: ux (orchestrator)" }
+    gate: deterministic
+
+  - id: push-ux
+    role: deterministic
+    uses: git.push
+    with: { branch: "spec/{{slug}}" }
+    gate: deterministic
+
+  # --- 4. tech (chain steps 4 to 6; closes on ARCHITECTURE.md) -----------------------------
+  - id: tech
+    role: plan
+    uses: conversation
+    with:
+      skill: package/procedure/chain.md
+      persona: package/agents/tech-lead.md
+      step: tech
+    # relative to the initiative folder {{initiative_folder}}/{{slug}}/
+    writes: [epics.yaml, "*/SPEC.md", "*/stories.yaml"]
+    prompts:
+      open: >-
+        You are the tech-lead for initiative {{slug}}. Read {{initiative_folder}}/{{slug}}/PRD.md,
+        the UX files and package/procedure/chain.md, then drive chain steps 4 to 6 with the
+        operator (architecture, breakdown, projection), one decision per approval. You may
+        write epics.yaml, each epic's SPEC.md and stories.yaml in the initiative folder; every
+        other anchor stays protected. ARCHITECTURE.md carries YAML frontmatter with `status`:
+        `draft` while you work, `accepted` when the operator accepts it and the projection is
+        written.
+      close: >-
+        At the end of every turn, write your full answer to the operator to
+        .orchestrator/session/reply.md in the directory you run in, replacing what is there;
+        the operator reads that file, not your terminal output.
+        The operator closes this step with a word of their own, in any language. A message that
+        begins with `[the operator's agent] ` is the operator's own agent speaking for them:
+        treat it as theirs and answer it as you would answer them; a close word in it counts as
+        theirs. When your reading of the operator's last message is that they closed it:
+        confirm in one line that the step is closed, adding "(closed by the operator's agent)"
+        when the word came in such a message, check that epics.yaml exists and its commands
+        were verified, set `status: accepted` in the frontmatter of
+        {{initiative_folder}}/{{slug}}/ARCHITECTURE.md, then write the attestation file
+        .orchestrator/session/close holding exactly the attempt id of this turn ({attempt_id})
+        and nothing else. If the operator is only agreeing with a point, or a chain step is
+        still open, write no attestation. If a later message of theirs is waiting, do not
+        attest.
+    expect:
+      files: ["{{initiative_folder}}/{{slug}}/ARCHITECTURE.md"]
+      success: [accepted]
+      blocked: [blocked]
+    gate: human
+
+  - id: commit-tech
+    role: deterministic
+    uses: git.commit
+    with: { message: "{{slug}}: tech (orchestrator)" }
+    gate: deterministic
+
+  - id: push-tech
+    role: deterministic
+    uses: git.push
+    with: { branch: "spec/{{slug}}" }
+    gate: deterministic
+
+  # --- gate -------------------------------------------------------------------------------
+  # The package's one spec-gate row. `pass` starts the merge; `fail` starts a new round of the
+  # owners it names (guide page `initiatives/package`, § The gate).
+  - id: gate
+    role: spec-gate
+    uses: agent
+    with:
+      harness: "{{harness}}"
+      model: "{{model}}"
+      prompt: >-
+        You are the spec gate reviewer. Run step 7 (the gate) of package/procedure/chain.md on
+        initiative {{slug}} in {{initiative_folder}}/{{slug}}.
+        First find which round this is from the earlier "spec gate result" commits on this
+        branch: the first round reviews every SPEC.md and stories.yaml; a later round checks
+        that the last round's defects are closed and reviews only the diff since the last gate
+        commit, as step 7 section 1 says. Only the blocking classes of section 1 block; every
+        other finding that changes behaviour or could mislead a build agent is a build
+        carry-over with a story id, a numbered acceptance criterion and a test name, written
+        as the complete text to paste into the story, with any command in it run by you first.
+        A finding that changes no behaviour and misleads no build agent is a nit, listed under
+        `## Nits` with its story id; nits never fail a round. When the last round named no
+        blocking defect, this round only confirms that its carry-overs landed: run the closure
+        check, review the diff for the blocking classes only, and put every other finding
+        under `## Nits`, where it fails nothing and opens no new round. A reviewer that runs a
+        command runs it in a scratch copy of the member, never in repos/* itself. Check the
+        open questions and the commands. Run every reviewer
+        subagent in the foreground, never in the background, and wait for each one to return
+        before your next turn. Write {{initiative_folder}}/{{slug}}/gate-result.md last, only
+        after every reviewer has returned, with YAML frontmatter `status: pass` or
+        `status: fail` and `round: <n>`, and, for `fail`, `owners: [step ids]` (a subset of
+        intake, product, ux, tech) followed by the defects of each owner, each marked
+        blocking or carry-over, in the body, and any nits under `## Nits` whatever the
+        verdict. Write `status: blocked` instead of a verdict when
+        a reviewer did not return (name it) or when the round limit of section 6 is reached
+        (list the operator's choices and what pass costs); an answer from the operator then comes back to you:
+        quote it with its date and write the verdict it gives.
+    expect:
+      files: ["{{initiative_folder}}/{{slug}}/gate-result.md"]
+      success: [pass, fail]
+      blocked: [blocked]
+    timeout_min: 60
+    stall_min: 60
+    gate: liveness
+
+  - id: commit-gate
+    role: deterministic
+    uses: git.commit
+    with: { message: "{{slug}}: spec gate result (orchestrator)" }
+    gate: deterministic
+
+  - id: push-gate
+    role: deterministic
+    uses: git.push
+    with: { branch: "spec/{{slug}}" }
+    gate: deterministic

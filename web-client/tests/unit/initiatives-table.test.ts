@@ -87,7 +87,10 @@ describe('InitiativesTable (story 10.2)', () => {
       [row('w', { status: 'waiting for her', updated_at: ago(49 * 3600) })],
       true,
     );
-    expect(html).toContain('BLK');
+    // orchestrator-ui-rebuild 1-5, 2026-12-13: the waiting state replaces the BLK token.
+    expect(html).toContain('data-state="waiting"');
+    expect(html).toContain('>waiting on you<');
+    expect(html).not.toContain('BLK');
     expect(html).toContain('<td data-signal="needs-you">line w</td>');
     expect(html).toMatch(/<td class="ini-table-age" data-signal="needs-you">2d 01h<\/td>/);
     const running = render([row('r', { status: 'running', updated_at: ago(49 * 3600) })], true);

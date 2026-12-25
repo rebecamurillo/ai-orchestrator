@@ -47,6 +47,8 @@ STARTED_COLUMNS = (
     "root_start_sha",
     "frozen_test_files",
     "pgid",
+    # the file the harness streams into is named before it starts, so the log reads live
+    "log_path",
 )
 
 #: What `mark_finished` writes: everything the harness only knows once it has exited.
@@ -206,7 +208,7 @@ class SQLAlchemyAttemptRepository:
 
     def mark_started(self, attempt: Attempt) -> None:
         """Write `status`, `started_at`, `engine_ref`, `start_sha`, `root_start_sha`,
-        `frozen_test_files`, `pgid` — and nothing the harness cannot know yet."""
+        `frozen_test_files`, `pgid`, `log_path` — and nothing the harness cannot know yet."""
         self._write(attempt, STARTED_COLUMNS)
 
     def mark_finished(self, attempt: Attempt) -> None:

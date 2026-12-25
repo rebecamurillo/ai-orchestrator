@@ -5,6 +5,7 @@
  * (`web-client/AGENTS.md`) — the island only calls these and renders what they return.
  */
 import type { components } from '../../api/schema';
+import { runAddress } from '../run/left-address';
 
 export type CardOut = components['schemas']['CardOut'];
 export type ProgressOut = components['schemas']['ProgressOut'];
@@ -16,7 +17,7 @@ const DAY_S = 24 * HOUR_S;
 
 /** The one tolerated pair (UX-DR2): a `BLK`/`CHK` card older than this has both its token
  * and its age amber. */
-const AGED_THRESHOLD_S = 48 * HOUR_S;
+export const AGED_THRESHOLD_S = 48 * HOUR_S;
 
 /** `"2d 04h"`, `"3h 07m"`, `"12m"` — mirrors `src/lib/projects/runs.ts::ageText`'s own
  * breakdown, but from a card's `age_seconds` directly rather than an ISO `created_at` and a
@@ -97,19 +98,6 @@ export function oldestWaitSeconds(cards: CardOut[]): number | null {
   return Math.max(...waiting.map((card) => card.age_seconds));
 }
 
-/** The footer readout (UX-DR3), byte-identical in shape to `FooterReadout.astro`'s own
- * `readout` template — `Board.tsx` patches the rendered element's text with this string
- * rather than reusing the component (see its own module doc for why). */
-export function footerReadoutText(
-  counts: { running: number; queued: number; needsYou: number },
-  updated: string,
-): string {
-  return (
-    `${counts.running} running · ${counts.queued} queued / ` +
-    `${counts.needsYou} need you / updated ${updated}`
-  );
-}
-
 /** The bar readout: `{n} runs · {k} need you · oldest wait {age}`. */
 export function surfaceReadoutText(
   totalRuns: number,
@@ -183,7 +171,7 @@ export function cardHref(card: CardOut): string {
   if (card.template_type === 'interactive' && card.initiative) {
     return `/initiatives/${card.initiative.id}?workflow=${card.initiative.position}`;
   }
-  return `/workflows/${card.id}`;
+  return runAddress(card.id);
 }
 
 /** The eyebrow: `INTERACTIVE`, `AUTO · {HARNESS}` or `AUTO`; an absent type reads as auto (AD-15). */
