@@ -107,7 +107,18 @@ KIND_META: dict[str, KindMeta] = {
     "pr.merge": KindMeta(
         "deterministic",
         None,
-        frozenset({"branch", "mode", "method", "require_checks", "delete_branch", "wait_min"}),
+        frozenset(
+            {
+                "branch",
+                "base",
+                "mode",
+                "method",
+                "require_checks",
+                "required",
+                "delete_branch",
+                "wait_min",
+            }
+        ),
     ),
     # Revised: the shipped-kinds row for `checkpoint` gained `when` — a resolved falsy
     # value plans the row `skipped · no checkpoint` at plan time, the same rule the

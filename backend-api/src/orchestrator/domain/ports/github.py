@@ -25,20 +25,27 @@ class GitHubError(Exception):
     unreadable body). `message` is GitHub's own `message` (with its `errors[]` details), or a
     description of what went wrong when GitHub said nothing. `exchange` summarises the request
     and the answer for a step log: method, path, status, message. None of the three ever holds
-    the token.
+    the token. `rate_limited` is set by the adapter on a 403 that carries GitHub's rate-limit
+    signs (`retry-after`, or `x-ratelimit-remaining: 0`): GitHub answers a spent limit that way.
     """
 
-    def __init__(self, *, status: int | None, message: str, exchange: str) -> None:
+    def __init__(
+        self, *, status: int | None, message: str, exchange: str, rate_limited: bool = False
+    ) -> None:
         super().__init__(exchange)
         self.status = status
         self.message = message
         self.exchange = exchange
+        self.rate_limited = rate_limited
 
     @property
     def unreadable(self) -> bool:
         """No answer, a server error or a rate limit: worth asking again later."""
         return (
-            self.status is None or self.status >= SERVER_ERROR or self.status == TOO_MANY_REQUESTS
+            self.rate_limited
+            or self.status is None
+            or self.status >= SERVER_ERROR
+            or self.status == TOO_MANY_REQUESTS
         )
 
 
@@ -56,6 +63,8 @@ class Issue:
     updated_at: str
     body: str
     pull_request: bool = False
+    #: GitHub's `author_association` of the issue's author (`OWNER`, `NONE`, …).
+    association: str = ""
 
 
 @dataclass(frozen=True)
@@ -100,6 +109,17 @@ class CommitStatus:
     url: str
 
 
+@dataclass(frozen=True)
+class CheckSuite:
+    """One check suite on a commit: the app that owns it (its slug, `github-actions` for
+    Actions), its `status` (`queued | in_progress | completed`) and how many check runs it
+    has created so far."""
+
+    app: str
+    status: str
+    runs: int
+
+
 @runtime_checkable
 class GitHub(Protocol):
     """GitHub's REST API, as far as the issue and pull-request kinds need it."""
@@ -134,6 +154,22 @@ class GitHub(Protocol):
 
     def statuses(self, owner: str, repo: str, sha: str) -> tuple[CommitStatus, ...]:
         """The latest commit status of every context on commit `sha`."""
+        ...
+
+    def check_suites(self, owner: str, repo: str, sha: str) -> tuple[CheckSuite, ...]:
+        """Every check suite on commit `sha`."""
+        ...
+
+    def required_checks(self, owner: str, repo: str, branch: str) -> tuple[str, ...]:
+        """The status-check contexts the rules active on `branch` require."""
+        ...
+
+    def label_applied_at(self, owner: str, repo: str, number: int, label: str) -> str | None:
+        """When `label` was last applied to the issue (ISO 8601), `None` if it never was."""
+        ...
+
+    def body_edited_at(self, owner: str, repo: str, number: int) -> str | None:
+        """When the issue's text was last edited (ISO 8601), `None` if it never was."""
         ...
 
     def merge_pull(self, owner: str, repo: str, number: int, *, sha: str, method: str) -> str:

@@ -3,7 +3,8 @@
 A test sets the world (`issues`, `comments`, `pull_requests`, the checks of each commit) and
 reads back `calls`. Per-method scripted failures (`fail`) are consumed one per call, so a test
 can make the third poll of a wait unreadable and the fourth answer again. `checks` takes a list
-of answers per sha, one per poll; the last one repeats.
+of answers per sha, one per poll; the last one repeats. `suites`, `required`, `labelled_at` and
+`edited_at` answer the other reads; everything left unset answers "none".
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from dataclasses import replace
 
 from orchestrator.domain.ports.github import (
     CheckRun,
+    CheckSuite,
     CommitStatus,
     GitHubError,
     Issue,
@@ -43,7 +45,19 @@ class FakeGitHub:
         checks: dict[str, list[Checks]] | None = None,
         fail: dict[str, list[GitHubError | None]] | None = None,
         merge_sha: str = MERGE_SHA,
+        suites: dict[str, list[tuple[CheckSuite, ...]]] | None = None,
+        required: dict[str, tuple[str, ...]] | None = None,
+        labelled_at: dict[tuple[int, str], str] | None = None,
+        edited_at: dict[int, str] | None = None,
     ) -> None:
+        #: One answer per `check_suites` call for a sha; the last one repeats.
+        self.suites = {sha: list(answers) for sha, answers in (suites or {}).items()}
+        #: The required status checks of each base branch's rules.
+        self.required = dict(required or {})
+        #: When each `(issue, label)` was last applied; absent means never.
+        self.labelled_at = dict(labelled_at or {})
+        #: When each issue's text was last edited; absent means never.
+        self.edited_at = dict(edited_at or {})
         self.issues = {issue.number: issue for issue in issues}
         self.comments = dict(comments or {})
         #: `(head branch, pull request)` pairs; created pulls are appended.
@@ -122,6 +136,25 @@ class FakeGitHub:
     def statuses(self, owner: str, repo: str, sha: str) -> tuple[CommitStatus, ...]:
         self._enter("statuses", owner, repo, sha)
         return self._poll(sha, consume=True)[1]
+
+    def check_suites(self, owner: str, repo: str, sha: str) -> tuple[CheckSuite, ...]:
+        self._enter("check_suites", owner, repo, sha)
+        answers = self.suites.get(sha, [])
+        if not answers:
+            return ()
+        return answers.pop(0) if len(answers) > 1 else answers[0]
+
+    def required_checks(self, owner: str, repo: str, branch: str) -> tuple[str, ...]:
+        self._enter("required_checks", owner, repo, branch)
+        return self.required.get(branch, ())
+
+    def label_applied_at(self, owner: str, repo: str, number: int, label: str) -> str | None:
+        self._enter("label_applied_at", owner, repo, number, label)
+        return self.labelled_at.get((number, label))
+
+    def body_edited_at(self, owner: str, repo: str, number: int) -> str | None:
+        self._enter("body_edited_at", owner, repo, number)
+        return self.edited_at.get(number)
 
     def merge_pull(self, owner: str, repo: str, number: int, *, sha: str, method: str) -> str:
         self._enter("merge_pull", owner, repo, number, sha, method)

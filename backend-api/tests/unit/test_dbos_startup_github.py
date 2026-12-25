@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from orchestrator.application.steps.registry import executor_for
+from orchestrator.infrastructure.db.run_status import DbRunStatus
 from orchestrator.infrastructure.dbos.startup import walker_deps
 from orchestrator.infrastructure.github import GitHubRest
 from orchestrator.infrastructure.settings import Settings
@@ -31,6 +32,7 @@ def test_the_walker_is_handed_the_github_port(env: dict[str, str]) -> None:
 
     assert isinstance(ports.github, GitHubRest)
     assert env["GITHUB_TOKEN"] not in repr(ports.github)
+    assert isinstance(ports.run_status, DbRunStatus)
 
 
 @pytest.mark.parametrize("kind", ["issue.read", "pr.open", "pr.merge"])

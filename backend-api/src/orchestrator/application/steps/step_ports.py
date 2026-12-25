@@ -14,6 +14,7 @@ from orchestrator.domain.ports.harness import Harness, HarnessEnv
 from orchestrator.domain.ports.logs import LogReader
 from orchestrator.domain.ports.process import ProcessRunner
 from orchestrator.domain.ports.protected_paths import ProtectedPaths
+from orchestrator.domain.ports.run_status import RunStatusReader
 from orchestrator.domain.ports.skill_catalog import SkillCatalog
 from orchestrator.domain.ports.step_log import StepLog
 from orchestrator.domain.ports.tracer import Tracer
@@ -80,3 +81,6 @@ class StepPorts:
     #: GitHub's REST API with the backend's token (AD-5), for `issue.read`, `pr.open` and
     #: `pr.merge`; those kinds refuse to run without it.
     github: GitHub | None = None
+    #: The Run's stored status, for a row that waits without a process (`pr.merge`): a cancel
+    #: kills no process group there, so the row asks on every poll; it refuses to run without.
+    run_status: RunStatusReader | None = None

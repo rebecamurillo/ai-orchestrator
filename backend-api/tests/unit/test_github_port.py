@@ -6,6 +6,7 @@ import pytest
 
 from orchestrator.domain.ports.github import (
     CheckRun,
+    CheckSuite,
     CommitStatus,
     GitHub,
     GitHubError,
@@ -93,3 +94,32 @@ def test_a_scripted_failure_is_consumed_one_call_at_a_time() -> None:
         github.statuses("o", "r", "s")
     assert github.statuses("o", "r", "s") == ()
     assert github.statuses("o", "r", "s") == ()
+
+
+def test_a_rate_limited_refusal_is_unreadable() -> None:
+    limited = GitHubError(status=403, message="m", exchange="e", rate_limited=True)
+
+    assert limited.unreadable is True
+    assert GitHubError(status=403, message="m", exchange="e").rate_limited is False
+
+
+def test_the_fake_answers_suites_rules_and_issue_times() -> None:
+    queued = (CheckSuite("github-actions", "queued", 0),)
+    done = (CheckSuite("github-actions", "completed", 2),)
+    github = FakeGitHub(
+        suites={"s": [queued, done]},
+        required={"main": ("ci",)},
+        labelled_at={(7, "bug"): "t1"},
+        edited_at={7: "t0"},
+    )
+
+    assert github.check_suites("o", "r", "s") == queued
+    assert github.check_suites("o", "r", "s") == done
+    assert github.check_suites("o", "r", "s") == done
+    assert github.check_suites("o", "r", "other") == ()
+    assert github.required_checks("o", "r", "main") == ("ci",)
+    assert github.required_checks("o", "r", "dev") == ()
+    assert github.label_applied_at("o", "r", 7, "bug") == "t1"
+    assert github.label_applied_at("o", "r", 7, "ui") is None
+    assert github.body_edited_at("o", "r", 7) == "t0"
+    assert github.body_edited_at("o", "r", 8) is None

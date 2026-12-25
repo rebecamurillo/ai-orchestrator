@@ -45,6 +45,7 @@ inputs:
   review_timeout_min: { type: number,     required: false, default: 60, description: "Minutes the review may take" }
   gate_timeout_min:   { type: number,     required: false, default: 90, description: "Minutes the repository's quality gate may take" }
   checks_wait_min:    { type: number,     required: false, default: 90, description: "Minutes the merge row waits for the pull request's checks" }
+  required_checks:    { type: string,     required: false, default: "", description: "Check names that must report green before the merge, comma-separated, beside those the base branch's rules require; blank adds none" }
 
 steps:
   # `mode: attach`: the branch is taken by its exact name, cut from `base_branch` when origin
@@ -255,23 +256,28 @@ steps:
     stall_min: "{{build_stall_min}}"
     gate: liveness
 
-  # --- 3. red: the reproduction fails before the fix, and is fingerprinted ------------------
-  # `repro.hash` is what `green` compares, so a fix that edits its own reproduction is sent back.
+  # --- 3. red: the reproduction fails before the fix ----------------------------------------
+  # Every path is quoted, and the listed files are read one per loop turn, so a name with a
+  # space or a leading `-` is one path.
   - id: red
     role: deterministic
     run: >-
-      test -s {{issue_folder}}/repro.sh && test -s {{issue_folder}}/repro-files.txt
+      test -s '{{issue_folder}}/repro.sh' && test -s '{{issue_folder}}/repro-files.txt'
       || { echo "red: {{issue_folder}}/repro.sh or repro-files.txt is missing or empty" >&2; exit 1; };
-      if sh {{issue_folder}}/repro.sh; then echo "red: repro.sh passed before any fix, so it does not show the defect" >&2; exit 1; fi;
-      mkdir -p {{issue_folder}}/.auto
-      && git hash-object {{issue_folder}}/repro.sh $(cat {{issue_folder}}/repro-files.txt) > {{issue_folder}}/.auto/repro.hash
-      && echo "red: repro.sh fails before the fix; fingerprints recorded in {{issue_folder}}/.auto/repro.hash"
+      while IFS= read -r p; do [ -z "$p" ] && continue;
+      test -f "$p" || { echo "red: $p, listed in repro-files.txt, does not exist" >&2; exit 1; };
+      done < '{{issue_folder}}/repro-files.txt';
+      if sh '{{issue_folder}}/repro.sh'; then echo "red: repro.sh passed before any fix, so it does not show the defect" >&2; exit 1; fi;
+      echo "red: repro.sh fails before the fix"
     on_fail: { redispatch: reproduce, max: 1 }
     timeout_min: 30
     gate: deterministic
 
-  # The reproduction is committed on its own, so the history shows it red before the fix and
-  # the fix session can restore it from this commit if it ever touches it.
+  # The reproduction is committed on its own: the first commit with exactly this message is
+  # what `green` compares the reproduction against, and what the fix restores it from.
+  # A guard against carelessness, not against an adversary: an agent that wants to can still
+  # rewrite history or the files the reproduction imports. The real guard would be an engine
+  # kind holding the reproduction outside the agent's reach.
   - id: commit-repro
     role: deterministic
     uses: git.commit
@@ -301,8 +307,11 @@ steps:
         1. Make the smallest change that removes the root cause ANALYSIS.md names. Fix the
            cause, not the symptom: no special case for the test's input, no caught and hidden
            error, no retry or sleep that only makes the failure rarer.
-        2. Do not edit repro.sh or any file listed in repro-files.txt. The orchestrator checks
-           their content after you and sends you back if it changed.
+        2. Do not edit repro.sh, repro-files.txt or any file it lists. The orchestrator
+           compares them with the commit "test: reproduce issue #{{issue}} (orchestrator)"
+           after you and sends you back if one changed. Do not change test configuration,
+           shared fixtures, skip markers or the test runner's include and exclude lists so that
+           the reproduction runs differently either.
         3. Change an existing test only under the repository's own rule for test changes, and
            only for a behaviour change ANALYSIS.md declares under Blast radius: touch exactly
            the assertions that pinned the old behaviour, assert the new behaviour at least as
@@ -338,11 +347,11 @@ steps:
           Exit code: {code}
           Output tail:
         {tail}
-        Fix that failure and nothing else. If the output says the reproduction changed,
-        restore {{issue_folder}}/repro.sh and every file in {{issue_folder}}/repro-files.txt
-        to their content in the commit "test: reproduce issue #{{issue}} (orchestrator)" and
-        fix the production code instead. Then run the commands of step 5 again and rewrite
-        the marker.
+        Fix that failure and nothing else. If the output says a reproduction file changed,
+        restore {{issue_folder}}/repro.sh, {{issue_folder}}/repro-files.txt and every file
+        it lists to their content in the first commit whose message is exactly
+        "test: reproduce issue #{{issue}} (orchestrator)", and fix the production code
+        instead. Then run the commands of step 5 again and rewrite the marker.
     expect:
       files: ["{{issue_folder}}/.auto/fix.md"]
       success: [done]
@@ -368,14 +377,22 @@ steps:
     gate: liveness
 
   # --- 5. green: the same reproduction, untouched, now passes -------------------------------
+  # The reference is the FIRST commit with the reproduction's exact message, and the list of
+  # files is read from that commit, never from the working tree. A guard against
+  # carelessness, not against an adversary (see `commit-repro`).
   - id: green
     role: verify
     run: >-
-      test -f {{issue_folder}}/.auto/repro.hash
-      || { echo "green: {{issue_folder}}/.auto/repro.hash is missing; the red step did not record the reproduction" >&2; exit 1; };
-      git hash-object {{issue_folder}}/repro.sh $(cat {{issue_folder}}/repro-files.txt) | cmp -s - {{issue_folder}}/.auto/repro.hash
-      || { echo "green: the reproduction changed after the red step; restore repro.sh and the files in repro-files.txt and fix the code instead" >&2; exit 1; };
-      sh {{issue_folder}}/repro.sh
+      sha=$(git log --reverse --format=%H --fixed-strings --grep='test: reproduce issue #{{issue}} (orchestrator)' | head -n 1);
+      test -n "$sha" || { echo "green: no commit 'test: reproduce issue #{{issue}} (orchestrator)' to compare with" >&2; exit 1; };
+      for p in '{{issue_folder}}/repro.sh' '{{issue_folder}}/repro-files.txt'; do
+      git diff --quiet "$sha" -- "$p" || { echo "green: $p changed since the reproduction commit $sha; restore it and fix the code instead" >&2; exit 1; };
+      done;
+      list=$(git show "$sha:{{issue_folder}}/repro-files.txt") || { echo "green: the reproduction commit $sha holds no repro-files.txt" >&2; exit 1; };
+      printf '%s\n' "$list" | while IFS= read -r p; do [ -z "$p" ] && continue;
+      git diff --quiet "$sha" -- "$p" || { echo "green: $p changed since the reproduction commit $sha; restore it and fix the code instead" >&2; exit 1; };
+      done || exit 1;
+      sh '{{issue_folder}}/repro.sh'
     on_fail: { redispatch: fix, max: 2 }
     timeout_min: 30
     gate: deterministic
@@ -443,12 +460,18 @@ steps:
            secrets).
         6. The edge cases the root cause implies (empty, missing, boundary, concurrent, error
            path) are handled, or out of scope for a stated reason.
+        7. What the reproduction runs is unchanged since it was committed: find the first
+           commit whose message is exactly "test: reproduce issue #{{issue}} (orchestrator)"
+           (`git log --reverse --fixed-strings --grep=...`) and read `git diff <that commit>`.
+           It must not touch test configuration, conftest or shared fixture files, skip or
+           xfail markers, or the test runner's include and exclude lists in a way that changes
+           what repro.sh runs or how its assertions are judged.
         Fix in place what is within this defect, without touching repro.sh or the files in
         repro-files.txt and without widening the change, then run repro.sh, the lint command
         and the unit test command again.
 
-        Stop blocked, with the finding and its evidence, when the fix is wrong at its root or
-        the reproduction does not show the defect.
+        Stop blocked, with the finding and its evidence, when the fix is wrong at its root,
+        the reproduction does not show the defect, or check 7 finds such a change.
 
         Then write {{issue_folder}}/PR.md, the pull request text maintainers read. Its first
         line is exactly `# fix: <what was wrong, in a few words> (#{{issue}})`, then the
@@ -542,7 +565,9 @@ steps:
     with:
       branch: "{{branch}}"
       mode: "{{merge}}"
+      base: "{{base_branch}}"
       method: "{{merge_method}}"
+      required: "{{required_checks}}"
       wait_min: "{{checks_wait_min}}"
     gate: deterministic
 

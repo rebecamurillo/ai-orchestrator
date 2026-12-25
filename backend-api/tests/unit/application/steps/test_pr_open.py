@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -11,6 +12,7 @@ from orchestrator.application.steps.context import StepContext
 from orchestrator.application.steps.pr_open import PrOpenExecutor
 from orchestrator.application.steps.registry import executor_for
 from orchestrator.domain.ports.github import GitHubError, PullRequest
+from orchestrator.infrastructure.workspace.fs import FsWorkspace
 from tests.unit.fakes.github import FakeGitHub
 from tests.unit.fakes.workspace import FakeWorkspace
 from tests.unit.step_fixtures import a_context, a_row, an_environment, without
@@ -193,3 +195,37 @@ def test_another_host_parks_misconfigured() -> None:
 
     assert result.park is not None and result.park.kind == "misconfigured"
     assert result.reason.startswith("pr.open needs a GitHub repository")
+
+
+def test_a_body_file_under_a_link_is_not_read() -> None:
+    github = FakeGitHub()
+    row = a_row(kind=pr_open.KIND, with_resolved={"branch": BRANCH, "body_file": PR_MD})
+    workspace = FakeWorkspace(files={PR_MD: NOTES})
+    workspace.links.add("_bmad-output/issues/12")
+    ctx = without(a_context(row, workspace=workspace), github=github)
+
+    result = PrOpenExecutor().execute(ctx)
+
+    assert result.park is not None and result.park.kind == "misconfigured"
+    assert result.reason == (
+        f"pr.open: body_file {PR_MD} is a symbolic link, or lies under one; it is not read"
+    )
+    assert github.calls == []
+
+
+def test_a_linked_body_file_never_posts_what_it_points_at(tmp_path: Path) -> None:
+    """Review probe F3: a link to the backend's environment must not become a public body."""
+    root = tmp_path / "wt"
+    (root / "issues").mkdir(parents=True)
+    secret = tmp_path / "backend.env"
+    secret.write_text("# x\nGITHUB_TOKEN=ghp_SECRET\n")
+    (root / "issues" / "PR.md").symlink_to(secret)
+    github = FakeGitHub()
+    row = a_row(kind=pr_open.KIND, with_resolved={"branch": BRANCH, "body_file": "issues/PR.md"})
+    ctx = a_context(row, workspace=FsWorkspace(str(root)))  # type: ignore[arg-type]
+
+    result = PrOpenExecutor().execute(without(ctx, github=github))
+
+    assert result.park is not None and result.park.kind == "misconfigured"
+    assert github.called("create_pull") == []
+    assert "ghp_SECRET" not in repr(github.calls)

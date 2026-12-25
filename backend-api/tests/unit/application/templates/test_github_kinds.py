@@ -52,6 +52,8 @@ steps:
       branch: "{{branch}}"
       mode: "{{merge}}"
       method: squash
+      base: "{{base_branch}}"
+      required: [unit, e2e]
       require_checks: true
       delete_branch: false
       wait_min: "{{wait}}"
@@ -68,9 +70,11 @@ def test_the_three_kinds_are_deterministic_and_admit_their_keys() -> None:
     assert KIND_META["pr.open"].with_keys == {"branch", "base", "body_file", "title", "closes"}
     assert KIND_META["pr.merge"].with_keys == {
         "branch",
+        "base",
         "mode",
         "method",
         "require_checks",
+        "required",
         "delete_branch",
         "wait_min",
     }

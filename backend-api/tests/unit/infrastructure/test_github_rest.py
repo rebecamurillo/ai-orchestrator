@@ -253,3 +253,101 @@ def test_no_usable_answer_is_an_error_without_status(
     assert raised.value.status is None
     assert raised.value.message == message
     assert raised.value.unreadable is True
+
+
+@pytest.mark.parametrize(
+    ("headers", "limited"),
+    [
+        ({"retry-after": "60"}, True),
+        ({"x-ratelimit-remaining": "0"}, True),
+        ({"x-ratelimit-remaining": "12"}, False),
+        ({}, False),
+    ],
+)
+def test_a_403_with_rate_limit_signs_is_unreadable(headers: dict[str, str], limited: bool) -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, headers=headers, json={"message": "limit or forbidden"})
+
+    with pytest.raises(GitHubError) as raised:
+        adapter(handler).issue("o", "r", 1)
+
+    assert raised.value.rate_limited is limited
+    assert raised.value.unreadable is limited
+
+
+def test_the_issue_carries_its_authors_association() -> None:
+    github, _ = recording({"number": 3, "author_association": "CONTRIBUTOR"})
+
+    assert github.issue("o", "r", 3).association == "CONTRIBUTOR"
+
+
+def test_check_suites_are_read_with_their_app_and_run_count() -> None:
+    suites = [
+        {"app": {"slug": "github-actions"}, "status": "queued", "latest_check_runs_count": 0},
+        {"app": None, "status": "completed", "latest_check_runs_count": 3},
+    ]
+    github, seen = recording({"total_count": 2, "check_suites": suites})
+
+    first, second = github.check_suites("o", "r", "abc")
+
+    assert (first.app, first.status, first.runs) == ("github-actions", "queued", 0)
+    assert (second.app, second.runs) == ("", 3)
+    assert seen[0].url.path == "/repos/o/r/commits/abc/check-suites"
+
+
+def test_required_checks_come_from_the_branch_rules() -> None:
+    rules = [
+        {"type": "pull_request", "parameters": {}},
+        {
+            "type": "required_status_checks",
+            "parameters": {
+                "required_status_checks": [{"context": "ci/build"}, {"context": "lint"}]
+            },
+        },
+        {
+            "type": "required_status_checks",
+            "parameters": {"required_status_checks": [{"context": "lint"}]},
+        },
+    ]
+    github, seen = recording(rules)
+
+    assert github.required_checks("o", "r", "release/1") == ("ci/build", "lint")
+    assert seen[0].url.path == "/repos/o/r/rules/branches/release/1"
+
+
+def test_the_last_labelled_event_of_the_label_is_its_time() -> None:
+    events = [
+        {"event": "labeled", "label": {"name": "issue-bugfix"}, "created_at": "t1"},
+        {"event": "commented", "created_at": "t2"},
+        {"event": "labeled", "label": {"name": "ui"}, "created_at": "t3"},
+        {"event": "labeled", "label": {"name": "issue-bugfix"}, "created_at": "t4"},
+    ]
+    github, seen = recording(events)
+
+    assert github.label_applied_at("o", "r", 7, "issue-bugfix") == "t4"
+    assert github.label_applied_at("o", "r", 7, "none") is None
+    assert seen[0].url.path == "/repos/o/r/issues/7/timeline"
+
+
+@pytest.mark.parametrize(
+    ("edited", "expected"), [("2026-12-25T10:00:00Z", "2026-12-25T10:00:00Z"), (None, None)]
+)
+def test_the_body_edit_time_is_read_over_graphql(edited: str | None, expected: str | None) -> None:
+    github, seen = recording({"data": {"repository": {"issue": {"lastEditedAt": edited}}}})
+
+    assert github.body_edited_at("o", "r", 7) == expected
+    assert seen[0].method == "POST"
+    assert seen[0].url.path == "/graphql"
+    sent = json.loads(seen[0].content)
+    assert sent["variables"] == {"o": "o", "r": "r", "n": 7}
+    assert "lastEditedAt" in sent["query"]
+
+
+def test_graphql_errors_are_an_error_without_status() -> None:
+    github, _ = recording({"data": None, "errors": [{"message": "Could not resolve"}]})
+
+    with pytest.raises(GitHubError) as raised:
+        github.body_edited_at("o", "r", 7)
+
+    assert raised.value.status is None
+    assert raised.value.message == "Could not resolve"

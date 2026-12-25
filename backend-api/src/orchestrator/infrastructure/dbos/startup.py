@@ -69,6 +69,7 @@ from orchestrator.infrastructure.db.environment import read_run_environment
 from orchestrator.infrastructure.db.harness_readiness import readiness_evaluate_hook
 from orchestrator.infrastructure.db.repositories import SQLAlchemyInstanceHoldRepository
 from orchestrator.infrastructure.db.run_finished import run_finished_hook
+from orchestrator.infrastructure.db.run_status import DbRunStatus
 from orchestrator.infrastructure.db.writers import (
     SessionFactory,
     SessionUnitOfWork,
@@ -194,6 +195,7 @@ def walker_deps(
             # rather than let a harness improvise on an unresolvable skill name
             skill_catalog=FsSkillCatalog(settings.agent_home),
             github=GitHubRest(settings.github_token.get_secret_value()),
+            run_status=DbRunStatus(session_factory),
         ),
         human_wait_seconds=settings.human_wait_seconds,
         read_environment=partial(

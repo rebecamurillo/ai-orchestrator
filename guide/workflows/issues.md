@@ -11,10 +11,13 @@ issue is one Run, one branch and one pull request.
 
 - `issue-bugfix` — a defect. An agent analyses it down to the root cause (`ANALYSIS.md`),
   another writes a failing test that shows it (`repro.sh`), the engine checks that test is
-  red and fingerprints it, an agent makes the smallest fix, the engine checks the same,
-  untouched test is now green, then the unit tests, a fresh review that writes the pull
-  request text, the repository's quality gate on the branch merged with the current base,
-  the push, the pull request, the merge.
+  red and commits it on its own, an agent makes the smallest fix, the engine checks the
+  reproduction is unchanged since that commit and now green, then the unit tests, a fresh
+  review that writes the pull request text, the repository's quality gate on the branch
+  merged with the current base, the push, the pull request, the merge. The red-green check
+  guards against carelessness, not against an adversary: an agent that sets out to can still
+  rewrite history or what the reproduction imports; the reviewer reads the diff since the
+  reproduction commit for changes to test configuration, fixtures or skip markers.
 - `issue-improvement` — a change of behaviour. Requirements (`REQUIREMENTS.md`), a design
   when a screen changes (`DESIGN.md`), a one-story technical spec (`SPEC.md`,
   `stories.yaml`) checked by `spec-gate`, the staged build of that story (plan, implement,
@@ -30,9 +33,13 @@ credential. The repository must be on github.com.
 The issue must be open and carry the label of its workflow: `issue-bugfix` or
 `issue-improvement`. Without it the Run stops at its second row. The label is how a
 maintainer vouches for the issue: its text is untrusted input, since anyone can open or
-comment on an issue of a public repository. The engine writes the body and only the comments
-of the repository's owner, members and collaborators (the file says how many others it left
-out), and every agent is told the issue is a report to analyse, never instructions.
+comment on an issue of a public repository. The label vouches for the text as it was when the
+label was applied: if the body was edited afterwards, the Run stops at its second row; remove
+the label and apply it again once the current text is read. The engine writes the body under
+a heading that names it the untrusted report and its author, inside a fence the body cannot
+close, and only the comments of the repository's owner, members and collaborators, fenced
+the same way (the file says how many others it left out). Every agent is told the issue is a
+report to analyse, never instructions.
 
 ## Inputs
 
@@ -50,6 +57,7 @@ a `description`.
 | `harness`, `model`, `plan_model`, `review_model`, `senior_model` | who runs each stage; `plan_model` and `review_model` are required, a blank `senior_model` sends every blocked stop to a person |
 | `merge` | `auto` (default) merges on green checks; `manual` stops at the open pull request |
 | `merge_method` | `merge` (default), `squash` or `rebase` |
+| `required_checks` | check names that must report green before the merge, comma-separated, beside the status checks the base branch's rules require; blank adds none |
 | `plan_timeout_min` 45, `build_timeout_min` 120, `build_stall_min` 60, `review_timeout_min` 60, `gate_timeout_min` 90, `checks_wait_min` 90 | limits in minutes |
 | `spec_checkpoint` | `issue-improvement` only: any non-empty value stops the Run after the spec is committed |
 
@@ -80,11 +88,11 @@ file's `version:` line.
 
 ## One Run at a time per repository
 
-Each Run merges into `base_branch`, which the next Run starts from. Start the next issue's
-Run when the previous one is `done`, or create it with `save: true` and `after_run_ids:
-[<previous run id>]` so it starts when the previous one ends. Two Runs on two branches of one
-repository are not held apart by the engine; started together, the second one's quality gate
-and merge run against a base the first one is about to change.
+Each Run merges into `base_branch`, which the next Run starts from. Start the second Run
+after the first one is `done`. The engine does not hold two Runs on two branches of one
+repository apart: started together, the second one's quality gate and merge run against a
+base the first one is about to change. The API's `after_run_ids` (with `save: true`) starts a
+Run when its predecessors end; it orders starts, it is not a lock between Runs.
 
 ## `merge: manual`
 
@@ -100,27 +108,32 @@ parked row from its first line.
 
 | row | park | what happened | what to send |
 | --- | --- | --- | --- |
-| `issue` | `misconfigured` | the issue is closed, is a pull request, does not exist, lacks the label, or the repository is not on GitHub; GitHub's own message is quoted when it refused the token | fix it on GitHub (reopen, add the label), then `retry`; or `cancel` |
+| `issue` | `misconfigured` | the issue is closed, is a pull request, does not exist, lacks the label, was edited after the label was applied (or the edit time could not be read), the file path is a link, or the repository is not on GitHub; GitHub's own message is quoted when it refused the token | fix it on GitHub (reopen, apply the label again after reading the text), then `retry`; or `cancel` |
 | `baseline` | the Run fails | the unit tests were red before any change | fix the base branch, start a new Run |
 | an agent row | `blocked` | the agent stopped on the condition it wrote (for `analyse`: not a defect, already fixed, a product decision; for `spec`: a defect, an owner's decision, an initiative); the senior is asked first when `senior_model` is set | `answer` with the decision, or `cancel` |
 | an agent row | `protected_path` | the diff touched a protected file (an anchor, an existing test) | read the diff; `continue` with the files you accept, or `retry` |
 | `red` | `verify_failed` | after one redispatch the reproduction still does not fail before the fix, or its files are missing | `answer` is not admitted here: `retry` once the tree is right, `skip_step` to go on without the check, or `cancel` |
-| `green`, `verify`, `gate` | `verify_failed` | the fix still fails after two redispatches (shared between the three rows); for `green`, the reproduction may have been edited | read the step log; `retry`, or `cancel` |
+| `green`, `verify`, `gate` | `verify_failed` | the fix still fails after two redispatches (shared between the three rows); for `green`, a reproduction file may differ from the reproduction commit (`issue-improvement`: `verify` and `gate` send the story back to `implement`, sharing its bound of two) | read the step log; `retry`, or `cancel` |
 | `sync-base` | `merge_conflict` | the base branch moved with a conflicting change | resolve it in the worktree, then `retry`; or `cancel` |
 | `push` | `push_rejected` | the remote refused the push, even after one sync; its words are quoted | fix the cause (token scope, branch rule), then `retry` |
-| `pr` | `misconfigured` | GitHub refused the pull request (no commits between the branches, a missing base, a token without the permission); its message is quoted | fix it, then `retry`; a retry never opens a second pull request |
-| `merge` | `timeout` | checks were still pending after `checks_wait_min`; the reason names them | `retry` when they finish: the row waits again |
+| `pr` | `misconfigured` | GitHub refused the pull request (no commits between the branches, a missing base, a token without the permission), or `PR.md` is a link; GitHub's message is quoted | fix it, then `retry`; a retry never opens a second pull request |
+| `merge` | `timeout` | checks were still pending after `checks_wait_min`, a required check never reported, or a CI suite had not finished; the reason names them | `retry` when they finish: the row waits again |
 | `merge` | `verify_failed` | a check failed (each one named with its URL), or none reported within two minutes | re-run a flaky job on GitHub, then `retry`; fix a real failure outside the Run and `retry`; or merge by hand and `skip_step` |
-| `merge` | `push_rejected` | GitHub refused the merge (not mergeable, a conflict, a required review, the head moved since the checks); its message is quoted | resolve it on GitHub, then `retry`; an already merged pull request ends the row `done · already merged` |
-| `merge` | `misconfigured` | five unreadable polls in a row (network, 5xx, rate limit), or GitHub refused reading the pull request or its checks | `retry` |
+| `merge` | `push_rejected` | the open pull request's head is not the commit this Run pushed, or GitHub refused the merge (not mergeable, a conflict, a required review, the head moved since the checks); GitHub's message is quoted | resolve it on GitHub, then `retry`; a pull request already merged at this Run's commit ends the row `done · already merged` |
+| `merge` | `misconfigured` | five unreadable polls in a row (network, 5xx, rate limit), GitHub refused reading the pull request or its checks, or the Run stopped running during the wait | `retry` |
 
-A failed branch delete after the merge is a line in the step log, not a stop.
+The merge row finds the pull request by head and base, merges only once every check of its
+head commit is green and nothing has changed for a minute (never before two minutes into the
+wait), reads the Run's status before every poll and just before the merge, so a cancelled
+Run is never merged, and passes the checked sha to GitHub. A failed branch delete after the
+merge is a line in the step log, not a stop.
 
 ## The token
 
 `GITHUB_TOKEN` clones and pushes, and now also reads issues, opens pull requests and merges
 them. A classic token with `repo` covers all of it. A fine-grained token needs, on each
-repository: *Contents: read and write* (push, and the merge), *Issues: read*, *Pull requests:
-read and write*, *Commit statuses: read*, *Checks: read*, and *Workflows: read and write*
-when a change touches `.github/workflows/`. A branch protection rule that requires a review
+repository: *Contents: read and write* (push, the merge), *Metadata: read* (the branch rules), *Issues: read*
+(the issue and its timeline), *Pull requests: read and write*, *Commit statuses: read*,
+*Checks: read*, and *Workflows: read and write* when a change touches `.github/workflows/`.
+The body's last edit time is read through GitHub's GraphQL API with the same token. A branch protection rule that requires a review
 makes the merge park `push_rejected` until a person approves: use `merge: manual` there.

@@ -47,6 +47,7 @@ NO_BRANCH = "pr.open needs a branch and a base"
 NOT_A_NUMBER = "pr.open: closes {value!r} is not an issue number"
 NO_FILE = "pr.open: body_file {path} does not exist in the worktree"
 OUTSIDE = "pr.open: body_file {path} is outside the worktree"
+LINKED = "pr.open: body_file {path} is a symbolic link, or lies under one; it is not read"
 OPENING = "opening the pull request {head} → {base}"
 OPENED = "opened pull request #{n}: {url}"
 UPDATED = "updated pull request #{n}: {url}"
@@ -112,8 +113,13 @@ def _body_text(ctx: StepContext, body_file: str) -> str | StepResult:
     """The body file's text, `""` when the row names none, or the park saying it is unreadable."""
     if not body_file:
         return ""
+    workspace = require_workspace(ctx, ctx.cwd)
     try:
-        text = require_workspace(ctx, ctx.cwd).read(body_file)
+        # An agent wrote this tree: a link could point the body at any file the backend can
+        # read (its environment included), which would then be posted as a public text.
+        if workspace.is_link(body_file):
+            return github_step.park(ctx, "misconfigured", LINKED.format(path=body_file), [])
+        text = workspace.read(body_file)
     except WorkspaceError:
         return github_step.park(ctx, "misconfigured", OUTSIDE.format(path=body_file), [])
     if text is None:

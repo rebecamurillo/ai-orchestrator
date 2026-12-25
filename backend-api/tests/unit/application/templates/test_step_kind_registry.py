@@ -80,7 +80,19 @@ SPINE = {
     "pr.merge": (
         "deterministic",
         None,
-        frozenset({"branch", "mode", "method", "require_checks", "delete_branch", "wait_min"}),
+        # `base` and `required` added in the review fix round of the same request (2026-12-25).
+        frozenset(
+            {
+                "branch",
+                "base",
+                "mode",
+                "method",
+                "require_checks",
+                "required",
+                "delete_branch",
+                "wait_min",
+            }
+        ),
         False,
     ),
     # Revised: the shipped-kinds row for `checkpoint` gained `when` — a resolved falsy
