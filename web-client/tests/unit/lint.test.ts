@@ -58,8 +58,16 @@ it('leaves the two api modules free to call fetch', async () => {
   expect(rules(result)).not.toContain('no-restricted-globals');
 });
 
-it('lints the real sources with no error', async () => {
-  const results = await eslint.lintFiles(['src', 'tests', 'scripts', 'eslint.config.js']);
+// A whole-tree lint, which grows with every story: it passed 30 s (the suite's
+// `testTimeout`) on a loaded CI runner, so it gets its own budget (#105, 2026-12-25)
+const WHOLE_TREE_LINT_TIMEOUT_MS = 90_000;
 
-  expect(ESLint.getErrorResults(results)).toEqual([]);
-});
+it(
+  'lints the real sources with no error',
+  async () => {
+    const results = await eslint.lintFiles(['src', 'tests', 'scripts', 'eslint.config.js']);
+
+    expect(ESLint.getErrorResults(results)).toEqual([]);
+  },
+  WHOLE_TREE_LINT_TIMEOUT_MS,
+);
