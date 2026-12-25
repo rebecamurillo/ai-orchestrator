@@ -96,6 +96,19 @@ KIND_META: dict[str, KindMeta] = {
     ),
     "git.branch_delete": KindMeta("deterministic", 5, frozenset({"branch"})),
     "pr.link": KindMeta("liveness", 5, frozenset({"branch"})),
+    # Added: the three GitHub kinds of the issue workflows, which act with the backend's
+    # `GITHUB_TOKEN` because no agent or `run:` row may hold it (owner request 2026-12-25,
+    # spine AD-5/AD-9/AD-14 amendments pending ratification). `pr.merge` has no timeout
+    # default: its wait is bounded by its own `wait_min`, read by the executor.
+    "issue.read": KindMeta("deterministic", 5, frozenset({"number", "path", "require_label"})),
+    "pr.open": KindMeta(
+        "deterministic", 5, frozenset({"branch", "base", "body_file", "title", "closes"})
+    ),
+    "pr.merge": KindMeta(
+        "deterministic",
+        None,
+        frozenset({"branch", "mode", "method", "require_checks", "delete_branch", "wait_min"}),
+    ),
     # Revised: the shipped-kinds row for `checkpoint` gained `when` — a resolved falsy
     # value plans the row `skipped · no checkpoint` at plan time, the same rule the
     # empty-command shell skip already used (multi-repo initiative S5, spine AD-7

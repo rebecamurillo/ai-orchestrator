@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from orchestrator.application.use_cases.run_records import RecordWrites
 from orchestrator.domain.ports.clock import Clock
 from orchestrator.domain.ports.git import Git
+from orchestrator.domain.ports.github import GitHub
 from orchestrator.domain.ports.harness import Harness, HarnessEnv
 from orchestrator.domain.ports.logs import LogReader
 from orchestrator.domain.ports.process import ProcessRunner
@@ -76,3 +77,6 @@ class StepPorts:
     analysis: RunAnalysis | None = None
     #: `None` writes no log.
     step_log: StepLog | None = None
+    #: GitHub's REST API with the backend's token (AD-5), for `issue.read`, `pr.open` and
+    #: `pr.merge`; those kinds refuse to run without it.
+    github: GitHub | None = None

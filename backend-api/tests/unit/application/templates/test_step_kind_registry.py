@@ -68,6 +68,21 @@ SPINE = {
     # Added: `git.branch_delete` (epic 3 story 4, orchestrator-initiative-steps, 2026-11-22).
     "git.branch_delete": ("deterministic", 5, frozenset({"branch"}), False),
     "pr.link": ("liveness", 5, frozenset({"branch"}), False),
+    # Added: the three GitHub kinds of the issue workflows (owner request 2026-12-25, spine
+    # shipped-kinds amendment pending ratification).
+    "issue.read": ("deterministic", 5, frozenset({"number", "path", "require_label"}), False),
+    "pr.open": (
+        "deterministic",
+        5,
+        frozenset({"branch", "base", "body_file", "title", "closes"}),
+        False,
+    ),
+    "pr.merge": (
+        "deterministic",
+        None,
+        frozenset({"branch", "mode", "method", "require_checks", "delete_branch", "wait_min"}),
+        False,
+    ),
     # Revised: the shipped-kinds row for `checkpoint` gained `when` — a resolved falsy
     # value plans the row `skipped · no checkpoint`, the same plan-time rule the
     # empty-command shell skip already used (multi-repo initiative S5, spine AD-7
@@ -82,17 +97,18 @@ SPINE = {
     "metrics.analyse": (None, None, frozenset(), False),
 }
 
-#: Revised to sixteen by `conversation` (epic 4 story 3, 2026-11-22), from fifteen by
-#: `git.branch_delete` (epic 3 story 4, 2026-11-22), from fourteen below;
+#: Revised to nineteen by `issue.read`, `pr.open` and `pr.merge` (owner request 2026-12-25,
+#: issue workflows), from sixteen by `conversation` (epic 4 story 3, 2026-11-22), from fifteen
+#: by `git.branch_delete` (epic 3 story 4, 2026-11-22), from fourteen below;
 #: revised from twelve by the `git.submodule` row above, which was itself revised from
 #: eleven by `git.merge` (hub-Run initiative H1, 2026-09-23), then to fourteen by
 #: `metrics.analyse` (epic 5 story 4, 2026-11-13).
-SIXTEEN = 16
+NINETEEN = 19
 
 
-def test_the_registry_holds_exactly_the_sixteen_shipped_kinds() -> None:
+def test_the_registry_holds_exactly_the_nineteen_shipped_kinds() -> None:
     assert set(KIND_META) == set(SPINE)
-    assert len(KIND_META) == SIXTEEN
+    assert len(KIND_META) == NINETEEN
 
 
 @pytest.mark.parametrize("kind", sorted(SPINE))
