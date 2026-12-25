@@ -205,6 +205,12 @@ test.describe('/ (Board)', () => {
     running = false;
     await page.clock.fastForward(5_500);
     await expect.poll(() => calls.length).toBe(4);
+    // `calls` counts the request, not its handling: until the idle response is applied the
+    // 5s timer still runs, and the fast-forward below could fire it. `Board.tsx` re-times the
+    // poll in the same synchronous block that stores the board, before React renders, so the
+    // running card leaving the DOM proves the 30s cadence is set (race in the test itself,
+    // AGENTS.md hard rule 1 maintenance case; #103, 2026-12-25)
+    await expect(page.getByTestId('board-card-r1')).toBeHidden();
 
     // the cadence just switched to 30s: the next 5s alone must not produce a fifth call
     await page.clock.fastForward(5_500);
