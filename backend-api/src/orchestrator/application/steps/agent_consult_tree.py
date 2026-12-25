@@ -19,10 +19,11 @@ from typing import Any
 
 from orchestrator.application.rules.protected_paths import uncommitted
 from orchestrator.application.steps import agent_workdir, records
-from orchestrator.application.steps.context import StepContext, require_cwd, resolved_text
-from orchestrator.application.templates.agent_row import STORY_ID_KEY
+from orchestrator.application.steps.context import StepContext, require_cwd
 
 WIP_MESSAGE = "wip: story {id} attempt {n} (consult)"
+#: The same commit for a row outside every story loop, named by its path.
+WIP_STEP_MESSAGE = "wip: step {path} attempt {n} (consult)"
 
 #: The snapshot's two halves: the dispatch tree, and the worktree root on a `workdir` row.
 TREE = "tree"
@@ -38,8 +39,8 @@ NO_SNAPSHOT = "no snapshot"
 def sweep_and_snapshot(ctx: StepContext, n: int) -> dict[str, Any]:
     """Commit both trees under the consult's WIP message, then record them; raises
     `GitError` for the caller to park on."""
-    story_id = resolved_text(ctx.with_resolved, STORY_ID_KEY)
-    made = agent_workdir.sweep(ctx, WIP_MESSAGE.format(id=story_id, n=n))
+    message = agent_workdir.commit_message(ctx, WIP_MESSAGE, WIP_STEP_MESSAGE, n)
+    made = agent_workdir.sweep(ctx, message)
     records.note_commits(ctx, made, "wip")
     return {half: _state(ctx, at) for half, at, _ in _trees(ctx)}
 

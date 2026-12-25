@@ -92,6 +92,8 @@ NOT_A_SUBMODULE = "workdir {path} is not an initialized submodule"
 #: The WIP commit this row places in whichever tree it works in (AD-9). Named here because
 #: the tree it lands in is this module's question; `steps/agent.py` re-exports it.
 WIP_MESSAGE = "wip: story {id} attempt {n} (interrupted)"
+#: The same commit for a row outside every story loop (an epic's spec gate, e2e or retro).
+WIP_STEP_MESSAGE = "wip: step {path} attempt {n} (interrupted)"
 
 #: What the sweep parks with when git refuses one of its commands — `git_commit.py`'s
 #: `commit failed` one phase earlier, so the two read as the same kind of stop.
@@ -194,13 +196,26 @@ def wip_commit(ctx: StepContext) -> StepResult | None:
     """
     if ctx.previous_attempt is None:
         return None
-    story_id = resolved_text(ctx.with_resolved, STORY_ID_KEY)
     try:
-        made = sweep(ctx, WIP_MESSAGE.format(id=story_id, n=ctx.attempt.n))
+        made = sweep(ctx, commit_message(ctx, WIP_MESSAGE, WIP_STEP_MESSAGE, ctx.attempt.n))
     except GitError as error:
         return _git_park(ctx, WIP_FAILED, error)
     records.note_commits(ctx, made, "wip")
     return None
+
+
+def commit_message(ctx: StepContext, story: str, step: str, n: int) -> str:
+    """An engine commit's subject for attempt `n`: `story` filled with the row's story id, or
+    `step` filled with the row's path when the row belongs to no story.
+
+    Only a row inside a `stories.yaml` loop carries a story id (`templates/rows.py`); an
+    epic's own agent rows sit outside it and carry none. Formatting their blank id into the
+    story sentence wrote `wip: story  attempt 2` on the build branch, which no `git log
+    --grep` for a story or a step can find (#100)."""
+    story_id = resolved_text(ctx.with_resolved, STORY_ID_KEY)
+    if story_id:
+        return story.format(id=story_id, n=n)
+    return step.format(path=ctx.row.path, n=n)
 
 
 def sweep(ctx: StepContext, message: str) -> tuple[tuple[str, str | None], ...]:
