@@ -120,6 +120,14 @@ class CheckSuite:
     runs: int
 
 
+@dataclass(frozen=True)
+class LabelEvent:
+    """The last time a label was applied to an issue (ISO 8601), and the login that did it."""
+
+    at: str
+    actor: str
+
+
 @runtime_checkable
 class GitHub(Protocol):
     """GitHub's REST API, as far as the issue and pull-request kinds need it."""
@@ -164,8 +172,8 @@ class GitHub(Protocol):
         """The status-check contexts the rules active on `branch` require."""
         ...
 
-    def label_applied_at(self, owner: str, repo: str, number: int, label: str) -> str | None:
-        """When `label` was last applied to the issue (ISO 8601), `None` if it never was."""
+    def label_applied(self, owner: str, repo: str, number: int, label: str) -> LabelEvent | None:
+        """When and by whom `label` was last applied to the issue, `None` if it never was."""
         ...
 
     def body_edited_at(self, owner: str, repo: str, number: int) -> str | None:

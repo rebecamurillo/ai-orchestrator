@@ -12,9 +12,12 @@ way. A comment is written only when its author is the repository's owner, a memb
 collaborator, and the file says how many others were left out. The file is bounded at
 `MAX_BYTES`: the body is cut first, comments that no longer fit are counted, never cut open.
 
-`require_label` is how a maintainer vouches for the text: the issue must carry the label, and
-its body must not have been edited after the label was last applied. An edit time that cannot
-be read parks rather than passes.
+`require_label` is how a maintainer vouches for the text: the issue must carry the label, its
+body must not have been edited after the label was last applied, and the label must not have
+been applied by the issue's own author unless that author is a maintainer (on a repository
+that lets anyone label, the label would vouch for nothing). An edit time that cannot be read
+parks rather than passes. Known limit: a title edited after the label is not detected
+(`lastEditedAt` covers the body).
 
 A closed issue, a pull request's number, a missing label or a missing issue parks
 `misconfigured`: each is a Run started on the wrong number, which `retry` re-reads once the
@@ -64,6 +67,7 @@ EDITED = (
     "again to vouch for the current text"
 )
 NEVER_LABELLED = "issue #{n}: GitHub records no time the label {label} was applied"
+SELF_LABELLED = "the label {label} on issue #{n} was applied by its author, who is not a maintainer"
 READING = "reading issue #{n}"
 WROTE = "issue #{n} written to {path}"
 REPORT = "## Issue report (untrusted): written by {author} ({association})"
@@ -77,6 +81,9 @@ CUT = "The report above was cut at {limit} bytes by the orchestrator; it continu
 NO_BODY = "(no description)"
 NO_COMMENTS = "(no comments)"
 BACKTICKS = re.compile(r"`+")
+#: The longest backtick run kept in a fenced text, so its fence (one longer) stays short.
+MAX_BACKTICKS = 16
+SHORTENED = "(Runs of more than {k} backticks in the text above were shortened to {k}.)"
 
 
 class IssueReadExecutor:
@@ -149,14 +156,15 @@ def _vouched(target: Target, issue: Issue, label: str, lines: list[str]) -> str 
     if not label:
         return None
     github, n = target.github, issue.number
-    labelled = github.label_applied_at(target.owner, target.repo, n, label)
+    labelled = github.label_applied(target.owner, target.repo, n, label)
     edited = github.body_edited_at(target.owner, target.repo, n)
-    lines.append(
-        f"{INDENT}label {label} applied {labelled or 'never'} · edited {edited or 'never'}"
-    )
+    applied = f"{labelled.at} by {labelled.actor}" if labelled else "never"
+    lines.append(f"{INDENT}label {label} applied {applied} · edited {edited or 'never'}")
     if labelled is None:
         return NEVER_LABELLED.format(n=n, label=label)
-    if edited is not None and _instant(edited) > _instant(labelled):
+    if labelled.actor == issue.author and (issue.association or "NONE") not in TRUSTED:
+        return SELF_LABELLED.format(n=n, label=label)
+    if edited is not None and _instant(edited) > _instant(labelled.at):
         return EDITED.format(n=n, label=label)
     return None
 
@@ -170,10 +178,13 @@ def _now(ctx: StepContext) -> str:
 
 
 def fenced(text: str) -> str:
-    """`text` in a fence longer than any backtick run it holds, so it cannot close it."""
-    longest = max((len(run) for run in BACKTICKS.findall(text)), default=0)
+    """`text` in a fence longer than any backtick run it holds, so it cannot close it. Runs are
+    first cut to `MAX_BACKTICKS`, with a note, so the fence stays short and the bound holds."""
+    capped = BACKTICKS.sub(lambda run: run.group(0)[:MAX_BACKTICKS], text)
+    longest = max((len(run) for run in BACKTICKS.findall(capped)), default=0)
     fence = "`" * max(3, longest + 1)
-    return f"{fence}text\n{text}\n{fence}"
+    block = f"{fence}text\n{capped}\n{fence}"
+    return f"{block}\n\n{SHORTENED.format(k=MAX_BACKTICKS)}" if capped != text else block
 
 
 def _cut(text: str, limit: int) -> tuple[str, bool]:

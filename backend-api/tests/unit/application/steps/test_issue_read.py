@@ -204,7 +204,7 @@ def test_without_require_label_no_label_time_is_read() -> None:
     _, result = run(github)
 
     assert result.status == "done"
-    assert github.called("label_applied_at") == []
+    assert github.called("label_applied") == []
 
 
 def test_a_path_that_is_a_link_or_under_one_is_refused() -> None:
@@ -388,3 +388,43 @@ def test_a_long_github_message_is_bounded() -> None:
     reason = github_step.said("doing", error)
 
     assert reason == f'doing: GitHub answered 422: "{"x" * (github_step.MAX_MESSAGE - 1)}…"'
+
+
+def test_a_label_applied_by_the_issues_own_author_who_is_no_maintainer_parks() -> None:
+    """Review round 2, N5: where anyone may label, the author's own label vouches for nothing."""
+    key = (12, "issue-bugfix")
+    github = FakeGitHub(
+        issues=[ISSUE], labelled_at={key: LABELLED}, labelled_by={key: ISSUE.author}
+    )
+
+    _, result = run(github, require_label="issue-bugfix")
+
+    assert result.park is not None and result.park.kind == "misconfigured"
+    assert result.reason == (
+        "the label issue-bugfix on issue #12 was applied by its author, who is not a maintainer"
+    )
+
+
+def test_a_maintainer_author_may_label_their_own_issue() -> None:
+    key = (12, "issue-bugfix")
+    owned = replace(ISSUE, association="OWNER")
+    github = FakeGitHub(
+        issues=[owned], labelled_at={key: LABELLED}, labelled_by={key: ISSUE.author}
+    )
+
+    _, result = run(github, require_label="issue-bugfix")
+
+    assert result.status == "done"
+
+
+def test_a_backtick_flood_cannot_break_the_byte_bound() -> None:
+    """Review round 2, N3: runs are capped before the fence is chosen."""
+    flood = replace(ISSUE, body="`" * 119_000)
+    comments = [IssueComment("maint", "OWNER", "d", "`" * 60_000)]
+
+    text = issue_read.render(flood, comments, 0, "now")
+
+    assert len(text.encode()) <= issue_read.MAX_BYTES
+    longest = max(len(run) for run in re.findall(r"`+", text))
+    assert longest == issue_read.MAX_BACKTICKS + 1
+    assert text.count("were shortened to 16") == 2  # noqa: PLR2004 — the body and the comment

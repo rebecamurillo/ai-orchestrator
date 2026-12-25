@@ -12,7 +12,7 @@ import httpx
 import pytest
 from structlog.testing import capture_logs
 
-from orchestrator.domain.ports.github import GitHub, GitHubError
+from orchestrator.domain.ports.github import GitHub, GitHubError, LabelEvent
 from orchestrator.infrastructure.github import GitHubRest
 from orchestrator.infrastructure.github.rest import PER_PAGE
 
@@ -320,12 +320,17 @@ def test_the_last_labelled_event_of_the_label_is_its_time() -> None:
         {"event": "labeled", "label": {"name": "issue-bugfix"}, "created_at": "t1"},
         {"event": "commented", "created_at": "t2"},
         {"event": "labeled", "label": {"name": "ui"}, "created_at": "t3"},
-        {"event": "labeled", "label": {"name": "issue-bugfix"}, "created_at": "t4"},
+        {
+            "event": "labeled",
+            "label": {"name": "issue-bugfix"},
+            "created_at": "t4",
+            "actor": {"login": "maint"},
+        },
     ]
     github, seen = recording(events)
 
-    assert github.label_applied_at("o", "r", 7, "issue-bugfix") == "t4"
-    assert github.label_applied_at("o", "r", 7, "none") is None
+    assert github.label_applied("o", "r", 7, "issue-bugfix") == LabelEvent("t4", "maint")
+    assert github.label_applied("o", "r", 7, "none") is None
     assert seen[0].url.path == "/repos/o/r/issues/7/timeline"
 
 

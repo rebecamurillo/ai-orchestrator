@@ -11,9 +11,10 @@ from orchestrator.domain.ports.github import (
     GitHub,
     GitHubError,
     Issue,
+    LabelEvent,
     PullRequest,
 )
-from tests.unit.fakes.github import MERGE_SHA, FakeGitHub
+from tests.unit.fakes.github import MAINTAINER, MERGE_SHA, FakeGitHub
 
 ISSUE = Issue(
     number=7,
@@ -119,7 +120,9 @@ def test_the_fake_answers_suites_rules_and_issue_times() -> None:
     assert github.check_suites("o", "r", "other") == ()
     assert github.required_checks("o", "r", "main") == ("ci",)
     assert github.required_checks("o", "r", "dev") == ()
-    assert github.label_applied_at("o", "r", 7, "bug") == "t1"
-    assert github.label_applied_at("o", "r", 7, "ui") is None
+    assert github.label_applied("o", "r", 7, "bug") == LabelEvent("t1", MAINTAINER)
+    assert github.label_applied("o", "r", 7, "ui") is None
+    by_author = FakeGitHub(labelled_at={(7, "bug"): "t1"}, labelled_by={(7, "bug"): "a"})
+    assert by_author.label_applied("o", "r", 7, "bug") == LabelEvent("t1", "a")
     assert github.body_edited_at("o", "r", 7) == "t0"
     assert github.body_edited_at("o", "r", 8) is None

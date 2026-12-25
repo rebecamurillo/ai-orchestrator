@@ -16,7 +16,8 @@ is retried, and the first failing check ends it (hard rule 7).
   picture has not changed for `SETTLE_SECONDS`: a fast check that reports first must not merge
   before the slow CI run has created its check runs.
 - No check, no status and no pending suite after `GRACE_SECONDS`: the repository reported none.
-- `MAX_UNREADABLE` unreadable polls in a row (no answer, 5xx, rate limit) end the wait.
+- `MAX_UNREADABLE` unreadable polls in a row (no answer, 5xx, rate limit, or the Run's own
+  status unreadable) end the wait.
 - The Run's status is read before every poll; a Run that is no longer `running` (a cancel)
   ends the wait at once.
 """
@@ -31,6 +32,7 @@ from typing import Literal
 from orchestrator.application.steps.github_step import Target
 from orchestrator.domain.ports.clock import Clock
 from orchestrator.domain.ports.github import CheckRun, CheckSuite, CommitStatus, GitHubError
+from orchestrator.domain.ports.run_status import RunStatusUnreadable
 
 POLL_SECONDS = 30
 GRACE_SECONDS = 120
@@ -46,6 +48,7 @@ PENDING_STATE = "pending"
 ACTIONS_APP = "github-actions"
 RUNNING = "running"
 NOT_REPORTED = "{name} (not reported)"
+STATUS_UNREADABLE = "the Run's status could not be read"
 SUITE = "suite {app}"
 
 Outcome = Literal["green", "none", "failing", "pending", "unreadable", "refused", "stopped"]
@@ -93,6 +96,8 @@ class Verdict:
     picture: Picture = field(default_factory=Picture)
     error: GitHubError | None = None
     status: str | None = None
+    #: Why the Run's own status could not be read, when that ended an unreadable wait.
+    status_error: str | None = None
 
 
 @dataclass(frozen=True)
@@ -167,18 +172,18 @@ def wait(watch: Watch, wait_min: int, clock: Clock, log: Callable[[str], None]) 
     grace = start + timedelta(seconds=min(GRACE_SECONDS, wait_min * 60))
     last, changed_at, seen_once, unreadable = Picture(), start, False, 0
     while True:
-        status = watch.run_status()
-        if status != RUNNING:
-            return Verdict("stopped", last, status=status)
         try:
+            status = watch.run_status()
+            if status != RUNNING:
+                return Verdict("stopped", last, status=status)
             seen = _poll(watch)
-        except GitHubError as error:
-            if not error.unreadable:
+        except (GitHubError, RunStatusUnreadable) as error:
+            if isinstance(error, GitHubError) and not error.unreadable:
                 return Verdict("refused", last, error)
             unreadable += 1
-            log(f"poll unreadable ({unreadable}/{MAX_UNREADABLE}): {error.exchange}")
+            log(f"poll unreadable ({unreadable}/{MAX_UNREADABLE}): {_described(error)}")
             if unreadable == MAX_UNREADABLE:
-                return Verdict("unreadable", last, error)
+                return _unreadable(last, error)
         else:
             unreadable = 0
             if seen != last or not seen_once:
@@ -191,6 +196,18 @@ def wait(watch: Watch, wait_min: int, clock: Clock, log: Callable[[str], None]) 
         if clock.now() >= deadline:
             return Verdict("pending", last)
         clock.sleep(POLL_SECONDS)
+
+
+def _described(error: GitHubError | RunStatusUnreadable) -> str:
+    if isinstance(error, GitHubError):
+        return error.exchange
+    return f"{STATUS_UNREADABLE}: {error}"
+
+
+def _unreadable(last: Picture, error: GitHubError | RunStatusUnreadable) -> Verdict:
+    if isinstance(error, GitHubError):
+        return Verdict("unreadable", last, error)
+    return Verdict("unreadable", last, status_error=str(error))
 
 
 def _poll(watch: Watch) -> Picture:

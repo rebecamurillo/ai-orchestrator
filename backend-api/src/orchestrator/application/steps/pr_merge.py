@@ -42,7 +42,8 @@ from orchestrator.application.steps.pr_merge_options import Options, read_option
 from orchestrator.application.steps.registry import register
 from orchestrator.application.steps.step_log import INDENT, write_step_log
 from orchestrator.domain.ports.github import GitHubError, PullRequest
-from orchestrator.domain.ports.run_status import RunStatusReader
+from orchestrator.domain.ports.run_status import RunStatusReader, RunStatusUnreadable
+from orchestrator.domain.statuses import ParkKind
 from orchestrator.domain.values import StepResult
 
 KIND = "pr.merge"
@@ -63,9 +64,18 @@ RULES_UNREADABLE = "{indent}rules unreadable, only the row's required checks app
 FAILED = "checks failed on {sha}: {checks}"
 NO_CHECK = "no check reported on {sha}"
 PENDING = "checks still pending on {sha} after {n} min: {names}"
+UNSETTLED = (
+    "checks on {sha} were green but did not stay unchanged for {settle} s within {n} min: {names}"
+)
 NOTHING_YET = "none reported yet"
 READING_CHECKS = "reading the checks of {sha}"
 UNREADABLE = "{k} unreadable polls in a row"
+STATUS_UNREADABLE = (
+    "the Run's status could not be read for {k} polls in a row ({error}): nothing was merged"
+)
+STATUS_UNREADABLE_AT_MERGE = (
+    "the Run's status could not be read just before the merge ({error}): nothing was merged"
+)
 STOPPED = "the Run is {status}: the checks wait stopped and nothing was merged"
 MERGING = "merging pull request #{n}"
 MERGED = "merged {sha} into {base}"
@@ -172,30 +182,49 @@ def _checks(  # noqa: PLR0913 — the row, its pull request, its options, the st
     )
     log(f"> waiting for the checks of {sha}, at most {options.wait_min} min")
     verdict = pr_checks.wait(watch, options.wait_min, ctx.ports.clock, log)
-    seen = verdict.picture
-    if verdict.outcome == "stopped":
-        return github_step.park(
-            ctx, "misconfigured", STOPPED.format(status=verdict.status), log.lines
-        )
-    if verdict.outcome == "failing":
+    stop = _stop(verdict, options, sha)
+    return None if stop is None else github_step.park(ctx, stop[0], stop[1], log.lines)
+
+
+def _stop(verdict: pr_checks.Verdict, options: Options, sha: str) -> tuple[ParkKind, str] | None:
+    """The park a wait's verdict ends the row with, or `None` to merge."""
+    seen, outcome = verdict.picture, verdict.outcome
+    if outcome == "stopped":
+        return "misconfigured", STOPPED.format(status=verdict.status)
+    if outcome == "failing":
         checks = pr_checks.listed([f"{check.name} ({check.url})" for check in seen.failing])
-        return github_step.park(
-            ctx, "verify_failed", FAILED.format(sha=sha, checks=checks), log.lines
-        )
-    if verdict.outcome == "none" and options.require_checks:
-        return github_step.park(ctx, "verify_failed", NO_CHECK.format(sha=sha), log.lines)
-    if verdict.outcome == "pending":
-        names = pr_checks.listed(seen.pending) or NOTHING_YET
-        reason = PENDING.format(sha=sha, n=options.wait_min, names=names)
-        return github_step.park(ctx, "timeout", reason, log.lines)
-    if verdict.error is not None:
-        what = READING_CHECKS.format(sha=sha)
-        if verdict.outcome == "unreadable":
-            what = f"{what}: {UNREADABLE.format(k=pr_checks.MAX_UNREADABLE)}"
-        return github_step.park(
-            ctx, "misconfigured", github_step.said(what, verdict.error), log.lines
-        )
+        return "verify_failed", FAILED.format(sha=sha, checks=checks)
+    if outcome == "none":
+        return ("verify_failed", NO_CHECK.format(sha=sha)) if options.require_checks else None
+    if outcome == "pending":
+        return "timeout", _pending(seen, options, sha)
+    if outcome in ("unreadable", "refused"):
+        return "misconfigured", _unreadable(verdict, sha)
     return None
+
+
+def _unreadable(verdict: pr_checks.Verdict, sha: str) -> str:
+    """Why the wait could not read what it needed: the Run's status, or GitHub."""
+    k = pr_checks.MAX_UNREADABLE
+    if verdict.error is None:
+        return STATUS_UNREADABLE.format(k=k, error=verdict.status_error)
+    what = READING_CHECKS.format(sha=sha)
+    if verdict.outcome == "unreadable":
+        what = f"{what}: {UNREADABLE.format(k=k)}"
+    return github_step.said(what, verdict.error)
+
+
+def _pending(seen: pr_checks.Picture, options: Options, sha: str) -> str:
+    """The timeout reason: what is pending, or green checks that never held still."""
+    if seen.empty or seen.pending:
+        names = pr_checks.listed(seen.pending) or NOTHING_YET
+        return PENDING.format(sha=sha, n=options.wait_min, names=names)
+    return UNSETTLED.format(
+        sha=sha,
+        settle=pr_checks.SETTLE_SECONDS,
+        n=options.wait_min,
+        names=pr_checks.listed(seen.green),
+    )
 
 
 def _merge(  # noqa: PLR0913 — the row, its pull request, its options, the status, the log
@@ -208,7 +237,11 @@ def _merge(  # noqa: PLR0913 — the row, its pull request, its options, the sta
     log: Log,
 ) -> StepResult:
     """Merge at the checked sha unless the Run stopped meanwhile, then delete the head."""
-    status = reader.status(ctx.attempt.run_id)
+    try:
+        status = reader.status(ctx.attempt.run_id)
+    except RunStatusUnreadable as error:
+        reason = STATUS_UNREADABLE_AT_MERGE.format(error=error)
+        return github_step.park(ctx, "misconfigured", reason, log.lines)
     if status != pr_checks.RUNNING:
         return github_step.park(ctx, "misconfigured", STOPPED.format(status=status), log.lines)
     log(f"> PUT merge pull #{pr.number} {options.method} at {pr.head_sha[:SHORT_SHA]}")

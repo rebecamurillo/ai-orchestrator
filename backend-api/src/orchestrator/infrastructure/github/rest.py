@@ -24,6 +24,7 @@ from orchestrator.domain.ports.github import (
     GitHubError,
     Issue,
     IssueComment,
+    LabelEvent,
     PullRequest,
 )
 
@@ -148,7 +149,7 @@ class GitHubRest:
         path = f"/repos/{owner}/{repo}/rules/branches/{quote(branch, safe='/')}"
         return _shaped("GET", path, lambda: _required(self._pages(path, {})))
 
-    def label_applied_at(self, owner: str, repo: str, number: int, label: str) -> str | None:
+    def label_applied(self, owner: str, repo: str, number: int, label: str) -> LabelEvent | None:
         path = f"/repos/{owner}/{repo}/issues/{number}/timeline"
         return _shaped("GET", path, lambda: _labelled(self._pages(path, {}), label))
 
@@ -262,14 +263,14 @@ def _required(rules: list[Any]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(contexts))
 
 
-def _labelled(events: list[Any], label: str) -> str | None:
-    """The time of the last `labeled` event for `label`, or `None`."""
-    times = [
-        str(event["created_at"])
+def _labelled(events: list[Any], label: str) -> LabelEvent | None:
+    """The last `labeled` event for `label` (time and actor), or `None`."""
+    found = [
+        LabelEvent(at=str(event["created_at"]), actor=_text(event.get("actor") or {}, "login"))
         for event in events
         if event.get("event") == LABELED and (event.get("label") or {}).get("name") == label
     ]
-    return times[-1] if times else None
+    return found[-1] if found else None
 
 
 def _edited(answer: dict[str, Any]) -> str | None:

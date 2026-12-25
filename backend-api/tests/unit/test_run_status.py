@@ -7,9 +7,10 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from orchestrator.domain.ids import new_id
-from orchestrator.domain.ports.run_status import RunStatusReader
+from orchestrator.domain.ports.run_status import RunStatusReader, RunStatusUnreadable
 from orchestrator.infrastructure.db import run_status as module
 from orchestrator.infrastructure.db.run_status import DbRunStatus
 from tests.unit.fakes.run_status import FakeRunStatus
@@ -62,3 +63,21 @@ def test_the_adapter_reads_one_run_in_a_session_it_closes(
     assert DbRunStatus(lambda: session).status(run_id) == expected  # type: ignore[arg-type]
     assert asked == [run_id]
     assert session.closed == 1
+
+
+def test_a_database_that_does_not_answer_is_unreadable_named_by_class_only() -> None:
+    def refusing() -> Any:
+        raise OperationalError("SELECT", {}, Exception("postgresql://u:secret@h/db"))
+
+    with pytest.raises(RunStatusUnreadable) as raised:
+        DbRunStatus(refusing).status(new_id())
+
+    assert str(raised.value) == "OperationalError"
+
+
+def test_the_fake_raises_an_unreadable_answer() -> None:
+    fake = FakeRunStatus([RunStatusUnreadable("down"), "running"])
+
+    with pytest.raises(RunStatusUnreadable):
+        fake.status(new_id())
+    assert fake.status(new_id()) == "running"

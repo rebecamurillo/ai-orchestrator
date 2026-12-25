@@ -35,7 +35,9 @@ The issue must be open and carry the label of its workflow: `issue-bugfix` or
 maintainer vouches for the issue: its text is untrusted input, since anyone can open or
 comment on an issue of a public repository. The label vouches for the text as it was when the
 label was applied: if the body was edited afterwards, the Run stops at its second row; remove
-the label and apply it again once the current text is read. The engine writes the body under
+the label and apply it again once the current text is read. A label the issue's own author
+applied does not count unless that author is an owner, member or collaborator. Known limit: a
+title edited after the label is not detected. The engine writes the body under
 a heading that names it the untrusted report and its author, inside a fence the body cannot
 close, and only the comments of the repository's owner, members and collaborators, fenced
 the same way (the file says how many others it left out). Every agent is told the issue is a
@@ -57,7 +59,7 @@ a `description`.
 | `harness`, `model`, `plan_model`, `review_model`, `senior_model` | who runs each stage; `plan_model` and `review_model` are required, a blank `senior_model` sends every blocked stop to a person |
 | `merge` | `auto` (default) merges on green checks; `manual` stops at the open pull request |
 | `merge_method` | `merge` (default), `squash` or `rebase` |
-| `required_checks` | check names that must report green before the merge, comma-separated, beside the status checks the base branch's rules require; blank adds none |
+| `required_checks` | exact check names that must report green before the merge, comma-separated, beside the status checks the base branch's rules require; blank adds none — name the repository's real gates (see below) |
 | `plan_timeout_min` 45, `build_timeout_min` 120, `build_stall_min` 60, `review_timeout_min` 60, `gate_timeout_min` 90, `checks_wait_min` 90 | limits in minutes |
 | `spec_checkpoint` | `issue-improvement` only: any non-empty value stops the Run after the spec is committed |
 
@@ -121,6 +123,22 @@ parked row from its first line.
 | `merge` | `verify_failed` | a check failed (each one named with its URL), or none reported within two minutes | re-run a flaky job on GitHub, then `retry`; fix a real failure outside the Run and `retry`; or merge by hand and `skip_step` |
 | `merge` | `push_rejected` | the open pull request's head is not the commit this Run pushed, or GitHub refused the merge (not mergeable, a conflict, a required review, the head moved since the checks); GitHub's message is quoted | resolve it on GitHub, then `retry`; a pull request already merged at this Run's commit ends the row `done · already merged` |
 | `merge` | `misconfigured` | five unreadable polls in a row (network, 5xx, rate limit), GitHub refused reading the pull request or its checks, or the Run stopped running during the wait | `retry` |
+
+### Which checks the merge waits for
+
+The merge row waits for what GitHub shows on the head commit when it polls. Name the
+repository's real gates in `required_checks`:
+
+- Names are exact, as GitHub shows them: a matrix job is `test (3.12)`, not `test`.
+- A CI that reports only as a commit status, minutes after the push, is waited for only when it
+  is named in `required_checks` or in the base branch's rules; otherwise a fast check that
+  stays green and unchanged for a minute, two minutes into the wait, lets the merge through
+  before that CI has reported.
+- The base branch's rules (repository rulesets) are read; classic branch protection is not.
+  A classic required check the row did not wait for makes GitHub refuse the merge, and the
+  row parks `push_rejected`.
+- A GitHub Actions suite left queued with no run holds the merge until `checks_wait_min`
+  (behaviour not verified against GitHub).
 
 The merge row finds the pull request by head and base, merges only once every check of its
 head commit is green and nothing has changed for a minute (never before two minutes into the

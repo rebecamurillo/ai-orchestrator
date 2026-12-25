@@ -19,10 +19,11 @@ from orchestrator.domain.ports.github import (
     GitHubError,
     PullRequest,
 )
+from orchestrator.domain.ports.run_status import RunStatusUnreadable
 from tests.unit.fakes.clock import FakeClock
 from tests.unit.fakes.git import FakeGit
 from tests.unit.fakes.github import MERGE_SHA, Checks, FakeGitHub
-from tests.unit.fakes.run_status import FakeRunStatus
+from tests.unit.fakes.run_status import Answer, FakeRunStatus
 from tests.unit.step_fixtures import WORKTREE, a_context, a_row, an_environment, without
 
 BRANCH = "fix/issue-12"
@@ -356,6 +357,60 @@ def test_a_run_cancelled_just_before_the_merge_is_not_merged() -> None:
     assert parked(result, "misconfigured").startswith("the Run is cancelled")
     assert github.called("merge_pull") == []
     assert len(status.asked) == TO_GREEN + 2
+
+
+def test_an_unreadable_status_counts_with_the_unreadable_polls() -> None:
+    """Review round 2, N1: one database hiccup must not lose the Run."""
+    down = RunStatusUnreadable("OperationalError")
+    github = with_checks(GREEN)
+
+    ctx, result, clock = run(github, status=FakeRunStatus([down] * 5))
+
+    assert parked(result, "misconfigured") == (
+        "the Run's status could not be read for 5 polls in a row (OperationalError): "
+        "nothing was merged"
+    )
+    assert github.called("merge_pull") == []
+    assert len(clock.slept) == pr_checks.MAX_UNREADABLE - 1
+    assert "poll unreadable (1/5): the Run's status could not be read: OperationalError" in log_of(
+        ctx
+    )
+
+
+def test_a_status_read_again_after_a_hiccup_lets_the_wait_go_on() -> None:
+    down = RunStatusUnreadable("OperationalError")
+    answers: list[Answer] = [down, down, "running"]
+
+    _, result, _ = run(with_checks(GREEN), status=FakeRunStatus(answers))
+
+    assert result.status == "done"
+
+
+def test_an_unreadable_status_just_before_the_merge_parks_and_merges_nothing() -> None:
+    down = RunStatusUnreadable("OperationalError")
+    answers: list[Answer] = ["running"] * (TO_GREEN + 1) + [down]
+    github = with_checks(GREEN)
+
+    _, result, _ = run(github, status=FakeRunStatus(answers))
+
+    assert parked(result, "misconfigured") == (
+        "the Run's status could not be read just before the merge (OperationalError): "
+        "nothing was merged"
+    )
+    assert github.called("merge_pull") == []
+
+
+def test_green_checks_that_never_hold_still_say_so_at_the_timeout() -> None:
+    """Review round 2, N4: nothing pending, but the picture changed at every poll."""
+    both: Checks = ((FAST, UNIT), ())
+    fast: Checks = ((FAST,), ())
+
+    _, result, _ = run(with_checks(*([both, fast] * 40)), wait_min=10)
+
+    assert parked(result, "timeout") == (
+        "checks on bbbbbbb were green but did not stay unchanged for 60 s within 10 min: "
+        "title-lint, unit"
+    )
 
 
 def test_without_the_status_port_the_wiring_bug_raises() -> None:

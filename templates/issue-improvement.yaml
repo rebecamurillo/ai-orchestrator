@@ -730,8 +730,12 @@ steps:
       closes: "{{issue}}"
     gate: deterministic
 
-  # Waits for every check of the pull request's head (check runs and statuses), then merges at
-  # that sha. `merge: manual` ends here with the pull request open.
+  # Waits for every check of the pull request's head (check runs, statuses, unfinished CI
+  # suites), then merges at that sha. `merge: manual` ends here with the pull request open.
+  # `required_checks` names must be exact (`test (3.12)` for a matrix job). A CI that reports
+  # only as a late commit status is waited for only when it is named there or in the base
+  # branch's rules; classic branch protection is not read (GitHub then refuses the merge and
+  # the row parks `push_rejected`). Guide page `workflows/issues`.
   - id: merge
     role: deterministic
     uses: pr.merge

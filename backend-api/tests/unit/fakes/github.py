@@ -19,8 +19,12 @@ from orchestrator.domain.ports.github import (
     GitHubError,
     Issue,
     IssueComment,
+    LabelEvent,
     PullRequest,
 )
+
+#: Who applied a label when a test names nobody.
+MAINTAINER = "maintainer"
 
 #: The sha a merge done by this fake reports.
 MERGE_SHA = "f00dfeed00000000000000000000000000000000"
@@ -49,7 +53,10 @@ class FakeGitHub:
         required: dict[str, tuple[str, ...]] | None = None,
         labelled_at: dict[tuple[int, str], str] | None = None,
         edited_at: dict[int, str] | None = None,
+        labelled_by: dict[tuple[int, str], str] | None = None,
     ) -> None:
+        #: Who applied each `(issue, label)`; absent means `MAINTAINER`.
+        self.labelled_by = dict(labelled_by or {})
         #: One answer per `check_suites` call for a sha; the last one repeats.
         self.suites = {sha: list(answers) for sha, answers in (suites or {}).items()}
         #: The required status checks of each base branch's rules.
@@ -148,9 +155,12 @@ class FakeGitHub:
         self._enter("required_checks", owner, repo, branch)
         return self.required.get(branch, ())
 
-    def label_applied_at(self, owner: str, repo: str, number: int, label: str) -> str | None:
-        self._enter("label_applied_at", owner, repo, number, label)
-        return self.labelled_at.get((number, label))
+    def label_applied(self, owner: str, repo: str, number: int, label: str) -> LabelEvent | None:
+        self._enter("label_applied", owner, repo, number, label)
+        at = self.labelled_at.get((number, label))
+        if at is None:
+            return None
+        return LabelEvent(at=at, actor=self.labelled_by.get((number, label), MAINTAINER))
 
     def body_edited_at(self, owner: str, repo: str, number: int) -> str | None:
         self._enter("body_edited_at", owner, repo, number)
