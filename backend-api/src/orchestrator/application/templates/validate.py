@@ -322,6 +322,7 @@ def _agent(node: LinedMap) -> AgentExtras:
         prompt_answer=_text(prompts.get("answer")),
         prompt_halt=_text(prompts.get("halt")),
         prompt_redispatch=_text(prompts.get("redispatch")),
+        prompt_standing=_text(prompts.get("standing")),
         consult=parse_consult(node),
     )
 

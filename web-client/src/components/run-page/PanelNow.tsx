@@ -14,6 +14,7 @@ import NowLog from './NowLog';
 import NowNotices from './NowNotices';
 import NowStepHead from './NowStepHead';
 import Request from './Request';
+import StandingRules from './StandingRules';
 import { isFile } from '../../lib/run/artifacts';
 import { isSpecCheckpoint, plannedFilePath } from '../../lib/run/checkpoint';
 import { runToken, stopKind, type RunDetailOut } from '../../lib/run/detail';
@@ -21,6 +22,7 @@ import { metricsHref } from '../../lib/run/headline-figures';
 import { nowView, type NowView } from '../../lib/run/now';
 import { messageBody, messagesRequestPath, type SessionOut } from '../../lib/run/session';
 import type { SignalIn, SignalKind } from '../../lib/run/signals';
+import { canRevoke, revokeRuleBody, standingRules } from '../../lib/run/standing';
 import { terminalBlock, TERMINAL_RELEASE, TERMINAL_START } from '../../lib/run/terminal';
 import { $requestDraft } from '../../stores/request-draft';
 import '../../styles/run-detail.css';
@@ -211,6 +213,12 @@ export default function PanelNow({
           onMessage={sendMessage}
         />
       ) : null}
+      <StandingRules
+        rules={standingRules(detail)}
+        canRevoke={canRevoke(detail)}
+        posting={posting !== null}
+        onRevoke={(ruleId) => void onSignal('revoke_rule', revokeRuleBody(ruleId))}
+      />
       {shownError !== null ? (
         <p className="rp-signal-error">{shownError.detail ?? shownError.title}</p>
       ) : null}

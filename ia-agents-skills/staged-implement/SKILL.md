@@ -40,8 +40,18 @@ rev-parse HEAD of the working directory>` and set `status: in-progress`.
 - Then the code, until they pass.
 - Reuse what the Code Map points at. Do not create a new test double for a port that already
   has a fake. Do not refactor beyond the tasks.
-- Files under `## Do not touch` stay untouched. An existing test may change only if the
-  spec's `## Do not touch` names it and the behaviour change behind it.
+- Files under `## Do not touch` stay untouched, except the existing tests it names together
+  with the behaviour change behind them.
+- **Tests that pin changed behaviour are updated by replacement.** When the spec declares a
+  behaviour changed — in its acceptance criteria, its `<intent-contract>` or its
+  `## Do not touch` — every existing test that pins the old behaviour is in scope, listed or
+  not: replace exactly the assertions that pinned the old behaviour with assertions of the
+  new behaviour, at least as thorough. Never delete, skip or weaken such a test to make it
+  pass. This edit is part of the story, not a break to stop on: do not report BLOCKED for
+  it. Record each one under `## Auto Run Result` as
+  `Replaced: <test> — <old assertion> → <new assertion>`.
+- Any other existing test stays as it is. A test that fails and pins behaviour the spec
+  does not declare changed is a regression of yours: fix the code.
 - If a task cannot be done as written because the spec is wrong about the code, stop →
   BLOCKED, `spec contradicts code: <file, one sentence>`. Do not improvise a different design.
 
@@ -90,8 +100,9 @@ Your job now is that failure, nothing else:
 1. Run the exact command quoted and read the full output.
 2. Classify every failing test before touching anything:
    - a regression this story's change caused → fix the code;
-   - a test that pins behaviour the spec's `## Do not touch` explicitly declares changed →
-     revise exactly those assertions and assert the new behaviour at least as thoroughly;
+   - a test that pins behaviour the spec declares changed → update it by replacement, as
+     step 3 says: exactly those assertions, the new behaviour asserted at least as
+     thoroughly, recorded as `Replaced:`;
    - anything else → BLOCKED naming the test.
 3. Re-run until it exits zero, then continue from step 4 above and write
    `Verification: <command> → passed after fix: <one line per fix>` in the marker.

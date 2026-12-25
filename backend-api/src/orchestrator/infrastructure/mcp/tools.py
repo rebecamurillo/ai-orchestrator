@@ -325,6 +325,12 @@ def _dispatch_tools(api: InProcessApi) -> list[Tool]:
 
         On `answer`, `retry` and `continue`, set `stop` to the `park_seq` you read with the
         question: a Run that has moved to another stop refuses it with 409.
+
+        `payload` is passed through unchanged. An `answer` whose `payload` carries
+        `"standing": true` is also kept as a standing rule: every later agent step of the Run
+        is told its text; set it only when the operator said the answer holds for the rest
+        of the Run. `revoke_rule` with `{"rule_id": ...}` (an id from `run.standing_rules` in
+        `get_run_detail`) removes one.
         """
         body: dict[str, Any] = {"kind": kind, "payload": payload or {}}
         if stop is not None:

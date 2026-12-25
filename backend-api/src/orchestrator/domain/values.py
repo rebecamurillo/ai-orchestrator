@@ -14,7 +14,9 @@ the only enumeration of kinds (AD-9) and `domain/` may not import `application/`
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -187,6 +189,20 @@ class StepResult(BaseModel):
     consult: Consult | None = None
     #: Set only when a `spec-gate` row routes `done` (AD-37).
     verdict: GateVerdict | None = None
+
+
+class StandingRule(BaseModel):
+    """An Operator answer kept for the rest of its Run (issue #99): every later `agent`
+    dispatch of the Run is told it, until a `revoke_rule` removes it."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: UUID
+    #: The answer's own words, verbatim.
+    text: str
+    #: The row the answer was given at; `None` when the Run was parked on no row.
+    path: str | None = None
+    at: datetime
 
 
 class Signal(BaseModel):

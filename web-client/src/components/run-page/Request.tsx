@@ -30,6 +30,7 @@ import { askedLine, type ChoiceKind } from '../../lib/run/request-copy';
 import { newRunHref } from '../../lib/run/state-block';
 import type { SessionOut } from '../../lib/run/session';
 import type { SignalIn } from '../../lib/run/signals';
+import { KEEP_STANDING_LABEL } from '../../lib/run/standing';
 import { $answerRequest, takeAnswerFocus } from '../../stores/answer-focus';
 import { openFile } from '../../stores/left-view';
 import { $requestDraft, markSent, setNote } from '../../stores/request-draft';
@@ -89,6 +90,7 @@ export default function Request({
   const parkSeq = detail.run.park_seq ?? 0;
   const [choice, setChoice] = useState<{ kind: ChoiceKind; stop: number } | null>(null);
   const [mode, setMode] = useState('restart');
+  const [standing, setStanding] = useState(false);
   const [amount, setAmount] = useState(() => prefilledBudget(detail.cost));
   const [refusal, setRefusal] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -128,6 +130,7 @@ export default function Request({
   function choose(kind: ChoiceKind): void {
     setChoice({ kind, stop: parkSeq });
     setMode(kind === 'retry' && detail.reply_available ? 'session' : 'restart');
+    setStanding(false);
     setNotice(null);
     setRefusal(null);
   }
@@ -144,7 +147,7 @@ export default function Request({
     }
     if (choice === null || chosen === null) return;
     if (!canSend({ choice: choice.kind, note, amount, posting })) return;
-    const body = choiceBody(detail, choice.kind, { note, mode, amount }, choice.stop);
+    const body = choiceBody(detail, choice.kind, { note, mode, amount, standing }, choice.stop);
     const problem = await onAnswer(body);
     if (problem) {
       setRefusal(refusalText(problem));
@@ -230,6 +233,16 @@ export default function Request({
             onChange={(event) => setNote(runId, event.target.value)}
           />
         </label>
+        {choice?.kind === 'answer' ? (
+          <label className="rp-choice-mode">
+            <input
+              type="checkbox"
+              checked={standing}
+              onChange={(event) => setStanding(event.target.checked)}
+            />{' '}
+            {KEEP_STANDING_LABEL}
+          </label>
+        ) : null}
         <div className="rp-request-send">
           <button type="submit" className="rp-btn rp-btn-primary" disabled={!sendable}>
             {conversation ? 'Send' : sendLabel(choice?.kind ?? null)}

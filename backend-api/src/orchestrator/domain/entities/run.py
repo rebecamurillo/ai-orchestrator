@@ -34,7 +34,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from orchestrator.domain.entities.template import TemplateRef
 from orchestrator.domain.statuses import Lane, ParkKind, RunStatus
-from orchestrator.domain.values import Worktree
+from orchestrator.domain.values import StandingRule, Worktree
 
 
 class Run(BaseModel):
@@ -86,6 +86,9 @@ class Run(BaseModel):
     #: Files a `continue` on `protected_path` accepted; every later check in the same story
     #: frame excludes them (AD-9).
     accepted_paths: tuple[str, ...] = ()
+    #: Answers the Operator marked standing, oldest first (issue #99). `signal_run` is the
+    #: only writer: an `answer` with `payload.standing` appends, `revoke_rule` removes.
+    standing_rules: tuple[StandingRule, ...] = ()
     #: The worktree the Run is working in now.
     worktree_path: str | None = None
     #: Every worktree the Run has created, current one included.

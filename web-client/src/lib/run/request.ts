@@ -23,6 +23,7 @@ import { choiceCopy, REQUEST_KINDS, type ChoiceKind, type CopyVars } from './req
 import type { SessionOut } from './session';
 import { retryBody, signalBody, type SignalIn } from './signals';
 import { currentEpicNumber } from './skip';
+import { withStanding } from './standing';
 
 type ProblemDetail = components['schemas']['ProblemDetail'];
 type RunFileOut = components['schemas']['RunFileOut'];
@@ -49,6 +50,8 @@ export interface ChoiceInput {
   note: string;
   mode: string;
   amount: string;
+  /** The answer is kept as a standing rule of the Run (issue #99). */
+  standing?: boolean;
 }
 
 export const STOP_CHANGED_NOTICE =
@@ -136,7 +139,8 @@ export function choiceBody(
   const park = parkKind(detail);
   let body: SignalIn;
   if (kind === 'answer') {
-    body = answerBody(input.note.trim(), park === 'checkpoint' ? 'restart' : input.mode);
+    const answer = answerBody(input.note.trim(), park === 'checkpoint' ? 'restart' : input.mode);
+    body = withStanding(answer, input.standing ?? false);
   } else if (kind === 'retry') {
     body = retryBody(input.mode, input.note);
   } else if (kind === 'continue' && offersAccept(detail, park)) {
