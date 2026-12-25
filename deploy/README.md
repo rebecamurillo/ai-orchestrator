@@ -348,10 +348,12 @@ reported failed: tell the user, do not edit around it.
 
 Local agent on the host or the user only.
 
-The shipped templates are a starting point, not a fixed part of the product. Five single
+The shipped templates are a starting point, not a fixed part of the product. Seven single
 files ship — `staged-initiative-hub` and `staged-initiative-repo` (three agent sessions per
-story: plan, implement, review, each on its own model), `repo-init`, `agent-smoke` and the
-off-menu `harness-readiness` — and none calls another template. The default initiative package
+story: plan, implement, review, each on its own model), `issue-bugfix` and
+`issue-improvement` (one GitHub issue to a merged pull request, guide page `workflows/issues`),
+`repo-init`, `agent-smoke` and the off-menu `harness-readiness` — and none calls another
+template. The default initiative package
 is the folder `package/` beside `docker-compose.yml`: its spec, merge and build templates are
 a reference copy for your hub repository, installed per project from there, never from this
 folder (guide page `initiatives/package`). The format, with three
@@ -445,7 +447,8 @@ initiative Runs read from the target repository (`epics.yaml`, `stories.yaml`,
 `SPEC.md`) — **read it before authoring or reviewing those files: there are two
 initiative flavors and each reads different `epics.yaml` fields.**
 `workflows/customize` is how to customize a workflow template — read it before
-editing or authoring one. `projects` is what every Project and
+editing or authoring one. `workflows/issues` is how to take one GitHub issue to a merged
+pull request with `issue-bugfix` or `issue-improvement`. `projects` is what every Project and
 Repository field does and what to confirm with the user before saving one.
 `runs/first-run` is the demo: one trivial story that
 proves the whole pipeline on a freshly wired project — run it before the first real Run.

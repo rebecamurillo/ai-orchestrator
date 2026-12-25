@@ -114,6 +114,10 @@ What you change to fit the orchestrator to your work, and where each change is s
   - `workflow`, with `repo` (*Workflows: read and write* on a fine-grained token) — without
     it, GitHub refuses the push of a story that adds or changes a file under
     `.github/workflows/`.
+  - for the issue workflows (`issue-bugfix`, `issue-improvement`), whose engine rows read the
+    issue, open the pull request and merge it on green checks: `repo` already covers them; on
+    a fine-grained token, *Issues: read*, *Pull requests: read and write*, *Contents: read and
+    write* (the merge), *Commit statuses: read* and *Checks: read*.
 - `curl`, `tar` and `openssl` (macOS and every mainstream Linux ship them).
 - **An account with a model provider** for the coding agent you will dispatch: an Anthropic
   API key or a Claude subscription for `claude`; the equivalent for `codex` or `opencode`.
