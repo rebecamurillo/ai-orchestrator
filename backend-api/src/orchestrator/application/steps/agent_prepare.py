@@ -38,7 +38,13 @@ from typing import cast
 import structlog
 
 from orchestrator.application.rules.protected_paths import uncommitted, untracked
-from orchestrator.application.steps import agent_answer, agent_tail, gate_verdict, records
+from orchestrator.application.steps import (
+    agent_answer,
+    agent_tail,
+    agent_workdir,
+    gate_verdict,
+    records,
+)
 from orchestrator.application.steps.context import (
     StepContext,
     redispatched,
@@ -49,11 +55,7 @@ from orchestrator.application.steps.context import (
 )
 from orchestrator.application.steps.step_log import GitRecorder, write_step_log
 from orchestrator.application.story_file import after_verify
-from orchestrator.application.templates.agent_row import (
-    EXPECT_KEY,
-    SPEC_FOLDER_KEY,
-    STORY_ID_KEY,
-)
+from orchestrator.application.templates.agent_row import EXPECT_KEY, SPEC_FOLDER_KEY
 from orchestrator.domain.entities.run_records import ROOT_PATH
 from orchestrator.domain.ports.git import Git, GitError
 from orchestrator.domain.values import Park, StepResult
@@ -119,10 +121,7 @@ def _write_and_commit(ctx: StepContext, *, moves_only: bool) -> None:
 
 
 def _prepare_message(ctx: StepContext) -> str:
-    story_id = _text(ctx, STORY_ID_KEY)
-    if story_id:
-        return PREPARE_MESSAGE.format(id=story_id, n=ctx.attempt.n)
-    return PREPARE_STEP_MESSAGE.format(path=ctx.row.path, n=ctx.attempt.n)
+    return agent_workdir.commit_message(ctx, PREPARE_MESSAGE, PREPARE_STEP_MESSAGE, ctx.attempt.n)
 
 
 def _park(ctx: StepContext, error: GitError, lines: Sequence[str]) -> StepResult:
