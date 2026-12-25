@@ -143,6 +143,7 @@ steps:
             fully and follow it; every step, status and halt this dispatch owes is defined
             there. Do not run render_skill.py yourself.
           answer: 'Answer from the operator to the blocking condition "{condition}": {answer}'
+          standing: "Standing rules the operator set for this whole Run; they hold for this step too:\n{rules}"
         expect:
           files: ["{{spec_folder}}/spec-gate-result.md"]
           success: [done]
@@ -196,6 +197,7 @@ steps:
                   fully and follow it; every step, status and halt this dispatch owes is defined
                   there. Do not run render_skill.py yourself.
                 answer: 'Answer from the operator to the blocking condition "{condition}": {answer}'
+                standing: "Standing rules the operator set for this whole Run; they hold for this step too:\n{rules}"
                 halt: "Halt after planning."
               expect:
                 files: ["{{spec_folder}}/stories/.auto/{{story.id}}-01-plan.md"]
@@ -247,6 +249,7 @@ steps:
                   fully and follow it; every step, status and halt this dispatch owes is defined
                   there. Do not run render_skill.py yourself.
                 answer: 'Answer from the operator to the blocking condition "{condition}": {answer}'
+                standing: "Standing rules the operator set for this whole Run; they hold for this step too:\n{rules}"
                 # Sent in front of the dispatch sentence only on the fresh dispatch that follows a
                 # `verify` failure (FR-10); the skill's "Sent back" section is what acts on it.
                 redispatch: |
@@ -332,6 +335,7 @@ steps:
                   fully and follow it; every step, status and halt this dispatch owes is defined
                   there. Do not run render_skill.py yourself.
                 answer: 'Answer from the operator to the blocking condition "{condition}": {answer}'
+                standing: "Standing rules the operator set for this whole Run; they hold for this step too:\n{rules}"
               expect:
                 files: ["{{spec_folder}}/stories/.auto/{{story.id}}-03-review.md"]
                 success: [done]
@@ -393,6 +397,7 @@ steps:
             fully and follow it; every step, status and halt this dispatch owes is defined
             there. Do not run render_skill.py yourself.
           answer: 'Answer from the operator to the blocking condition "{condition}": {answer}'
+          standing: "Standing rules the operator set for this whole Run; they hold for this step too:\n{rules}"
         timeout_min: "{{epic_timeout_min}}"
         stall_min: "{{epic_timeout_min}}"
         gate: liveness
@@ -436,6 +441,7 @@ steps:
             fully and follow it; every step, status and halt this dispatch owes is defined
             there. Do not run render_skill.py yourself.
           answer: 'Answer from the operator to the blocking condition "{condition}": {answer}'
+          standing: "Standing rules the operator set for this whole Run; they hold for this step too:\n{rules}"
         # The verdict is routed on its own marker, never on RETROSPECTIVE.md: an `answer` archives the
         # row's first matched file, and that must not be the document.
         expect:

@@ -1,5 +1,5 @@
 """`GateRecordOut` and `SummaryOut`, moved out of `schemas/run_views.py` on line count and
-imported back there so every existing import keeps resolving."""
+imported back there so every existing import keeps resolving; `StandingRuleOut` beside them."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from orchestrator.api.schemas.common import drop_default as _drop_default
 from orchestrator.application.use_cases.run_view_types import Summary
 from orchestrator.domain.entities.gate_record import GateRecord
 from orchestrator.domain.statuses import Actor, GateEvent
+from orchestrator.domain.values import StandingRule
 
 
 class GateRecordOut(BaseModel):
@@ -41,6 +42,19 @@ class GateRecordOut(BaseModel):
             attempt_n=record.attempt_n,
             mode=record.payload.get("mode") or None,
         )
+
+
+class StandingRuleOut(BaseModel):
+    """One standing rule of the Run (issue #99); `id` is what `revoke_rule` names."""
+
+    id: UUID
+    text: str
+    path: str | None
+    at: UtcTimestamp
+
+    @classmethod
+    def of(cls, rule: StandingRule) -> StandingRuleOut:
+        return cls(id=rule.id, text=rule.text, path=rule.path, at=rule.at)
 
 
 class SummaryOut(BaseModel):

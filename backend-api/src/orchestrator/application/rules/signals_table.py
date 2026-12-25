@@ -48,7 +48,7 @@ from collections.abc import Sequence
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from orchestrator.application.rules import session, signals_conversation
+from orchestrator.application.rules import session, signals_conversation, standing
 from orchestrator.application.rules.budget import figure
 from orchestrator.application.rules.frames import epic_frame, run_is_one_epic, story_frame
 from orchestrator.application.rules.signal_rule import PARKED, Rule
@@ -227,6 +227,8 @@ VALID: dict[SignalKind, Rule] = {
     "answer": Rule(
         park_kinds=frozenset({"blocked", "checkpoint"}),
         row_kinds=frozenset({"agent"}),
+        extra=standing.has_text_if_standing,
+        extra_refusal=standing.NO_TEXT,
         run_event="answer",
         text="answer from the operator",
         text_key=ANSWER_KEY,
@@ -342,6 +344,14 @@ VALID: dict[SignalKind, Rule] = {
         run_statuses=frozenset({"running"}),
         extra=_no_pause_requested,
         text="pause requested by the operator",
+    ),
+    # Issue #99: like `pause`, a request rather than a transition; a refused id answers INVALID.
+    "revoke_rule": Rule(
+        park_kinds=ANY_PARK,
+        run_statuses=NON_TERMINAL,
+        extra=standing.names_a_rule,
+        text="standing rule revoked by the operator",
+        operator_action=False,
     ),
     "session_start": Rule(
         park_kinds=ANY_PARK - frozenset({"dependency"}),

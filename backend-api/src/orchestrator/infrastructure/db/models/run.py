@@ -135,6 +135,9 @@ class RunRow(Base):
     park_seq: Mapped[int] = mapped_column(Integer(), server_default="0")
     pause_requested: Mapped[bool] = mapped_column(Boolean(), server_default=text("FALSE"))
     accepted_paths: Mapped[list[str]] = mapped_column(JSONB())
+    standing_rules: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB(), server_default=text("'[]'::jsonb")
+    )
     worktree_path: Mapped[str | None] = mapped_column(Text(), nullable=True)
     worktrees: Mapped[list[dict[str, Any]]] = mapped_column(JSONB())
     compare_urls: Mapped[list[str]] = mapped_column(JSONB())

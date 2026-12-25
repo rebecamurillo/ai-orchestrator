@@ -40,7 +40,7 @@ from orchestrator.domain.entities.initiative import InitiativeKey
 from orchestrator.domain.entities.run import Run
 from orchestrator.domain.entities.template import TemplateRef
 from orchestrator.domain.statuses import TERMINAL_RUN, Lane, RunStatus
-from orchestrator.domain.values import Worktree
+from orchestrator.domain.values import StandingRule, Worktree
 from orchestrator.infrastructure.db.models.run import RunRow
 
 if TYPE_CHECKING:  # pragma: no cover — typing only
@@ -88,6 +88,8 @@ def to_entity(row: RunRow) -> Run:
         park_seq=row.park_seq or 0,
         pause_requested=bool(row.pause_requested),
         accepted_paths=tuple(row.accepted_paths),
+        # `or ()`: the column's default is the database's, as `after_run_ids` notes below
+        standing_rules=tuple(StandingRule(**rule) for rule in row.standing_rules or ()),
         worktree_path=row.worktree_path,
         worktrees=tuple(Worktree(**worktree) for worktree in row.worktrees),
         compare_urls=tuple(row.compare_urls),
@@ -158,6 +160,7 @@ def row_values(run: Run) -> dict[str, Any]:
         "park_seq": run.park_seq,
         "pause_requested": run.pause_requested,
         "accepted_paths": list(run.accepted_paths),
+        "standing_rules": [rule.model_dump(mode="json") for rule in run.standing_rules],
         "worktree_path": run.worktree_path,
         "worktrees": worktrees_json(run),
         "compare_urls": list(run.compare_urls),

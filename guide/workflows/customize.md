@@ -138,11 +138,13 @@ A step with no `gate` still runs, and is reported `unvalidated` — never shown 
 
 An `agent` step also takes, beside `with`:
 
-- `prompts: {dispatch, rendered, answer, halt, redispatch}` — every sentence the agent is
-  sent is written here; the orchestrator adds none of its own. The `skill` form requires
-  `dispatch` and `rendered`; `pause_when` requires `halt`. Single-brace tokens (`{skill}`,
-  `{spec_folder}`, `{story_id}`, `{intent}`, `{path}`, `{condition}`, `{answer}`) are filled
-  at dispatch.
+- `prompts: {dispatch, rendered, answer, halt, redispatch, standing}` — every sentence the
+  agent is sent is written here; the orchestrator adds none of its own. The `skill` form
+  requires `dispatch` and `rendered`; `pause_when` requires `halt`. Single-brace tokens
+  (`{skill}`, `{spec_folder}`, `{story_id}`, `{intent}`, `{path}`, `{condition}`, `{answer}`)
+  are filled at dispatch. `standing` fronts the Run's standing rules (`runs/parks`) on every
+  dispatch while the Run holds one; `{rules}` is where the list goes, one `- ` line per
+  rule. A row with no `standing` clause still receives the rules, bare.
 - `expect: {files: [glob], success: [...], blocked: [...], checkpoint: [...],
   misconfigured_when: [...]}` — the result file the step must leave and how its status
   routes.

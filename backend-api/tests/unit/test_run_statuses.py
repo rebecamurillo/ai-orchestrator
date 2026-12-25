@@ -133,7 +133,9 @@ def test_the_park_kinds_are_the_thirteen_the_brief_lists() -> None:
     )
 
 
-def test_the_signal_kinds_are_the_sixteen_ad_13_names() -> None:
+def test_the_signal_kinds_are_the_seventeen_ad_13_names() -> None:
+    # issue #99, 2026-12-25: "revoke_rule" inserted after "pause", as AD-13's standing-rules
+    # amendment declares (pending the Operator's ratification); it removes a standing rule.
     # story 2-3, 2026-11-02: "session_start" and "session_end" added, as AD-13's 2026-11-01
     # amendment declares; they open and close the Operator's senior session (AD-23).
     # story 2-1, 2026-11-02: "pause" added, as AD-13's 2026-11-01 amendment declares.
@@ -154,6 +156,7 @@ def test_the_signal_kinds_are_the_sixteen_ad_13_names() -> None:
         "terminal_resume",
         "start",
         "pause",
+        "revoke_rule",
         "session_start",
         "session_end",
         # story 1 (epic 4 conversation stop), 2026-11-22: AD-13 amended adds `step_close`.

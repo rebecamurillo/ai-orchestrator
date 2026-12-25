@@ -293,6 +293,7 @@ def _planned(
         previous,
         prompt_file_content=prompt_file_content,
         workflow_path=workflow,
+        standing=tuple(rule.text for rule in require_run(ctx).standing_rules),
     )
     sent_back = _sent_back(ctx, scope)
     if sent_back:

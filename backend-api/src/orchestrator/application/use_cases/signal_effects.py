@@ -52,7 +52,7 @@ from orchestrator.application.steps import (
     LINK_KIND,
     PUSH_KIND,
 )
-from orchestrator.application.use_cases import conversation_effects
+from orchestrator.application.use_cases import conversation_effects, standing_rules
 from orchestrator.application.use_cases.signal_effect import (
     CancelPlan,
     Effect,
@@ -377,7 +377,7 @@ def _skip_remote_rows(ports: WriterPorts, rows: Sequence[StepRun], park_row: Ste
 
 #: One row of AD-13's table per kind, in the table's own order.
 EFFECTS: dict[SignalKind, EffectFn] = {
-    "answer": _answer,
+    "answer": standing_rules.keeps_standing(_answer),
     "continue": _continue,
     "retry": _retry,
     "skip_step": conversation_effects.closing_turns(_skip_step, conversation_effects.SKIPPED_TURN),
@@ -389,6 +389,7 @@ EFFECTS: dict[SignalKind, EffectFn] = {
     "terminal_release": _terminal_release,
     "terminal_resume": _terminal_resume,
     "pause": _pause,
+    "revoke_rule": standing_rules.revoke,
     "session_start": _session_start,
     "session_end": _session_end,
     "step_close": conversation_effects.step_close,

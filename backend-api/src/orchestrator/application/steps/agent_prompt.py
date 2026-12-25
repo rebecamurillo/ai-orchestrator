@@ -1,7 +1,7 @@
 """Pure prompt builder for the `agent` kind (AD-9, FR-14).
 
 **Every sentence comes from the Template** (Operator decision, 2026-09-27): the row's
-`prompts` clauses — `dispatch`, `rendered`, `answer`, `halt`, `redispatch` — are the
+`prompts` clauses — `dispatch`, `rendered`, `answer`, `halt`, `redispatch`, `standing` — are the
 Template's own prose, `{{ }}`-resolved by the planner, and this module only selects the
 clauses the dispatch owes, fills their runtime placeholders, and joins the present parts
 with single spaces. It writes no words of its own: a template that declares no clause sends
@@ -30,7 +30,7 @@ No I/O imports — the caller reads any `prompt_file` and passes the content in.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from orchestrator.application.steps import agent_answer
@@ -68,24 +68,29 @@ RENDERED_CLAUSE = "rendered"
 ANSWER_CLAUSE = "answer"
 HALT_CLAUSE = "halt"
 REDISPATCH_CLAUSE = "redispatch"
+STANDING_CLAUSE = "standing"
 
 #: Every runtime token a clause may name. One pattern rather than one per clause: which
 #: tokens actually fill is decided by the values each call passes, and an unfilled one
 #: stays literal — never an error inside a durable step. `command`, `code` and `tail` are
 #: `redispatch_clause`'s own; no other clause's call site passes them, so a `{tail}` written
-#: into `dispatch` or any other clause is left exactly where `_fill` finds it.
+#: into `dispatch` or any other clause is left exactly where `_fill` finds it. `rules` is
+#: the `standing` clause's own, filled the same way.
 PLACEHOLDER = re.compile(
-    r"\{(skill|spec_folder|story_id|intent|path|condition|answer|command|code|tail)\}"
+    r"\{(skill|spec_folder|story_id|intent|path|condition|answer|command|code|tail|rules)\}"
 )
+#: The `standing` clause's token, where the list of rules goes.
+RULES_TOKEN = "{rules}"
 
 
-def compose_prompt(
+def compose_prompt(  # noqa: PLR0913 — FR-14's three, and three runtime facts beside the row
     with_resolved: Mapping[str, Any],
     resume_signal: GateRecord | None,
     previous_attempt: Attempt | None,
     *,
     prompt_file_content: str | None = None,
     workflow_path: str | None = None,
+    standing: Sequence[str] = (),
 ) -> str:
     """What the harness is asked: the row's own clauses, filled and joined (FR-14, AD-7).
 
@@ -100,6 +105,10 @@ def compose_prompt(
     `prompt` and `prompt_file` carry their own instructions and never render. The
     `prompt_extra`, `answer` and `halt` parts are appended the same way for all forms;
     `agent_answer.halts_after_planning` is the one place that decides the halt.
+
+    `standing` is the Run's standing rules' words, oldest first (issue #99): after
+    `prompt_extra`, every form carries them through the row's `standing` clause, or bare when
+    the row declares none — the Operator's own words, the way an undeclared `answer` is.
 
     Total over any row: a stored version with no clauses composes from empty parts rather
     than raising — validation is the guard, not this function.
@@ -117,6 +126,7 @@ def compose_prompt(
         parts.append(_fill(rendered, {"skill": skill, "path": workflow_path}))
     parts.append(_base(with_resolved, clauses, skill, prompt_file_content))
     parts.append(resolved_text(with_resolved, PROMPT_EXTRA_KEY))
+    parts.append(_standing(clauses, standing))
     if resume_signal is not None and resume_signal.event == ANSWER_EVENT:
         parts.append(_answer(clauses, resume_signal))
     if resume_signal is not None and resume_signal.event == SENIOR_ANSWER_EVENT:
@@ -190,6 +200,20 @@ def _answer(clauses: Mapping[str, Any], resume_signal: GateRecord) -> str:
         return answer
     condition = str(payload.get(CONDITION_KEY, ""))
     return _fill(str(declared), {"condition": condition, "answer": answer})
+
+
+def _standing(clauses: Mapping[str, Any], rules: Sequence[str]) -> str:
+    """The rules, one `- ` line each, in the `standing` clause's `{rules}`. A clause that
+    names no `{rules}` is followed by them: the Operator's words are never dropped."""
+    if not rules:
+        return ""
+    listed = "\n".join(f"- {rule}" for rule in rules)
+    declared = clauses.get(STANDING_CLAUSE)
+    if declared is None:
+        return listed
+    if RULES_TOKEN not in str(declared):
+        return f"{declared}\n{listed}"
+    return _fill(str(declared), {"rules": listed})
 
 
 def _fill(clause: str, values: Mapping[str, str]) -> str:

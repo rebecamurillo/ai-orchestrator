@@ -3562,6 +3562,7 @@
                   "terminal_resume",
                   "start",
                   "pause",
+                  "revoke_rule",
                   "session_start",
                   "session_end",
                   "step_close"
@@ -4746,6 +4747,7 @@
                   "terminal_resume",
                   "start",
                   "pause",
+                  "revoke_rule",
                   "session_start",
                   "session_end",
                   "step_close"
@@ -8545,6 +8547,7 @@
                 "terminal_resume",
                 "start",
                 "pause",
+                "revoke_rule",
                 "session_start",
                 "session_end",
                 "step_close"
@@ -8681,6 +8684,7 @@
                 "terminal_resume",
                 "start",
                 "pause",
+                "revoke_rule",
                 "session_start",
                 "session_end",
                 "step_close"
@@ -8795,6 +8799,13 @@
             "title": "Spend Usd",
             "type": "string"
           },
+          "standing_rules": {
+            "items": {
+              "$ref": "#/components/schemas/StandingRuleOut"
+            },
+            "title": "Standing Rules",
+            "type": "array"
+          },
           "status": {
             "enum": [
               "queued",
@@ -8891,6 +8902,7 @@
                 "terminal_resume",
                 "start",
                 "pause",
+                "revoke_rule",
                 "session_start",
                 "session_end",
                 "step_close"
@@ -9692,6 +9704,7 @@
                 "terminal_resume",
                 "start",
                 "pause",
+                "revoke_rule",
                 "session_start",
                 "session_end",
                 "step_close"
@@ -10308,6 +10321,7 @@
               "terminal_resume",
               "start",
               "pause",
+              "revoke_rule",
               "session_start",
               "session_end",
               "step_close"
@@ -10371,6 +10385,43 @@
           "files"
         ],
         "title": "SpecFolderIn",
+        "type": "object"
+      },
+      "StandingRuleOut": {
+        "description": "One standing rule of the Run (issue #99); `id` is what `revoke_rule` names.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "path",
+          "at"
+        ],
+        "title": "StandingRuleOut",
         "type": "object"
       },
       "StartNextIn": {

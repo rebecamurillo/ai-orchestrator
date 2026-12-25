@@ -256,6 +256,8 @@ class AgentExtras(BaseModel):
     prompt_answer: str | None = None
     prompt_halt: str | None = None
     prompt_redispatch: str | None = None
+    #: The sixth (issue #99): what fronts the Run's standing rules on every dispatch.
+    prompt_standing: str | None = None
     consult: ConsultDecl | None = None
 
 

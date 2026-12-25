@@ -33,7 +33,7 @@ from orchestrator.api.schemas.board_view import (
 from orchestrator.api.schemas.common import MoneyStr, UtcTimestamp
 from orchestrator.api.schemas.common import drop_default as _drop_default
 from orchestrator.api.schemas.run_alert import AlertOut, AttributionOut, CheckpointStoryOut
-from orchestrator.api.schemas.run_detail_parts import GateRecordOut, SummaryOut
+from orchestrator.api.schemas.run_detail_parts import GateRecordOut, StandingRuleOut, SummaryOut
 from orchestrator.api.schemas.runs import RunSummaryOut
 from orchestrator.application.use_cases.run_views import (
     Cost,
@@ -123,6 +123,11 @@ class RunDetailSummaryOut(RunSummaryOut):
     #: when the Run was never fetched with `?opened=1`. `_drop_default`-guarded so every
     #: existing web-client fixture that predates this field keeps compiling without it.
     last_opened_at: datetime | None = Field(default=None, json_schema_extra=_drop_default)
+    #: The answers the Operator kept for the rest of the Run, oldest first (issue #99);
+    #: `_drop_default`-guarded like `last_opened_at`, for the same fixtures.
+    standing_rules: list[StandingRuleOut] = Field(
+        default_factory=list, json_schema_extra=_drop_default
+    )
 
     @classmethod
     def of_run(
@@ -151,6 +156,7 @@ class RunDetailSummaryOut(RunSummaryOut):
             accepted_paths=list(run.accepted_paths),
             terminal=None if terminal is None else TerminalOut.of(terminal),
             last_opened_at=run.last_opened_at,
+            standing_rules=[StandingRuleOut.of(rule) for rule in run.standing_rules],
         )
 
 

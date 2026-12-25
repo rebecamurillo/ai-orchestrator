@@ -108,6 +108,7 @@ def _prompt_clauses(agent: AgentExtras, frame: Frame) -> dict[str, str]:
         ("answer", agent.prompt_answer),
         ("halt", agent.prompt_halt),
         ("redispatch", agent.prompt_redispatch),
+        ("standing", agent.prompt_standing),
     )
     return {name: resolve(text, frame.scope) for name, text in declared if text is not None}
 

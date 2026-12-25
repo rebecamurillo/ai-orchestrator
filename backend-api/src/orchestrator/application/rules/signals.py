@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from orchestrator.application.rules import budget, session, signals_conversation
+from orchestrator.application.rules import budget, session, signals_conversation, standing
 from orchestrator.application.rules.frames import epic_frame, run_is_one_epic, story_frame
 from orchestrator.application.rules.signals_table import (
     ACCEPTED,
@@ -231,11 +231,24 @@ def run_admitted_signals(
     the status tests below rather than after them, so the answer does not depend on which
     status a Run happens to be in while the flag is set. An open senior session replaces it
     the same way, with `cancel` and `session_end` (AD-23).
+
+    **A Run holding a standing rule also offers `revoke_rule`** (issue #99), last, outside
+    the two sessions; the Run detail renders it beside each rule, not as a stop action.
     """
     if run.status in TERMINAL_RUN:
         return ()
     if run.senior_session or run.terminal_session:
         return _session_offer(run)
+    offered = _stop_offer(run, park_row_kind, park_row_status, rows)
+    return (*offered, standing.REVOKE_RULE) if run.standing_rules else offered
+
+
+def _stop_offer(
+    run: Run,
+    park_row_kind: str | None,
+    park_row_status: str | None,
+    rows: Sequence[StepRun],
+) -> tuple[SignalKind, ...]:
     if run.status == "queued" and not run.engine_ref:
         return ("start", "cancel")
     if run.status != "needs_you":
