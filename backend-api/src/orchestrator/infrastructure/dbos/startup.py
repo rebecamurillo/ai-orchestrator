@@ -45,9 +45,12 @@ from orchestrator.application.steps import git_push as _git_push  # noqa: F401
 from orchestrator.application.steps import git_submodule as _git_submodule  # noqa: F401
 from orchestrator.application.steps import git_sync as _git_sync  # noqa: F401
 from orchestrator.application.steps import git_worktree as _git_worktree  # noqa: F401
+from orchestrator.application.steps import issue_read as _issue_read  # noqa: F401
 from orchestrator.application.steps import metrics_analyse as _metrics_analyse  # noqa: F401
 from orchestrator.application.steps import plan_check as _plan_check  # noqa: F401
 from orchestrator.application.steps import pr_link as _pr_link  # noqa: F401
+from orchestrator.application.steps import pr_merge as _pr_merge  # noqa: F401
+from orchestrator.application.steps import pr_open as _pr_open  # noqa: F401
 from orchestrator.application.steps import shell as _shell  # noqa: F401
 from orchestrator.application.use_cases.dependency_sweep import sweep_dependency_waiting
 from orchestrator.application.use_cases.initiative_advance import sweep_advances
@@ -66,6 +69,7 @@ from orchestrator.infrastructure.db.environment import read_run_environment
 from orchestrator.infrastructure.db.harness_readiness import readiness_evaluate_hook
 from orchestrator.infrastructure.db.repositories import SQLAlchemyInstanceHoldRepository
 from orchestrator.infrastructure.db.run_finished import run_finished_hook
+from orchestrator.infrastructure.db.run_status import DbRunStatus
 from orchestrator.infrastructure.db.writers import (
     SessionFactory,
     SessionUnitOfWork,
@@ -84,6 +88,7 @@ from orchestrator.infrastructure.dbos.step_close import step_close_ports
 from orchestrator.infrastructure.dbos.walker import WalkerDeps
 from orchestrator.infrastructure.facts_jobs import facts_jobs
 from orchestrator.infrastructure.gateway import build_gateway
+from orchestrator.infrastructure.github import GitHubRest
 from orchestrator.infrastructure.harness import build_harness_env, build_harnesses
 from orchestrator.infrastructure.harness.facts import build_log_facts
 from orchestrator.infrastructure.jobs import scheduled_jobs
@@ -189,6 +194,8 @@ def walker_deps(
             # read at dispatch time: a Run planned before the instance changed must still park
             # rather than let a harness improvise on an unresolvable skill name
             skill_catalog=FsSkillCatalog(settings.agent_home),
+            github=GitHubRest(settings.github_token.get_secret_value()),
+            run_status=DbRunStatus(session_factory),
         ),
         human_wait_seconds=settings.human_wait_seconds,
         read_environment=partial(

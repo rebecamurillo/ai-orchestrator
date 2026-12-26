@@ -1,7 +1,7 @@
 # templates/ — the shipped workflow templates
 
 Every `*.yaml` directly in this directory is seeded into the instance at start-up as the next
-version of its name (`seed_shipped`, by content hash). Five single files ship; none calls
+version of its name (`seed_shipped`, by content hash). Seven single files ship; none calls
 another template. `drafts/` is never seeded. The operator's own templates live in a separate
 folder (§ The operator's folder). `tests/unit/application/templates/test_shipped_families.py`
 checks that this table names every shipped file and that every staged file carries the fixed
@@ -12,6 +12,8 @@ headers only, never steps, ordering or counts (hard rule 6).
 | --- | --- | --- | --- | --- | --- |
 | `staged-initiative-hub.yaml` | staged | root, hub scope | — | yes | `drafts/initiative-hub.yaml` |
 | `staged-initiative-repo.yaml` | staged | root, single repository | — | yes | — (the auto family has no single-repository initiative root) |
+| `issue-bugfix.yaml` | issue | root, one GitHub issue labelled `issue-bugfix` to a merged fix | — | yes | — (same family: `issue-improvement.yaml`) |
+| `issue-improvement.yaml` | issue | root, one GitHub issue labelled `issue-improvement` to a merged change | — | yes | — (same family: `issue-bugfix.yaml`) |
 | `harness-readiness.yaml` | — | root, harness readiness fixture flow | — | no | `drafts/epic.yaml` |
 | `repo-init.yaml` | — | root, bootstrap the BMAD method into a repository | — | yes | — |
 | `agent-smoke.yaml` | — | root, one-dispatch check of an install | — | yes | — |
@@ -26,8 +28,12 @@ headers only, never steps, ordering or counts (hard rule 6).
 Maintained, not evolved. **staged** — three sessions per story, `plan` → `implement` →
 deterministic `verify` → `review`, each on its own model (`plan_model`, the Run's `model`,
 `review_model`) and its own limit, each routed on a marker under `{spec_folder}/stories/.auto/`.
-New workflow behaviour lands in the staged family. The menu is `ROOT_TEMPLATES` in the instance
-`.env`.
+New workflow behaviour lands in the staged family. **issue** — one GitHub issue, one Run, one
+branch, one pull request: the engine reads the issue (`issue.read`), opens the pull request
+(`pr.open`) and merges it when every check on it is green (`pr.merge`), with the backend's
+`GITHUB_TOKEN`; agents write their markers under `{issue_folder}/.auto/`. `issue-improvement`
+builds its one story with the staged skills. The guide page is `workflows/issues`. The menu is
+`ROOT_TEMPLATES` in the instance `.env`.
 
 The staged epic tail routes its `retro` row on `{spec_folder}/stories/.auto/retro.md`, not on
 `RETROSPECTIVE.md`: `status: rejected` parks the Run `blocked` on that row with the marker's

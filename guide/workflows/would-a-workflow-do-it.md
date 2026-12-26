@@ -6,7 +6,10 @@ audience: any
 # Would a workflow do it?
 
 Before asking for a new feature, draft a workflow for the need. A workflow is a template
-that composes the step kinds the orchestrator already has.
+that composes the step kinds the orchestrator already has (the table in
+`workflows/customize`). Anything that needs a GitHub credential is an engine step kind, never
+an agent or a `run:` row: reading an issue is `issue.read`, opening a pull request `pr.open`,
+merging it on green checks `pr.merge` (`workflows/issues`).
 
 1. Write the workflow as a template YAML file for the need.
 2. Check it with `POST /api/v1/templates/{name}/validate`. The answer lists findings.

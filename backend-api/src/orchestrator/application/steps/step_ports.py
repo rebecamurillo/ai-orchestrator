@@ -9,10 +9,12 @@ from typing import TYPE_CHECKING
 from orchestrator.application.use_cases.run_records import RecordWrites
 from orchestrator.domain.ports.clock import Clock
 from orchestrator.domain.ports.git import Git
+from orchestrator.domain.ports.github import GitHub
 from orchestrator.domain.ports.harness import Harness, HarnessEnv
 from orchestrator.domain.ports.logs import LogReader
 from orchestrator.domain.ports.process import ProcessRunner
 from orchestrator.domain.ports.protected_paths import ProtectedPaths
+from orchestrator.domain.ports.run_status import RunStatusReader
 from orchestrator.domain.ports.skill_catalog import SkillCatalog
 from orchestrator.domain.ports.step_log import StepLog
 from orchestrator.domain.ports.tracer import Tracer
@@ -76,3 +78,9 @@ class StepPorts:
     analysis: RunAnalysis | None = None
     #: `None` writes no log.
     step_log: StepLog | None = None
+    #: GitHub's REST API with the backend's token (AD-5), for `issue.read`, `pr.open` and
+    #: `pr.merge`; those kinds refuse to run without it.
+    github: GitHub | None = None
+    #: The Run's stored status, for a row that waits without a process (`pr.merge`): a cancel
+    #: kills no process group there, so the row asks on every poll; it refuses to run without.
+    run_status: RunStatusReader | None = None

@@ -1,10 +1,10 @@
 """The `pr.link` kind: the compare URL an Operator opens when a Run is done (FR-11, AD-14).
 
-**A link, not a pull request.** The Run does not open one: it hands the Operator the page
+**A link, not a pull request.** This kind opens none: it hands the Operator the page
 GitHub already renders for `{default_branch}...{branch}`, from which they open a PR
-themselves if they want one. Nothing here talks to an API, holds a credential or can fail
-because a remote was unreachable — which is why the kind's gate is `liveness` (the URL was
-produced) rather than `deterministic`.
+themselves if they want one; a template that wants it opened uses `pr.open`. Nothing here
+talks to an API, holds a credential or can fail because a remote was unreachable — which
+is why the kind's gate is `liveness` (the URL was produced) rather than `deterministic`.
 
 **Two URL shapes, because a Repository is registered with either.** `https://github.com/o/r`
 and `git@github.com:o/r`, each with or without `.git`. Anything else — a `file://` fixture, a

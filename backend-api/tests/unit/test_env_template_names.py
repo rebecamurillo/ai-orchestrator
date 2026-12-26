@@ -34,10 +34,12 @@ def test_the_readiness_template_is_the_settings_default() -> None:
     )
 
 
-def test_the_root_templates_are_the_four_shipped_roots_that_belong_on_the_menu() -> None:
+def test_the_root_templates_are_the_six_shipped_roots_that_belong_on_the_menu() -> None:
+    """Revised from four roots: `issue-bugfix` and `issue-improvement` join the menu (owner
+    request 2026-12-25, issue workflows)."""
     root = parse_env_example(ENV_EXAMPLE)
 
-    assert (
-        root["ROOT_TEMPLATES"]
-        == "staged-initiative-hub,staged-initiative-repo,repo-init,agent-smoke"
+    assert root["ROOT_TEMPLATES"] == (
+        "staged-initiative-hub,staged-initiative-repo,issue-bugfix,issue-improvement,"
+        "repo-init,agent-smoke"
     )
