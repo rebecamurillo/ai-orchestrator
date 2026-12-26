@@ -25,7 +25,9 @@ If the dispatch opens with **"YOU ARE BACK IN THIS STEP BECAUSE VERIFICATION FAI
 ## 1. Read
 
 - The spec: the single file matching `{spec_folder}/stories/{story_id}-*.md`. None or several
-  → BLOCKED, `spec file missing or ambiguous`.
+  → BLOCKED, `spec file missing or ambiguous`. Never open the plan marker's `Spec file:`
+  line as a path: it is a record, and a relative one does not resolve from this working
+  directory. Always locate the spec by this glob under the dispatch's `spec_folder`.
 - Every file in its frontmatter `context:` list, fully.
 - The repository's `AGENTS.md` rules that apply to the files you will touch.
 
@@ -75,7 +77,7 @@ status: done
 # Stage 2 — implement
 ## Auto Run Result
 Status: done
-Spec file: <path>
+Spec file: <absolute path>
 Files changed: <count>
 Verification: <each command → passed>
 ```

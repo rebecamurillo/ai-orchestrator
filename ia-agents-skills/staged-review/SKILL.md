@@ -25,7 +25,9 @@ Read `spec_folder` and `story_id` from the dispatch sentence. Either missing: wr
 
 - Read the spec (the single file matching `{spec_folder}/stories/{story_id}-*.md`; none or
   several → BLOCKED, `spec file missing or ambiguous`): its `size`, `baseline_revision`, the
-  `<intent-contract>`, `## Review focus` and `## Do not touch`.
+  `<intent-contract>`, `## Review focus` and `## Do not touch`. Never open a marker's
+  `Spec file:` line as a path: it is a record and may not resolve from this working
+  directory.
 - Run `git diff --stat <baseline_revision>` and `git status --porcelain`. Count non-test
   files. Re-size from the real diff with the same rule the planner used — **L** on a
   migration, an API contract or schema, a status machine, auth or secrets, concurrency or

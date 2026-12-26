@@ -137,9 +137,12 @@ status: done
 # Stage 1 — plan
 ## Auto Run Result
 Status: done
-Spec file: <path>
+Spec file: <absolute path>
 Size: <S|M|L>
 ```
+
+- `Spec file:` is the absolute path of the story file you matched, never a path relative to
+  a repository root: a later stage runs in another working directory.
 
 - **BLOCKED** means the same marker with `status: blocked` and one line
   `Blocking condition: <text>` under `## Auto Run Result`. Blocked is a correct outcome.
