@@ -47,13 +47,21 @@ rev-parse HEAD of the working directory>` and set `status: in-progress`.
 - **Tests that pin changed behaviour are updated by replacement.** When the spec declares a
   behaviour changed — in its acceptance criteria, its `<intent-contract>` or its
   `## Do not touch` — every existing test that pins the old behaviour is in scope, listed or
-  not: replace exactly the assertions that pinned the old behaviour with assertions of the
-  new behaviour, at least as thorough. Never delete, skip or weaken such a test to make it
-  pass. This edit is part of the story, not a break to stop on: do not report BLOCKED for
-  it. Record each one under `## Auto Run Result` as
+  not. That includes a whole-shape check (`toEqual` on a whole object, a snapshot, a count)
+  and a registry or table that enumerates what the story adds to or changes. Replace exactly
+  the assertions that pinned the old behaviour with assertions of the new behaviour, at least
+  as thorough: a whole-shape check asserts the whole new shape, a registry gains the new row
+  and keeps the others. Never delete, skip, weaken or loosen one. The revised test names the
+  story and today's date. Record each one under `## Auto Run Result` as
   `Replaced: <test> — <old assertion> → <new assertion>`.
-- Any other existing test stays as it is. A test that fails and pins behaviour the spec
-  does not declare changed is a regression of yours: fix the code.
+- This edit is part of the story, not a break to stop on: do not report BLOCKED for it. The
+  orchestrator checks every attempt and may stop the Run on an edit to an existing test
+  (`protected_path`) so the diff is reviewed; that stop is not a refusal. Leave the edit in
+  place and write the marker as usual.
+- Any other existing test stays as it is. A test that fails and pins behaviour the spec does
+  not declare changed is a regression of yours: fix the code. Report BLOCKED, `test
+  conflict: <test, one sentence>`, only when the story cannot be met without breaking such a
+  test, or when it is unclear whether the spec declares the change that test pins.
 - If a task cannot be done as written because the spec is wrong about the code, stop →
   BLOCKED, `spec contradicts code: <file, one sentence>`. Do not improvise a different design.
 
@@ -103,8 +111,7 @@ Your job now is that failure, nothing else:
 2. Classify every failing test before touching anything:
    - a regression this story's change caused → fix the code;
    - a test that pins behaviour the spec declares changed → update it by replacement, as
-     step 3 says: exactly those assertions, the new behaviour asserted at least as
-     thoroughly, recorded as `Replaced:`;
+     step 3 says, recorded as `Replaced:`;
    - anything else → BLOCKED naming the test.
 3. Re-run until it exits zero, then continue from step 4 above and write
    `Verification: <command> → passed after fix: <one line per fix>` in the marker.

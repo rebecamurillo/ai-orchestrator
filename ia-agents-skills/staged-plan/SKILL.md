@@ -103,9 +103,20 @@ observably means. Nothing here may be changed by a later stage.>
 - size: <S|M|L> because <one line>
 
 ## Do not touch
-- <files the story must leave alone; existing tests unless the story declares a behaviour
-   change — if it does, name the test and the assertion here>
+- <files the story or the repository's AGENTS.md says to leave alone; each existing test the
+   story's declared behaviour change contradicts: the test, the assertion, the change>
 ```
+
+**Authored permissions are copied, never narrowed.** What `stories.yaml` or `SPEC.md` lets
+the story change ("May change", files, tests) goes into the spec as written. Code Map line
+numbers locate, they do not limit: write no "only these lines" or line-range restriction, and
+no "No other change" or "every other existing test stays as it is" that the story did not
+state. An existing test the story's behaviour change contradicts needs no listing to be
+edited: the implementer replaces it (`staged-implement`).
+
+**A number in the spec has a source.** A cap, count, size or timeout comes from
+`ARCHITECTURE.md` or the story, or from a measurement this session took, whose command and
+result the spec cites. With none of these, write no number.
 
 **Size rule** — choose the first that matches. A later stage may raise it, never lower it:
 
