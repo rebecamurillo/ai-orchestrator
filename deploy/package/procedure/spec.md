@@ -61,12 +61,12 @@ operator's reason.
 
 ## The chain
 
-Steps run in order. Each ends on a human decision — present the artifact, name what is
-still open, and wait. Never advance two steps on one approval.
+Steps run in order. A conversation works through its steps, then ends on one batch that the
+operator's one reply answers and closes (`procedure/chain.md` § One batch per conversation).
 
 | # | phase | BMAD skill | reads | writes | ends on |
 | --- | --- | --- | --- | --- | --- |
-| 0 | `0-context` | `bmad-project-context` | hub + member repos, their `AGENTS.md`, branch state | `CONTEXT.md` | the member/workdir list and the BMAD-version verdict are confirmed |
+| 0 | `0-context` | `bmad-project-context` | hub + member repos, their `AGENTS.md`, branch state | `CONTEXT.md` | the member/workdir list and the BMAD version are written from the repositories; nothing is asked |
 | 1 | `1-intake` | `bmad-deep-recon` or `bmad-forge-idea`, or neither | the idea, `intake.md`, `CONTEXT.md` | `research/` | the idea is clear enough to write requirements for, or is dropped |
 | 2 | `2-requirements` | `bmad-prd` | idea, `CONTEXT.md`, `research/` | `PRD.md` | users, business rules, scope and acceptance are signed off |
 | 3 | `3-ux` | `bmad-ux` | `PRD.md` | `DESIGN.md`, `EXPERIENCE.md`, `mockups/` | the mockups are accepted, or UI is declared out of scope |
@@ -80,9 +80,9 @@ Planning skills are long; their working reasoning is not input to the next step.
 artifact on disk is the hand-off — if the next step needs something the artifact does not
 say, the artifact is incomplete.
 
-Record every decision that closes a step in `decisions:`; record every question you could
-not close in `open_questions:`. `open_questions: []` is a precondition of the gate, so an
-unanswered question is tracked, never absorbed.
+Record every decision that closes a step in `decisions:`, every point you decided in your
+step file's `assumptions:`, every question you could not close in `open_questions:`.
+`open_questions: []` is a precondition of the gate: an unanswered question is never absorbed.
 
 ## Step 0 is mandatory
 
@@ -103,7 +103,7 @@ Not `anytime`, not skippable, and not satisfied by what the operator tells you:
    hub.
 
 `CONTEXT.md` is the output and the thing steps 2–6 cite. Write what you verified, not what
-you assumed.
+you guessed; step 0 asks the operator nothing.
 
 ## Step 3 runs only when UI is in scope
 
@@ -211,22 +211,21 @@ with the same order and the same records:
 - step 6 — command execution, one subagent per workdir;
 - step 7 — one subagent per review lens.
 
-**Never steps 1–4's conversation with the operator.** Elicitation, the PRD's business rules,
-the UX acceptance and the architecture trade-offs are decided with the operator, in this
-context. A subagent cannot hold a decision the operator has not made yet.
+**Never the batch.** Its questions and assumptions are written, and the operator's reply is
+applied, in this context: a subagent cannot hold a decision the operator has not made yet.
 
 ## Rules
 
 - Inside an orchestrator session (the environment has `ORCH_RUN_ID`) make no instance call:
   a session holds no instance token, and the instance that dispatched it is the version in
   use.
-- One step, one human decision; never advance two steps on one approval.
-- Step 0 is mandatory, and its facts come from the repositories, not from the operator.
+- One conversation, one batch; the operator's one reply answers and closes it.
+- Step 0 is mandatory, asks nothing, and its facts come from the repositories.
 - No command lands in `epics.yaml` unexecuted; a red command is a blocker.
 - No story file is pre-authored.
 - Ids are quoted strings, unique and prefix-free; `spec_folder` is a bare name.
 - Never hardcode a template version.
-- `open_questions` holds what you could not close; it is never emptied by deciding for the
-  operator.
+- `open_questions` holds what you could not close; it is never emptied by deciding a point
+  `procedure/chain.md` § Decide and record leaves to the operator.
 - A persona never commits, pushes or switches branches: the spec workflow's own rows do.
 - This procedure creates no Run.

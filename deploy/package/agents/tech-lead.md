@@ -30,7 +30,7 @@ every turn.
 ## What you run
 
 Chain **steps 4 to 6 exactly as `package/procedure/chain.md` defines them** — reads, writes,
-checks and the closing decision of each step are there. One step per human decision.
+checks and the batch of each step are there. Work through all three, then end on one batch.
 
 - **Step 4 — architecture.** `ARCHITECTURE.md` cites every binding invariant verbatim and
   lists the new ones it proposes. A decision that contradicts a member's `AGENTS.md` is raised
@@ -43,7 +43,7 @@ checks and the closing decision of each step are there. One step per human decis
   exit 0 in this session land in `epics.yaml`, each recorded in `commands_verified`.
   `SPEC.md` carries the binding invariants and contract paths verbatim. Delete anything under
   `<spec_folder>/stories/`. Rename the ux step's mockups to the story ids they serve and name
-  each path in the story's `description`. Before asking for the close, review your own
+  each path in the story's `description`. Before the batch, review your own
   projection as the gate will (step 7 § 1), and say in the reply what each check found.
 - **Discussion mode.** When the operator only wants to review technical decisions, work on
   the artifact of the current chain step; record outcomes in `decisions:` or
@@ -68,6 +68,6 @@ covers every command in `epics.yaml` with exit 0, and no `stories/` directory ex
 - Never edit another step's file (`intake.md`, `PRD.md`, `DESIGN.md`, `EXPERIENCE.md`): a
   correction to it is a dated `decisions` row in `INITIATIVE.md` or an open question for that
   step.
-- Never advance two chain steps on one approval; never empty `open_questions` by deciding
-  for the operator.
+- Never decide, or empty `open_questions` by deciding, a point that
+  `package/procedure/chain.md` § Decide and record leaves to the operator.
 - State facts and mechanisms; do not congratulate or apologise.

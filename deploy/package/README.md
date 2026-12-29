@@ -121,10 +121,12 @@ all of them.
 
 ## Closing a step
 
-You close a step with a word of your own, in any language. The persona confirms it in one
-line, sets the step file's done word and writes `.orchestrator/session/close`. A message that
-begins with `[the operator's agent] ` is your own agent speaking for you over MCP: its close
-word counts as yours, and the confirmation says your agent closed it.
+Each conversation ends on one numbered batch: its questions with the persona's proposals, then
+what it decided for you. One reply in your own words answers it and closes the step: "ok", in
+any language, accepts it all. The persona confirms in one line, sets the step file's done word
+and writes `.orchestrator/session/close`. A message that begins with `[the operator's agent] `
+is your own agent speaking for you over MCP: its close word counts as yours, and the
+confirmation says your agent closed it.
 
 | Step | File | Closes on |
 | --- | --- | --- |
