@@ -27,6 +27,9 @@ planner hands an attach row the branch by its exact name rather than a fresh ord
 base clone is fetched *for the declared branch* instead of for the row's `base`, and
 everything after it is the ordinary path: the branch the origin holds is checked out, one it
 does not is created at `origin/{base}`, a clean worktree is reused and a dirty one refused.
+A branch the row did not create is then fast-forwarded to `origin/{branch}` with `Git.sync`
+(issue #5): neither a reused worktree nor `worktree_add` moves it on its own, and one that
+cannot fast-forward parks `push_rejected` here, before any later row reads the stale head.
 Sharing the branch across Runs is the point of the mode (AD-14 waives the fresh-branch
 guarantee for these frames); AD-12's `{repository_id}:{branch}` partition is what keeps two
 of them from writing it at once.
@@ -64,6 +67,7 @@ from orchestrator.application.steps.context import (
     require_env,
     require_workspace,
 )
+from orchestrator.application.steps.git_sync import DIVERGED
 from orchestrator.application.steps.registry import register
 from orchestrator.application.steps.step_log import logged
 from orchestrator.domain.ports.git import GitError
@@ -137,6 +141,10 @@ def _worktree(ctx: StepContext) -> StepResult:
     if isinstance(opened, StepResult):
         return opened
     updates = _run_updates(env, worktree, branch, created_branch=opened.created_branch)
+    if attached and not opened.created_branch:
+        diverged = _catch_up(ctx, worktree, branch, updates)
+        if diverged is not None:
+            return diverged
     return StepResult(status="done", gate=ctx.row.gate, reason=opened.reason, run_updates=updates)
 
 
@@ -197,6 +205,28 @@ def _open_worktree(
         return _Opened(created_branch=True, reason=None)
     except GitError as error:
         return _git_failed(ctx, WORKTREE_OPEN_FAILED, error.output)
+
+
+def _catch_up(
+    ctx: StepContext, worktree: Path, branch: str, updates: RunUpdates
+) -> StepResult | None:
+    """Fast-forward an attached branch to its origin head (AD-7), or park the way `git.sync`
+    does when it has diverged.
+
+    The park still carries `updates`: the worktree is on disk by now, and `cancel` and
+    `worktree_gc` remove only the worktrees `run.worktrees` names."""
+    try:
+        ctx.ports.git.sync(worktree, branch)
+    except GitError as error:
+        return StepResult(
+            status="error",
+            gate=ctx.row.gate,
+            output_ref=error.output,
+            reason=DIVERGED,
+            park=Park(kind="push_rejected", reason=DIVERGED, path=ctx.row.path),
+            run_updates=updates,
+        )
+    return None
 
 
 def _run_updates(
