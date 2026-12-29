@@ -27,6 +27,12 @@ planner hands an attach row the branch by its exact name rather than a fresh ord
 base clone is fetched *for the declared branch* instead of for the row's `base`, and
 everything after it is the ordinary path: the branch the origin holds is checked out, one it
 does not is created at `origin/{base}`, a clean worktree is reused and a dirty one refused.
+A branch the row did not create is then fast-forwarded to `origin/{branch}` with `Git.sync`:
+neither a reused worktree nor `worktree_add` moves it on its own. One that cannot be
+fast-forwarded is left as it is and the row is still `done`, with `LEFT_AS_IS` in its reason
+and git's output in `output_ref`. It does not park: a build Run's per-story `git.merge` row
+absorbs a diverged branch, and `git.push` parks on one that is still diverged. What
+`Git.sync` printed on success is the row's `output_ref` too.
 Sharing the branch across Runs is the point of the mode (AD-14 waives the fresh-branch
 guarantee for these frames); AD-12's `{repository_id}:{branch}` partition is what keeps two
 of them from writing it at once.
@@ -95,6 +101,10 @@ HELD_BY = "branch held by {run}"
 BASE_CLONE_FAILED = "base clone failed"
 #: What a failed `branch_exists`, `worktree_add` or dirty-check `status` parks with.
 WORKTREE_OPEN_FAILED = "worktree open failed"
+#: What an attached branch that `Git.sync` could not fast-forward is `done` with. The row does
+#: not name a cause: a diverged history and a failed fetch read the same here, and git's own
+#: output in `output_ref` tells them apart.
+LEFT_AS_IS = "not fast-forwarded to origin/{branch}, left as it is"
 
 
 @dataclass(frozen=True)
@@ -104,6 +114,15 @@ class _Opened:
     created_branch: bool
     #: `REUSED` when the worktree was already there, `None` when this row made it.
     reason: str | None
+
+
+@dataclass(frozen=True)
+class _CatchUp:
+    """What bringing an attached branch to its origin head left behind."""
+
+    #: What git printed: the fetch and fast-forward, or the reason it could not move the branch.
+    output: str | None
+    left_as_is: bool
 
 
 class GitWorktreeExecutor:
@@ -137,7 +156,18 @@ def _worktree(ctx: StepContext) -> StepResult:
     if isinstance(opened, StepResult):
         return opened
     updates = _run_updates(env, worktree, branch, created_branch=opened.created_branch)
-    return StepResult(status="done", gate=ctx.row.gate, reason=opened.reason, run_updates=updates)
+    done_reason = opened.reason
+    output: str | None = None
+    if attached and not opened.created_branch:
+        caught_up = _catch_up(ctx, worktree, branch)
+        output = caught_up.output
+        if caught_up.left_as_is:
+            done_reason = LEFT_AS_IS.format(branch=branch)
+            if opened.reason is not None:
+                done_reason = f"{opened.reason} · {done_reason}"
+    return StepResult(
+        status="done", gate=ctx.row.gate, reason=done_reason, output_ref=output, run_updates=updates
+    )
 
 
 def _ensure_base(ctx: StepContext, env: RunEnvironment, branch: str) -> StepResult | None:
@@ -197,6 +227,21 @@ def _open_worktree(
         return _Opened(created_branch=True, reason=None)
     except GitError as error:
         return _git_failed(ctx, WORKTREE_OPEN_FAILED, error.output)
+
+
+def _catch_up(ctx: StepContext, worktree: Path, branch: str) -> _CatchUp:
+    """Fast-forward an attached branch to its origin head (AD-7).
+
+    A branch that cannot be fast-forwarded — diverged, or the fetch failed — is left exactly
+    as it is and the row still ends `done`, saying so; git's own output goes to `output_ref`.
+    The row does not park: a build Run's per-story `git.merge` row absorbs a diverged branch,
+    and `git.push` parks on one that is still diverged when it gets there."""
+    try:
+        output = ctx.ports.git.sync(worktree, branch)
+    except GitError as error:
+        log.warning(LEFT_AS_IS.format(branch=branch), path=ctx.row.path, worktree=str(worktree))
+        return _CatchUp(output=error.output, left_as_is=True)
+    return _CatchUp(output=output or None, left_as_is=False)
 
 
 def _run_updates(
