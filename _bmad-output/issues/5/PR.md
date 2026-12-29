@@ -24,33 +24,31 @@ Both times the operator had to rebase or reset the branch by hand, then `retry`.
 - What `sync` does:
   - A branch that is behind is fast-forwarded (`merge --ff-only FETCH_HEAD`).
   - A branch that is level with origin, ahead of it, or not held by origin is left alone.
-  - A diverged branch raises `GitError`. The row then parks `error` + `Park(kind="push_rejected", reason="sync: branch diverged")` with git's output in `output_ref`. That is the same shape and reason `git.sync` and `git.push` already use (`DIVERGED` is imported from `git_sync`).
-- The park also carries the row's `RunUpdates`, so the worktree is recorded in `run.worktrees`. A fresh checkout is already on disk when it parks, and `cancel` and `worktree_gc` only remove worktrees that `run.worktrees` names.
-- The `done` reason is unchanged (`reused worktree` or none).
+  - A branch that cannot be fast-forwarded (diverged, or the fetch failed) raises `GitError`. The row does not park: it ends `done`, the branch is left as it is, the reason says `not fast-forwarded to origin/<branch>, left as it is` (after `reused worktree · ` on the reuse path), git's output is in `output_ref`, and a warning is logged. A build Run's per-story `git.merge` row absorbs a diverged branch, and `git.push` parks on one that is still diverged.
+- What `sync` printed on success is the row's `output_ref`, so a fast-forward shows in the step log.
+- The row's `RunUpdates` are returned as before, so the worktree is recorded in `run.worktrees`.
+- The `done` reason is unchanged when the catch-up succeeded (`reused worktree` or none).
 - There is no port, adapter, schema or `DBOS_APPLICATION_VERSION` change. The new call is one more port call inside the same engine step.
 
 ## Tests
 
-- **Reproduction:** `backend-api/tests/unit/test_git_worktree_attach_catch_up.py`, run by `_bmad-output/issues/5/repro.sh`.
-  - With `git_worktree.py` reset to `origin/main`: 4 failed, 1 passed. The passing one is the guard: a branch the row creates is not synced.
-  - With the fix: 5 passed.
-  - The tests cover:
-    - a reused worktree is synced;
-    - a reused worktree that cannot fast-forward parks diverged;
-    - a fresh checkout of an existing branch is synced;
-    - a fresh checkout of a diverged branch parks diverged.
-- **New unit test:** `backend-api/tests/unit/test_git_worktree_attach_park_records.py` checks that a fresh attach checkout which parks diverged returns `run_updates` naming the worktree (`branch`, `path`, `created_branch=False`). It fails if `run_updates` is removed from the park.
+- **Unit:** `backend-api/tests/unit/test_git_worktree_attach_catch_up.py`, run by `_bmad-output/issues/5/repro.sh`. It covers:
+  - a reused worktree, and a fresh checkout of an existing branch, are synced;
+  - a fast-forward shows in `output_ref`;
+  - a branch that cannot be fast-forwarded is left as it is: `done`, no park, the reason above, git's output in `output_ref`, the worktree recorded, on both paths;
+  - a branch the row creates, a reused worktree whose branch the Run created, and a row without `mode: attach` are not synced.
 - **New end-to-end test:** `backend-api/tests/e2e/test_attach_catch_up.py`.
   - Two attach Runs use one branch of a fresh bare origin, with a commit pushed from outside between them.
   - The second Run's checkout is `reused worktree`, and its `shell` row must find the pushed file.
   - It uses its own fixture template, not a shipped one.
-- **Existing tests:** none changed. ANALYSIS.md lists two behaviour changes for attach rows: a reused or checked-out branch is fast-forwarded to origin, and a diverged one parks `push_rejected`. No existing assertion pins the old behaviour.
+- **Existing tests:** none changed. The behaviour change for attach rows is that a reused or checked-out branch is fast-forwarded to origin. No existing assertion pins the old behaviour.
 - `make lint`: exit 0.
-- `make test`: exit 0 (backend 16246 passed, 2 skipped; web-client 4068 passed; dashboard 929 passed).
+- Backend unit tests: 16222 passed, 3 skipped, in a copy without `.git`. The 25 failures there are the tests that need a git checkout (`test_gitignore`, `test_makefile_dashboard`, `test_push_images`, `test_host_docs`, `test_install_operator_skills`). `git_worktree.py` has 100 % line and branch coverage under the worktree tests. `make test` itself was not run.
 
 ## Not verified
 
-- No command in this review ran the end-to-end test. The fix step reports it passing on the disposable `aio-e2e` stack and failing with the original `git_worktree.py`. That run happened inside the backend container, not through `make e2e` / `make e2e-api`, and it predates the `run_updates` addition on the park.
+- No command in this review ran the end-to-end test. The fix step reports it passing on the disposable `aio-e2e` stack and failing with the original `git_worktree.py`. That run happened inside the backend container, not through `make e2e` / `make e2e-api`. The e2e test covers the fast-forward only.
 - The full `make e2e-api` suite was not run.
-- No test checks against real git and a real Run that `cancel` or `worktree_gc` removes a worktree recorded by a diverged park. The unit test checks only that the park records it.
-- The operator's rescue after the new park (rebase in the worktree, then `retry`) was not exercised end to end.
+- The left-as-it-is path was tested with the fake `Git` only, not against real git in a real Run.
+
+Refs #5

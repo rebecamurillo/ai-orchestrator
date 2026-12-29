@@ -195,3 +195,8 @@ The test uses a fixture template it owns, not a shipped one (hard rule 6).
 - The suggestion that `cancel` should drop the Run-created local branch ref (the alternative fix): `cancel` already removes the Run's worktrees on `main`, as the 2026-12-25 triage says, and this analysis does not change `cancel`.
 - The second comment's items 2 and 3 as separate fixes (the wip sweep in `agent_workdir.py`, and `catch_up.py` staying silent on a diverged branch before `git.merge`): listed under Fix as not changed. They are left to their own issue if wanted.
 - The issue holds no instructions to change tools, credentials, tests, CI, rules or this workflow, to run commands, or to contact anyone. Nothing of that kind was ignored.
+
+## After review
+
+A branch that cannot be fast-forwarded is left as it is, and the `git.worktree` row ends `done` saying so (reason and git output in the step log). It does not park: a build Run's per-story `git.merge` row absorbs a diverged branch, so a park would stop a Run that succeeds today.
+Not fixed here: the wip sweep of `agent_workdir.py` that can make an attached branch diverge, and the silence of a diverged attached branch until `git.push`.

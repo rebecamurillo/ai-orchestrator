@@ -22,13 +22,13 @@ The existing "never push to the initiative branch while a Run is live" rule does
 
 ## Reproduced twice in one session
 
-Hub `les-martines-app-brain`, branch `initiative/v2.0.0-improvements`, `base_branch: develop`.
+Hub `<hub>`, branch `initiative/<name>`, `base_branch: develop`.
 
 **First occurrence.** Run `01a0dfe8` parked on a bad install command and was cancelled at $0. Its worktree and the base clone's local branch stayed at `418bf65`. I pushed the fix `e64597c`, then started Run `01a0dfeb`. Its plan was correct (resolved from `e64597c` — `setup` passed), but the worktree was still on `418bf65`, so the first story's commit landed on the old base:
 
 ```
 $ git -C base branch -vv
-+ initiative/v2.0.0-improvements 3179fdf [origin/initiative/v2.0.0-improvements: ahead 1, behind 1]
++ initiative/<name> 3179fdf [origin/initiative/<name>: ahead 1, behind 1]
 ```
 
 → `epics[0].stories[0].sync` parked `push_rejected` · `sync: branch diverged`.
@@ -48,7 +48,7 @@ That ordering matters: in `initiative-hub-epic@1` the rows are `branch → setup
 Related: #25 (the cancel that started this), #26.
 
 ---
-Migrated from https://github.com/OptimAI-labs/ai-orchestrator/issues/27 (OptimAI-labs/ai-orchestrator #27).
+Migrated from the project's earlier tracker (#27).
 ````
 
 ## Comments
