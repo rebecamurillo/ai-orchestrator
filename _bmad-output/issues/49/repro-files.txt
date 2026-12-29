@@ -1,0 +1,2 @@
+backend-api/tests/unit/application/templates/test_plan_story_file_unparsable.py
+backend-api/tests/unit/application/test_spec_folder_story_frontmatter.py

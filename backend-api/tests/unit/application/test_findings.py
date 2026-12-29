@@ -31,6 +31,8 @@ LIST_FILE_REASONS = {
     plan_model.DUPLICATE_ENTRY_ID,
     plan_model.ID_NOT_PREFIX_FREE,
     plan_model.AMBIGUOUS_STORY_FILE,
+    # Issue #49 (analysis 2026-12-29): a story file whose frontmatter does not load is `spec`.
+    plan_model.STORY_FILE_FRONTMATTER_UNPARSABLE,
     plan_model.ONLY_NOT_IN_LIST,
 }
 ALL_REASONS = model.FINDING_REASONS + plan_model.FINDING_REASONS

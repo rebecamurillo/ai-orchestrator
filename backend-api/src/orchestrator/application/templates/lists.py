@@ -39,6 +39,7 @@ from orchestrator.application.spec_folder import (
     read_entries,
     stories_directory,
     story_file_findings,
+    story_file_text_findings,
     story_files,
 )
 from orchestrator.application.templates.lines import load_with_lines
@@ -165,7 +166,12 @@ def story_done(reader: PlanReader, frame: Frame, directory: str, story_id: str, 
     if not matches:
         return False
     text = reader.read(frame.ref, matches[0])
-    return text is not None and _states_done(text)
+    if text is None:
+        return False
+    unreadable = story_file_text_findings(matches[0], text, story_id)
+    if unreadable:
+        raise _refuse(frame, unreadable[0], line)
+    return _states_done(text)
 
 
 # --- reading one file -------------------------------------------------------------------------

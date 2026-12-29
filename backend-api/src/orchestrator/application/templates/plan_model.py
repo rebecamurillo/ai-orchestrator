@@ -52,6 +52,9 @@ DUPLICATE_ENTRY_ID = "duplicate entry id"
 ID_NOT_PREFIX_FREE = "entry ids are not prefix-free"
 #: Two files match one Story's `{id}-*.md`, so "is it done" has two answers.
 AMBIGUOUS_STORY_FILE = "ambiguous story file"
+#: A Story's file opens and closes a frontmatter fence, but the YAML inside does not load, so
+#: "is it done" has no answer (issue #49).
+STORY_FILE_FRONTMATTER_UNPARSABLE = "story file frontmatter does not load"
 #: A `uses: template` step names a version the resolved tree does not hold.
 CALLEE_NOT_RESOLVED = "callee not resolved"
 #: A `timeout_min` or `stall_min` expression resolved to something other than a positive integer.
@@ -81,6 +84,7 @@ FINDING_REASONS: tuple[str, ...] = (
     DUPLICATE_ENTRY_ID,
     ID_NOT_PREFIX_FREE,
     AMBIGUOUS_STORY_FILE,
+    STORY_FILE_FRONTMATTER_UNPARSABLE,
     ONLY_NOT_IN_LIST,
     CALLEE_NOT_RESOLVED,
     BAD_MINUTES,

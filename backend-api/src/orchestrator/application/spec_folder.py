@@ -2,8 +2,8 @@
 
 The launch plan reads a list file through the `Git` port and hands what it read here; the
 check route hands the files an agent sent. Both get the same findings because there is one
-function that makes them. Pure: no I/O, only text in, `PlanError`s out. Story-file texts are
-never read; only their paths count.
+function that makes them. Pure: no I/O, only text in, `PlanError`s out. A story file's text
+is read for one rule only: its frontmatter, when fenced, has to load as YAML.
 
 The prefix-free rule is the one that looks arbitrary and is not: a Story's file is found by
 `{id}-*.md`, so ids `4-1` and `4-1-a` would make `4-1`'s glob match `4-1-a`'s file and
@@ -16,7 +16,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from orchestrator.application.templates.lines import line_of, load_sequence
+from orchestrator.application.story_file import frontmatter
+from orchestrator.application.templates.lines import line_of, load_sequence, load_with_lines
 from orchestrator.application.templates.plan_model import (
     AMBIGUOUS_STORY_FILE,
     DUPLICATE_ENTRY_ID,
@@ -24,6 +25,7 @@ from orchestrator.application.templates.plan_model import (
     ID_NOT_PREFIX_FREE,
     LIST_FILE_NOT_A_LIST,
     LIST_FILE_NOT_FOUND,
+    STORY_FILE_FRONTMATTER_UNPARSABLE,
     PlanError,
 )
 
@@ -67,6 +69,7 @@ RULE_REASONS: frozenset[str] = frozenset(
         DUPLICATE_ENTRY_ID,
         ID_NOT_PREFIX_FREE,
         AMBIGUOUS_STORY_FILE,
+        STORY_FILE_FRONTMATTER_UNPARSABLE,
     }
 )
 
@@ -130,6 +133,23 @@ def story_file_findings(paths: Sequence[str], directory: str, story_id: str) -> 
     return []
 
 
+def story_file_text_findings(path: str, text: str, story_id: str) -> list[PlanError]:
+    """One finding when the frontmatter fence opens and closes but its YAML does not load.
+
+    A file with no fence, an unclosed one, or YAML that loads but says nothing useful is no
+    finding: it is simply not done. The item names the line in the file, not in the body.
+    """
+    body = frontmatter(text)
+    if body is None:
+        return []
+    loaded = load_with_lines(body)
+    if loaded.loaded:
+        return []
+    # the body starts on the file's second line, after the opening fence
+    item = f"{story_id}: {path} line {loaded.line + 1}"
+    return [PlanError(reason=STORY_FILE_FRONTMATTER_UNPARSABLE, item=item, file=path)]
+
+
 def check_spec_folder(
     files: Mapping[str, str], *, expected: Sequence[str] | None = None
 ) -> list[PlanError]:
@@ -138,7 +158,7 @@ def check_spec_folder(
     `files` maps paths relative to the initiative folder to their text. The list files are
     every key whose basename is a list's, plus every path in `expected`. With `expected=None`
     each valid `epics.yaml` entry's `stories.yaml` is expected as well; with `expected` given
-    nothing is inferred. Story-file texts are never read; only their paths count.
+    nothing is inferred. A story file's text is read only to check its frontmatter loads.
     """
     found: list[PlanError] = []
     for path in _list_paths(files, expected):
@@ -204,7 +224,11 @@ def _check_list(files: Mapping[str, str], path: str) -> list[PlanError]:
         directory = stories_directory(path)
         under = [key for key in files if key.startswith(f"{directory}{PATH_SEPARATOR}")]
         for story_id in ids:
-            found += story_file_findings(under, directory, story_id)
+            ambiguous = story_file_findings(under, directory, story_id)
+            found += ambiguous
+            matches = story_files(under, directory, story_id)
+            if not ambiguous and matches:
+                found += story_file_text_findings(matches[0], files[matches[0]], story_id)
     return found
 
 

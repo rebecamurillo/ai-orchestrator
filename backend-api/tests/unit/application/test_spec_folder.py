@@ -28,6 +28,7 @@ from orchestrator.application.templates.plan_model import (
     ID_NOT_PREFIX_FREE,
     LIST_FILE_NOT_A_LIST,
     LIST_FILE_NOT_FOUND,
+    STORY_FILE_FRONTMATTER_UNPARSABLE,
 )
 from orchestrator.infrastructure.settings import Settings
 from orchestrator.main import create_app
@@ -64,7 +65,9 @@ def test_a_clean_folder_has_no_finding() -> None:
     assert check_spec_md(clean()) == []
 
 
-def test_the_rule_reasons_are_the_six_list_file_reasons() -> None:
+def test_the_rule_reasons_are_the_six_list_file_reasons_and_the_story_frontmatter_one() -> None:
+    # Issue #49 (analysis 2026-12-29): the seventh reason, a story file whose frontmatter
+    # does not load, is a spec-folder rule pre-flight puts on the list line.
     assert RULE_REASONS == {
         LIST_FILE_NOT_FOUND,
         LIST_FILE_NOT_A_LIST,
@@ -72,6 +75,7 @@ def test_the_rule_reasons_are_the_six_list_file_reasons() -> None:
         DUPLICATE_ENTRY_ID,
         ID_NOT_PREFIX_FREE,
         AMBIGUOUS_STORY_FILE,
+        STORY_FILE_FRONTMATTER_UNPARSABLE,
     }
 
 
