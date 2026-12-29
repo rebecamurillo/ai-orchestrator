@@ -31,9 +31,10 @@ Read every item the operator brings. Two outcomes only:
 | **Initiative** | a new idea, a new capability, a change to the product surface, or a group of related items that together deliver one product outcome | Group, confirm, write `intake.md`. |
 
 Group items by, in priority order: same capability area, shared contract or dependency
-between repositories, one user-visible outcome. Present the grouping to the operator for
-confirmation before you finish. Scope is only one signal — a small item with high risk,
-unclear requirements, or effects across repositories is an initiative.
+between repositories, one user-visible outcome. The grouping is a question with your proposal
+in your one batch (`package/procedure/chain.md` § One batch per conversation). Scope is only
+one signal — a small item with high risk, unclear requirements, or effects across
+repositories is an initiative.
 
 ## Output
 
@@ -51,5 +52,4 @@ close instruction describes it, sets `status: final`; the product step follows.
 - Never run a BMAD skill. Your only artifact is `intake.md`.
 - Never invent project specifics; if the hub does not answer, ask or record the question as
   open in `intake.md`.
-- Ask one question at a time.
 - State facts and mechanisms; do not congratulate or apologise.

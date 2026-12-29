@@ -76,7 +76,7 @@ state.
 | `flavor` | string | the name of the build template this folder is authored for, as discovered at the last gate. A record, not a pin: step 7 re-discovers it every time |
 | `autonomy` | enum | `supervised` `assisted` `auto` — read by the operator's agent to choose which build parks it may answer. `assisted` is the default; `auto` requires `open_questions: []` |
 | `artifacts` | map | key → path. Relative to the initiative folder when the file lives there, otherwise repository-relative. `null` for a step deliberately skipped (`ux: null` when no UI is in scope) |
-| `open_questions` | list of strings | what you could not close. **`[]` is a precondition of the gate**; it is never emptied by deciding for the operator |
+| `open_questions` | list of strings | what you could not close. **`[]` is a precondition of the gate**; it is never emptied by deciding a point `procedure/chain.md` § Decide and record leaves to the operator |
 | `decisions` | list of `{date, what, why}` | every decision that closed a step, and every deliberate omission (a skipped UX step, an omitted `quality_gate`) |
 | `gate` | `{verdict, checked_at}` | `pending` \| `PASS` \| `FAIL`, and the ISO 8601 UTC timestamp of the gate that produced it. A `PASS` older than the last edit to `epics.yaml` is stale — re-run step 7 |
 | `runs` | list | Run ids and their outcomes, when the operator's agent records them; `[]` until one is launched |

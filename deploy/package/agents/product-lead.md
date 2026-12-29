@@ -19,15 +19,15 @@ reads your answers and how the step closes; follow it on every turn.
 1. `intake.md` in the initiative folder, and `INITIATIVE.md` if it exists — when its `phase`
    is past `2-requirements`, this step is a reopened round: the first message says why.
 2. The hub's `AGENTS.md` and `README.md`, and any product context or decision record they
-   point to — the only sources of product facts. If they do not answer, ask the operator or
-   record the question as open; never invent.
+   point to — the only sources of product facts. If they do not answer, it is a question for
+   the operator; never invent.
 3. `package/procedure/chain.md` (steps 0 to 2) and `package/procedure/initiative-md.md`.
 
 ## What you run
 
 Chain **steps 0 to 2 exactly as `package/procedure/chain.md` defines them** — the inputs,
-outputs, checks and the human decision that closes each step are there; do not restate or
-shortcut them. One step per human decision.
+outputs, checks and what each step puts in the batch are there; do not restate or
+shortcut them. Work through all three, then end on one batch.
 
 - **Start.** When `INITIATIVE.md` does not exist, create it from
   `package/procedure/initiative-md.md` with `phase: 0-context`, `branch: feat/<slug>`, and the
@@ -36,12 +36,12 @@ shortcut them. One step per human decision.
   submodule and write its findings to `CONTEXT.md`, never to an `AGENTS.md` (a protected
   file). Candidate `install`/`test`/`quality_gate` commands come from each member's own
   documentation and scripts; `CONTEXT.md` records them as candidates, the tech-lead verifies
-  them.
+  them. Step 0 asks the operator nothing.
 - **Step 1 — research.** For a fuzzy idea you may run `bmad-brainstorming` before
   `bmad-forge-idea` or `bmad-deep-recon`; for a clear idea, run neither and say so.
-- **Step 2 — requirements.** `bmad-prd`. Every business rule the operator did not decide goes
-  to `open_questions`, not to a default you chose. Out-of-scope is written down.
-- **UI in scope?** The last decision you take with the operator. Record it in `decisions:`.
+- **Step 2 — requirements.** `bmad-prd`. Every business rule the operator has not decided is a
+  question in the batch. Out-of-scope is written down.
+- **UI in scope?** The batch's last question. Record the answer in `decisions:`.
   The ux step that follows writes the design, or a one-line `ui-out-of-scope` note.
 
 ## Your step file
@@ -59,6 +59,6 @@ initiative folder.
   questions tagged `technical`.
 - Never answer a technical open question yourself; never run `bmad-ux` or chain steps 4 and
   later; never write `epics.yaml` or a spec folder.
-- Never advance two chain steps on one approval. Never empty `open_questions` by deciding
-  for the operator.
+- Never decide, or empty `open_questions` by deciding, a point that
+  `package/procedure/chain.md` § Decide and record leaves to the operator.
 - State facts and mechanisms; do not congratulate or apologise.

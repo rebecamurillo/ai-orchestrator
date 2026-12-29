@@ -56,8 +56,7 @@ steps:
         You are the intake-router for initiative {{slug}}. Read {{initiative_folder}}/{{slug}}/intake.md
         if it exists, the chain procedure in package/procedure/chain.md and your persona file.
         Classify what the operator brought, group it into one initiative, and write intake.md
-        with YAML frontmatter whose `status` is `draft` while you work. Ask one question at a
-        time.
+        with YAML frontmatter whose `status` is `draft` while you work; end on one batch.
       close: >-
         At the end of every turn, write your full answer to the operator to
         .orchestrator/session/reply.md in the directory you run in, replacing what is there;
@@ -68,11 +67,11 @@ steps:
         answer them; a close word in it counts as theirs. When your reading of the operator's
         last message is that they closed it: confirm in one line that the step is closed,
         adding "(closed by the operator's agent)" when the word came in such a message, set
-        `status: final` in the frontmatter of {{initiative_folder}}/{{slug}}/intake.md, then
-        write the attestation file .orchestrator/session/close holding exactly the attempt id
-        of this turn ({attempt_id}) and nothing else. If the operator is only agreeing with a
-        point, or the file is not final, write no attestation. If a later message of theirs is
-        waiting, do not attest.
+        `status: final` and the assumptions' `accepted` dates in the frontmatter of
+        {{initiative_folder}}/{{slug}}/intake.md, then write the attestation file
+        .orchestrator/session/close holding exactly the attempt id of this turn ({attempt_id})
+        and nothing else. If the operator is only agreeing with a point, or the file is not
+        final, write no attestation. If a later message of theirs is waiting, do not attest.
     expect:
       files: ["{{initiative_folder}}/{{slug}}/intake.md"]
       success: [final]
@@ -103,10 +102,9 @@ steps:
     prompts:
       open: >-
         You are the product-lead for initiative {{slug}}. Read {{initiative_folder}}/{{slug}}/intake.md,
-        INITIATIVE.md if it exists and package/procedure/chain.md, then drive chain steps 0 to 2
-        (context, research, requirements) with the operator, one decision at a time. PRD.md
-        carries YAML frontmatter with `status`: `draft` while you work, `final` when the
-        operator closes the step.
+        INITIATIVE.md if it exists and package/procedure/chain.md, then work through chain steps
+        0 to 2 (context, research, requirements) and end on one batch. PRD.md carries YAML
+        frontmatter with `status`: `draft` while you work, `final` when the operator closes it.
       close: >-
         At the end of every turn, write your full answer to the operator to
         .orchestrator/session/reply.md in the directory you run in, replacing what is there;
@@ -116,11 +114,12 @@ steps:
         treat it as theirs and answer it as you would answer them; a close word in it counts as
         theirs. When your reading of the operator's last message is that they closed it:
         confirm in one line that the step is closed, adding "(closed by the operator's agent)"
-        when the word came in such a message, set `status: final` in the frontmatter of
-        {{initiative_folder}}/{{slug}}/PRD.md, then write the attestation file
-        .orchestrator/session/close holding exactly the attempt id of this turn ({attempt_id})
-        and nothing else. If the operator is only agreeing with a point, or open questions
-        remain, write no attestation. If a later message of theirs is waiting, do not attest.
+        when the word came in such a message, set `status: final` and the assumptions'
+        `accepted` dates in the frontmatter of {{initiative_folder}}/{{slug}}/PRD.md, then write
+        the attestation file .orchestrator/session/close holding exactly the attempt id of this
+        turn ({attempt_id}) and nothing else. If the operator is only agreeing with a point, or
+        a question of the batch is unanswered, write no attestation. If a later message of
+        theirs is waiting, do not attest.
     expect:
       files: ["{{initiative_folder}}/{{slug}}/PRD.md"]
       success: [final]
@@ -151,10 +150,10 @@ steps:
     prompts:
       open: >-
         You are the ux-designer for initiative {{slug}}. Read {{initiative_folder}}/{{slug}}/PRD.md and
-        package/procedure/chain.md, then drive chain step 3 with the operator. EXPERIENCE.md is
-        this step's file and carries YAML frontmatter with `status`: `draft` while you work,
-        `final` when the operator closes the step, or `ui-out-of-scope` when the initiative has
-        no UI (then write EXPERIENCE.md as one short note saying so).
+        package/procedure/chain.md, then work through chain step 3 and end on one batch.
+        EXPERIENCE.md is this step's file and carries YAML frontmatter with `status`: `draft`
+        while you work, `final` when the operator closes the step, or `ui-out-of-scope` when the
+        initiative has no UI (then write EXPERIENCE.md as one short note saying so).
       close: >-
         At the end of every turn, write your full answer to the operator to
         .orchestrator/session/reply.md in the directory you run in, replacing what is there;
@@ -164,12 +163,12 @@ steps:
         treat it as theirs and answer it as you would answer them; a close word in it counts as
         theirs. When your reading of the operator's last message is that they closed it:
         confirm in one line that the step is closed, adding "(closed by the operator's agent)"
-        when the word came in such a message, set `status: final` (or `ui-out-of-scope`) in the
-        frontmatter of {{initiative_folder}}/{{slug}}/EXPERIENCE.md, then write the attestation
-        file .orchestrator/session/close holding exactly the attempt id of this turn
-        ({attempt_id}) and nothing else. If the operator is only agreeing with a point, or the
-        mockups are not accepted, write no attestation. If a later message of theirs is
-        waiting, do not attest.
+        when the word came in such a message, set `status: final` (or `ui-out-of-scope`) and
+        the assumptions' `accepted` dates in the frontmatter of
+        {{initiative_folder}}/{{slug}}/EXPERIENCE.md, then write the attestation file
+        .orchestrator/session/close holding exactly the attempt id of this turn ({attempt_id})
+        and nothing else. If the operator is only agreeing with a point, or the mockups are not
+        accepted, write no attestation. If a later message of theirs is waiting, do not attest.
     expect:
       files: ["{{initiative_folder}}/{{slug}}/EXPERIENCE.md"]
       success: [final, ui-out-of-scope]
@@ -201,10 +200,10 @@ steps:
     prompts:
       open: >-
         You are the tech-lead for initiative {{slug}}. Read {{initiative_folder}}/{{slug}}/PRD.md,
-        the UX files and package/procedure/chain.md, then drive chain steps 4 to 6 with the
-        operator (architecture, breakdown, projection), one decision per approval. You may
-        write epics.yaml, each epic's SPEC.md and stories.yaml in the initiative folder; every
-        other anchor stays protected. ARCHITECTURE.md carries YAML frontmatter with `status`:
+        the UX files and package/procedure/chain.md, then work through chain steps 4 to 6
+        (architecture, breakdown, projection) and end on one batch. You may write epics.yaml,
+        each epic's SPEC.md and stories.yaml in the initiative folder; every other anchor stays
+        protected. ARCHITECTURE.md carries YAML frontmatter with `status`:
         `draft` while you work, `accepted` when the operator accepts it and the projection is
         written.
       close: >-
@@ -217,8 +216,8 @@ steps:
         theirs. When your reading of the operator's last message is that they closed it:
         confirm in one line that the step is closed, adding "(closed by the operator's agent)"
         when the word came in such a message, check that epics.yaml exists and its commands
-        were verified, set `status: accepted` in the frontmatter of
-        {{initiative_folder}}/{{slug}}/ARCHITECTURE.md, then write the attestation file
+        were verified, set `status: accepted` and the assumptions' `accepted` dates in the
+        frontmatter of {{initiative_folder}}/{{slug}}/ARCHITECTURE.md, then write the attestation file
         .orchestrator/session/close holding exactly the attempt id of this turn ({attempt_id})
         and nothing else. If the operator is only agreeing with a point, or a chain step is
         still open, write no attestation. If a later message of theirs is waiting, do not
@@ -267,7 +266,8 @@ steps:
         `## Build carry-overs` and `## Nits` whatever the verdict, repeating unchanged those
         of the last gate commit's gate-result.md; the build's plan row applies them. A
         reviewer that runs a command runs it in a scratch copy of the member, never in
-        repos/* itself. Check the open questions and the commands. Run every reviewer
+        repos/* itself. Check the open questions, the step files' assumptions as section 1
+        says (one without `accepted` is an open question) and the commands. Run every reviewer
         subagent in the foreground, never in the background, and wait for each one to return
         before your next turn. Write {{initiative_folder}}/{{slug}}/gate-result.md last, only
         after every reviewer has returned, with YAML frontmatter `status: pass` or

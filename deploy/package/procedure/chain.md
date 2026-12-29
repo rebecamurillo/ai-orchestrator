@@ -5,10 +5,10 @@ title: The chain, step by step
 # The chain, step by step
 
 The per-step contract behind `procedure/spec.md`. One section per step: the BMAD skill, what
-it reads, what it writes, the checks that must hold before the step is closed, and the human
-decision that closes it. The file formats are the instance guide page `spec-folder`; the
-endpoints are the guide page `api`. A step session runs inside the instance and reads a guide
-page as a file: `spec-folder` is `/app/guide/spec-folder.md`.
+it reads, what it writes, the checks that must hold before the step is closed, and what it
+puts in its conversation's batch. The file formats are the instance guide page
+`spec-folder`; the endpoints are the guide page `api`. A step session runs inside the
+instance and reads a guide page as a file: `spec-folder` is `/app/guide/spec-folder.md`.
 
 How the steps map onto the package's spec workflow (`templates/initiative-1-spec.yaml`):
 
@@ -40,6 +40,40 @@ counts as theirs. The one-line confirmation then records that their agent closed
 The rest is unchanged: without the attestation and the done word nothing closes, whoever sent
 the word.
 
+### One batch per conversation
+
+A conversation works through every chain step it covers on its own proposals, then ends on
+one numbered batch in two parts: **Questions**, each with your proposal, and **Decided for
+you — reply to change any**, each assumption with what you decided and why, data and
+contract assumptions first. A reply that accepts the batch ("ok", in any language) accepts
+every proposal and is the close word. A reply that answers or changes items and holds a close
+word closes once you have applied it, unless it raises a new question; otherwise apply it and
+present a batch of only what changed. A stop on a fact (a missing member, a Figma file named
+but unreachable) is reported at once and is not a question.
+
+### Decide and record
+
+Decide a point yourself and record it as an assumption only when all of these hold:
+
+- it is not product direction: who the product is for, what they get, what is in or out of
+  scope, a business rule, wording a user reads as a promise, or the layout of a new screen;
+- it adds no spend: no paid service, plan, licence or model;
+- it removes nothing that exists: no data, feature, public field, endpoint or event, or
+  visible behaviour;
+- you can write in one sentence how a later story undoes it, without moving data.
+
+Anything else is a question with your proposal. A point that a repository file, an
+`AGENTS.md` or an earlier decision already answers is neither: cite it. Unsure → ask.
+
+An assumption lives in the frontmatter of the step file that decided it (`intake.md`,
+`PRD.md`, `EXPERIENCE.md`, `ARCHITECTURE.md`) as `assumptions: [{id, decided, why,
+reversible, accepted}]`: `reversible` is the one sentence that undoes it; `accepted` is the
+date you stamp on each assumption a batch listed when the operator's close word answers that
+batch. An assumption the operator changes is no longer one: record their answer as a
+`decisions` row. Never write an assumption in `SPEC.md` (the build's per-epic gate blocks on
+it) or in `INITIATIVE.md`; what a story needs from one is written into the story as a plain
+requirement. Later steps and the gate read an accepted assumption as a binding decision.
+
 ### `INITIATIVE.md` in the instance
 
 `INITIATIVE.md` is the state file, and every step keeps it current: it is not a protected
@@ -52,8 +86,8 @@ closes, its persona:
 - sets `phase` to the chain step it reached;
 - removes from `open_questions` each question this step answered, and only those: the
   answer is recorded with the question's id and a date in the step's own file (`PRD.md`,
-  `EXPERIENCE.md`, `ARCHITECTURE.md`) or as a `decisions` row, and it is the operator's answer
-  or a verified fact, never a default chosen for them;
+  `EXPERIENCE.md`, `ARCHITECTURE.md`) or as a `decisions` row, and it is the operator's answer,
+  a verified fact, or an assumption § Decide and record allows;
 - adds what it could not close.
 
 A step reopened by a gate `fail` does the same before it closes again. The gate does not
@@ -101,7 +135,10 @@ and the BMAD-version comparison.
 - Where the harness supports subagents: one recon subagent per submodule, each returning a
   section; the lead merges them.
 
-**Closes on:** the operator confirming the member list, the workdirs and the version verdict.
+**Asks nothing.** The members and workdirs come from the hub (its `repos/*` submodules and any
+member list its `AGENTS.md` names, such as `repos.yaml`) and the members' `AGENTS.md`. A
+member a later epic needs that is missing is a stop. The batch states the hub's BMAD version
+as a fact; a difference from the instance's that the operator names is a stop.
 
 ---
 
@@ -125,8 +162,8 @@ requirements are step 2.
   the returned report — that is a legitimate branch, not a failure to research.
 - Research fans out over subagents where supported; the synthesis stays with the lead.
 
-**Closes on:** the operator agreeing the idea is clear enough to write requirements for — or
-dropping it. A dropped idea is recorded with `phase: 1-intake` and the reason in `decisions`;
+**In the batch:** whether the idea is clear enough to write requirements for, or is dropped.
+A dropped idea is recorded with `phase: 1-intake` and the reason in `decisions`;
 the operator then cancels the initiative.
 
 ---
@@ -145,9 +182,9 @@ criteria, non-functional constraints.
 - Every requirement is observable. "Fast" is not a requirement; a number is.
 - Out-of-scope is stated explicitly. The spec-gate step blocks a Run on a story that
   implements something the SPEC puts out of scope, so the boundary has to exist here.
-- Anything the operator did not decide goes to `open_questions`, not to a default you chose.
 
-**Closes on:** the operator signing off users, business rules, scope and acceptance.
+**In the batch:** users, business rules, scope and acceptance, as questions: they are product
+direction.
 
 ---
 
@@ -173,7 +210,8 @@ id it serves (`mockups/{story_id}-*.html`).
   `description`. A dispatched agent sees the repository and the project context only.
 - The mockups are committed. An attachment in a chat does not reach the agent.
 
-**Closes on:** the operator accepting the mockups, or declaring UI out of scope.
+**In the batch:** the mockups of every new screen, as questions, or UI out of scope. A UX
+detail on an existing screen may be an assumption.
 
 ---
 
@@ -195,7 +233,7 @@ decisions with their trade-offs, and what is deliberately left open.
   operator, not to resolve silently.
 - Validate it (the skill's own validation mode) before closing.
 
-**Closes on:** the operator accepting the invariants and the trade-offs.
+**In the batch:** the invariants and the trade-offs.
 
 ---
 
@@ -217,7 +255,7 @@ ends up dispatched as a contract.
 - Every story is independently verifiable by a command that exists.
 - Story ids are planned to be unique and prefix-free across the epic.
 
-**Closes on:** the operator accepting the epic boundaries and the story list.
+**In the batch:** the epic boundaries and the story list.
 
 ---
 
@@ -341,8 +379,7 @@ section 5:
 5. Each story of the first epic proves itself with its own acceptance criteria: no epic
    `test` row runs after it.
 
-**Closes on:** every command green and recorded, and the operator seeing the epic/story list
-in its final shape.
+**In the batch:** every command green and recorded, and the epic/story list in its final shape.
 
 ---
 
@@ -364,7 +401,8 @@ round. Otherwise the newest one is the *last gate commit*, and its `gate-result.
 the last round named. Everything here reads the local branch; a gate session cannot fetch and
 does not need to.
 
-**First round: full review.** `bmad-review` over every `SPEC.md` and `stories.yaml`. At least
+**First round: full review.** `bmad-review` over every `SPEC.md` and `stories.yaml`, and every
+`assumptions:` entry of the step files (§ Decide and record). At least
 the adversarial, edge-case and verification-gap lenses; one subagent per lens where
 supported.
 
@@ -374,7 +412,8 @@ supported.
    decision. An unclosed defect keeps its class.
 2. *Diff review* (one subagent, all lenses): only the changed hunks of that diff, plus any
    other place in the projected files that names an identifier the diff added, renamed or
-   removed (a story id, field, key, endpoint, event or command).
+   removed (a story id, field, key, endpoint, event or command). An assumption's
+   conditions are reviewed again only when the diff adds or changes it.
 3. A later round fails only on a defect the last round named that is still open in a
    blocking class, or on a finding in a blocking class inside the diff review's scope. A
    finding in a blocking class outside that scope is a *late finding* (section 6).
@@ -389,7 +428,10 @@ supported.
 - a command in `epics.yaml` without a green `commands_verified` record (a
   `verified_in: scratch` record counts; the first epic of a member with nothing to run yet
   carries no command and is not a defect, step 6);
-- an open question, `TBD` or placeholder left in a projected file.
+- an open question, `TBD` or placeholder left in a projected file;
+- an assumption without `accepted` (it counts as an open question, in every round), one that
+  records a point the operator must decide (§ Decide and record), or one that contradicts a
+  spec file.
 
 Every other finding that changes behaviour or could mislead a build agent (ordering,
 misleading wording, an edge case inside one epic, test choice, which assertions an existing
@@ -465,9 +507,9 @@ in `epics.yaml`. The missing `INITIATIVE.md` entries are then not a gate defect.
 
 PASS requires all of: zero `fail` lines; `rows[]` the intended shape; every command
 verified green; no defect that fails the round (section 1); `open_questions: []`;
-`start_allowed` true. Carry-overs and nits never block. When preflight could not run (no instance
-token, see section 2), the preflight conditions are replaced by the template-file check of
-section 2.
+`start_allowed` true. Carry-overs and nits never block; an accepted assumption is resolved.
+When preflight could not run (no instance token, see section 2), the preflight conditions are
+replaced by the template-file check of section 2.
 
 **Round limit.** When the three rounds before this one failed (counting only rounds after
 the last `gate-result.md` that quotes an operator decision) and this round would fail too, do
