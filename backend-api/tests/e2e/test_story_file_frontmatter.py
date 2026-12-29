@@ -148,9 +148,12 @@ def test_preflight_forbids_the_start_with_a_fail_line_naming_the_story_file(
     assert body["plan_error"]["reason"] == REASON, body
     assert STORY_PATH in body["plan_error"]["item"], body
     assert "line 4" in body["plan_error"]["item"], body
-    failing = [line for line in body["lines"] if line["status"] == "fail"]
-    assert [line["code"] for line in failing if line["code"] == CODE] == [CODE], body["lines"]
-    assert any(STORY_PATH in line["text"] for line in failing if line["code"] == CODE), failing
+    coded = [line for line in body["lines"] if line["status"] == "fail" and line["code"] == CODE]
+    # A list-file finding is shown on its list's line and on `what will run`.
+    checks = {line["check"] for line in coded}
+    assert "what will run" in checks, body["lines"]
+    assert checks <= {"stories.yaml", "what will run"}, body["lines"]
+    assert any(STORY_PATH in line["text"] for line in coded), coded
     assert body["rows"] is None, body
 
 
