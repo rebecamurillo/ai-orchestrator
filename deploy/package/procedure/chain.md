@@ -63,8 +63,7 @@ empty `open_questions` itself.
 
 A step reopened by a gate `fail` changes what the gate named, and nothing else:
 
-- A build carry-over is copied into the story it names as `gate-result.md` writes it, not
-  rewritten.
+- Build carry-overs and nits are left alone: they reach the build through `gate-result.md`.
 - A statement the gate found false is corrected or deleted.
 - A command is added only when the gate's text names one.
 - Nothing outside the named defects changes. Every other edit is new text for the next
@@ -376,10 +375,11 @@ supported.
 2. *Diff review* (one subagent, all lenses): only the changed hunks of that diff, plus any
    other place in the projected files that names an identifier the diff added, renamed or
    removed (a story id, field, key, endpoint, event or command).
-3. A finding in text the diff did not touch is recorded under **Build carry-overs** (below)
-   and never blocks in a later round, unless it falls in a blocking class.
+3. A later round fails only on a defect the last round named that is still open in a
+   blocking class, or on a finding in a blocking class inside the diff review's scope. A
+   finding in a blocking class outside that scope is a *late finding* (section 6).
 
-**Blocking classes.** Only these block the gate, in any round:
+**Blocking classes.** Only these block the gate:
 - data loss or corruption;
 - a wrong or missing contract between epics or members (a field, key, endpoint or event one
   side writes and the other reads differently, or a value with no stated source);
@@ -396,22 +396,15 @@ misleading wording, an edge case inside one epic, test choice, which assertions 
 test keeps) is a **build carry-over**: `gate-result.md` lists it under `## Build carry-overs`
 with the story id, one numbered acceptance criterion and the name of the test that proves
 it, written as the complete text to paste into the story. A command in that text is one the
-gate ran first. A carry-over that is already in that story's `stories.yaml` entry is done.
-Carry-overs not yet in `stories.yaml` make the verdict `fail` with `owners: [tech]`, and the
-tech step copies them into the named stories verbatim (*A round reopened by the gate*); the
-next round's closure check confirms that, and nothing else about them. The exception is a
-carry-over round (below), which names no new carry-over.
+gate ran first.
 
 A finding that changes no behaviour and misleads no build agent is a **nit**: it goes under
-`## Nits` in `gate-result.md` with its story id, for the build story's own review. Nits
-never fail a round.
+`## Nits` in `gate-result.md` with its story id, for the build story's own review.
 
-**A carry-over round ends the loop.** When the last round named **no blocking defect**, this
-round exists only to confirm that its carry-overs landed. Run the closure check. Run the
-diff review **for the blocking classes only**. Every other finding in the diff goes under
-`## Nits` in `gate-result.md` with its story id: it does not fail the round, opens no new
-round, and is for the build story's own review. So a spec with no blocking defect passes at
-most one round after the round that said so.
+Carry-overs and nits never fail a round, and no step copies them into `stories.yaml`:
+`gate-result.md` is how they reach the build, whose `plan` row applies to each story what
+that file lists under the story's id. Each round's `gate-result.md` repeats, unchanged, the
+carry-overs and nits of the last gate commit's file, so the file that passes lists them all.
 
 A reviewer that runs a command runs it in a scratch copy of the member, never in
 `repos/*` itself.
@@ -471,8 +464,8 @@ in `epics.yaml`. The missing `INITIATIVE.md` entries are then not a gate defect.
 ### 6. Verdict
 
 PASS requires all of: zero `fail` lines; `rows[]` the intended shape; every command
-verified green; no finding in a blocking class; every build carry-over present in its
-story (nits are not carry-overs and never block); `open_questions: []`; `start_allowed` true. When preflight could not run (no instance
+verified green; no defect that fails the round (section 1); `open_questions: []`;
+`start_allowed` true. Carry-overs and nits never block. When preflight could not run (no instance
 token, see section 2), the preflight conditions are replaced by the template-file check of
 section 2.
 
@@ -488,6 +481,13 @@ what the build agent will do without it. The Run parks for the operator. Their a
 to this step: quote it with its date in `gate-result.md` and write the verdict it gives
 (`pass`, or `fail` with the owners). Only the operator's answer decides; an agent never picks
 a choice on its own.
+
+**Late finding.** A later round's late finding (section 1) never fails the round. When the
+round would otherwise pass, write `status: blocked` with each late finding, its class and its
+story at the top of the body, and two choices for the operator: **fail** with the owners (the
+fix is the next round's diff) or **pass** with the finding as a carry-over. When the round
+fails anyway, list the late findings as defects of their owners, so the next round reviews
+their fix as its diff. The operator's answer comes back as for the round limit.
 
 **Operator waiver.** A `decisions` row in `INITIATIVE.md` dated and attributed to the operator
 may waive one named area: findings in that area that are each recorded as a numbered
