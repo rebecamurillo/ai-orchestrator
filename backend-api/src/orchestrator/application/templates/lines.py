@@ -158,6 +158,8 @@ class LoadedYaml:
 
     root: LinedMap | None
     line: int
+    #: `False` only when the text did not load as YAML at all; a loaded non-mapping is `True`.
+    loaded: bool = True
 
 
 def _error_line(error: yaml.YAMLError) -> int:
@@ -183,9 +185,9 @@ def load_with_lines(text: str) -> LoadedYaml:
         # `LineLoader` subclasses `SafeLoader`: no arbitrary object is ever constructed.
         document = yaml.load(text, Loader=LineLoader)
     except yaml.YAMLError as error:
-        return LoadedYaml(None, _error_line(error))
+        return LoadedYaml(None, _error_line(error), loaded=False)
     except Exception:
-        return LoadedYaml(None, FIRST_LINE)
+        return LoadedYaml(None, FIRST_LINE, loaded=False)
     if isinstance(document, LinedMap):
         return LoadedYaml(document, document.line)
     return LoadedYaml(None, FIRST_LINE)

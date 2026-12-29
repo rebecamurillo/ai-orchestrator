@@ -167,6 +167,10 @@ EXPLANATIONS: Mapping[str, str] = {
     p.AMBIGUOUS_STORY_FILE: (
         'Two files match one story\'s `{id}-*.md`, so "is it done" has two answers.'
     ),
+    p.STORY_FILE_FRONTMATTER_UNPARSABLE: (
+        "A story's file opens and closes its frontmatter fence, but the YAML inside does not "
+        'load, so "is it done" has no answer; the finding names the line loading stopped at.'
+    ),
     p.ONLY_NOT_IN_LIST: "The `only:` id on a `for_each` loop matches no entry in the list file.",
     p.CALLEE_NOT_RESOLVED: (
         "A `uses: template` step names a version the resolved tree does not hold."
