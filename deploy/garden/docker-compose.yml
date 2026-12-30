@@ -34,7 +34,7 @@
 
 services:
   garden:
-    image: ghcr.io/rebecamurillo/ai-orchestrator/dashboard:1.0.0-beta.16
+    image: ghcr.io/rebecamurillo/ai-orchestrator/dashboard:1.0.0-beta.17
     # `.env` is required: a Garden that silently started without its secrets would be
     # misconfigured rather than refused. It carries GARDEN_POLL_SECONDS and
     # GARDEN_PUBLIC_ORIGIN to the server; compose does not interpolate env_file values.
