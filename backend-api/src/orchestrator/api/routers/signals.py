@@ -76,10 +76,22 @@ GET_REFUSALS = {404: NOT_FOUND_RESPONSE, HTTP_UNPROCESSABLE_CONTENT: BAD_ID_RESP
     summary="Signal a Run: cancel, retry, or continue",
     responses=POST_REFUSALS,
 )
-def post_signal(run_id: UUID, payload: SignalIn, ports: EffectPorts) -> RunSummaryOut:
+def post_signal(
+    run_id: UUID, payload: SignalIn, ports: EffectPorts, read: ReadPorts
+) -> RunSummaryOut:
     """Validate against AD-13, refuse a kind this epic does not apply yet, then apply it."""
     outcome = handle_signal(ports, run_id, payload.as_signal())
-    return RunSummaryOut.of(outcome.run)
+    # Mapped as `GET /runs/{run_id}` maps it, from rows read after the signal committed: a
+    # signal that leaves the Run on a stop must admit what a read made right after lists
+    # (issue #107).
+    rows = run_rows(read, outcome.run)
+    park_row = park_row_in(outcome.run, rows)
+    return RunSummaryOut.of(
+        outcome.run,
+        park_row_kind=park_row.kind if park_row is not None else None,
+        park_row_status=park_row.status if park_row is not None else None,
+        rows=rows,
+    )
 
 
 @router.get(
