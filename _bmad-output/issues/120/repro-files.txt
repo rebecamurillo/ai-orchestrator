@@ -1,1 +1,0 @@
-backend-api/tests/unit/application/test_anchors_outside_a_loop.py

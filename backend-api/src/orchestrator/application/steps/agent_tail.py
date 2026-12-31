@@ -266,13 +266,15 @@ def protected(ctx: StepContext, attempt: Attempt, hidden: str) -> StepResult | N
     `hidden` (O-6) extends the reason only; the payload `hits` stay what `continue` compares.
     """
     environment = require_env(ctx)
-    allowed = (*environment.accepted_paths, *protected_paths.declared(ctx.row.with_resolved))
     changes = agent_workdir.changes(ctx, attempt)
     rule = ctx.ports.protected_paths
     if isinstance(rule, protected_paths.FrameAnchors) and rule.interactive:
-        # R1: a conversation's `writes` covers its own turns and the commit after, never an agent
-        hits = protected_paths.check_interactive(changes, environment.anchors, allowed, ())
+        # R1: only a conversation's `writes` exempts anything here, never this agent row's
+        hits = protected_paths.check_interactive(
+            changes, environment.anchors, environment.accepted_paths, ()
+        )
     else:
+        allowed = (*environment.accepted_paths, *protected_paths.declared(ctx.row.with_resolved))
         hits = protected_paths.check(changes, environment.anchors, allowed)
     if not hits:
         return None

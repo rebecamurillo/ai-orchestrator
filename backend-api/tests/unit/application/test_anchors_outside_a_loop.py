@@ -401,3 +401,92 @@ def test_an_interactive_commit_ignores_an_agent_rows_writes(recording: Recording
 
     assert result.status == "error"
     assert_parked(result, f"{FOLDER}/{SLUG}/epics.yaml")
+
+
+# ── cases 11 to 14: review of issue #120 (2026-12-31) ───────────────────────
+
+LOOP_PLAN: tuple[tuple[str, str], ...] = (
+    ("checkout", "git.worktree"),
+    ("stories[0].dev", "agent"),
+    ("stories[0].commit", "git.commit"),
+)
+
+
+def test_an_interactive_agent_that_declares_writes_still_parks_on_the_file_it_wrote(
+    recording: Recording,
+) -> None:
+    """Issue #120, 2026-12-31: R1 stays — an `agent` row's own `writes` exempts nothing."""
+    world = a_run(
+        SPEC_PLAN,
+        {"talk": "done"},
+        {**TALK, "gate": {"writes": ["AGENTS.md"]}},
+        "gate",
+        **INTERACTIVE,
+    )
+
+    result = tail_on(recording, world, "gate", " M AGENTS.md\n", an_environment(spec_folder=None))
+
+    assert_parked(result, "AGENTS.md")
+
+
+def test_an_in_loop_commit_lets_through_what_the_agent_before_it_declared(
+    recording: Recording,
+) -> None:
+    """Issue #120, 2026-12-31: the exemption holds for every `git.commit` row of the auto lane."""
+    declared = {"stories[0].dev": {"writes": ["AGENTS.md"]}}
+
+    done = commit_on(
+        recording,
+        LOOP_PLAN,
+        {**DONE, "stories[0].dev": "done"},
+        declared,
+        "stories[0].commit",
+        porcelain="?? AGENTS.md\n",
+    )
+    parked = commit_on(
+        recording,
+        LOOP_PLAN,
+        {**DONE, "stories[0].dev": "done"},
+        declared,
+        "stories[0].commit",
+        porcelain=f"?? AGENTS.md\n?? {SPEC_FOLDER}/SPEC.md\n",
+    )
+
+    assert done.status == "done"
+    assert parked.status == "error"
+    assert_parked(parked, f"{SPEC_FOLDER}/SPEC.md")
+
+
+@pytest.mark.parametrize("lent_by", ["skipped", "planned"])
+def test_a_declaring_agent_row_that_did_not_run_lends_nothing_to_the_commit(
+    recording: Recording, lent_by: StepStatus
+) -> None:
+    """Issue #120, 2026-12-31: only an agent row that ran gives its `writes` to the commit."""
+    result = commit_on(
+        recording,
+        AUTO_PLAN,
+        {**DONE, "context": lent_by},
+        WRITES_AGENTS,
+        "commit",
+        porcelain="?? AGENTS.md\n",
+    )
+
+    assert result.status == "error"
+    assert_parked(result, "AGENTS.md")
+
+
+def test_a_rename_to_a_declared_path_still_parks_on_the_anchor_it_left(
+    recording: Recording,
+) -> None:
+    """Issue #120, 2026-12-31: declaring the new path does not clear the old, anchor path."""
+    result = commit_on(
+        recording,
+        AUTO_PLAN,
+        {**DONE, "context": "done"},
+        {"context": {"writes": ["docs/notes.md"]}},
+        "commit",
+        porcelain="R  AGENTS.md -> docs/notes.md\n",
+    )
+
+    assert result.status == "error"
+    assert_parked(result, "AGENTS.md")

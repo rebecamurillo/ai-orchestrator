@@ -2,10 +2,11 @@
 
 `domain/ports/protected_paths.py` declared the *seam* in Epic 4 — `git.commit` already
 routes a hit to `status: error, park: protected_path` — and said the rule itself belongs
-here, because it needs a Story frame's first attempt and its frozen test set to say anything
-at all. This is that rule, and it is pure: `build` composes the anchor set out of the folders
-a Run names, `uncommitted` reads `git status --porcelain`, and `check` subtracts the
-Operator's accepted files and reports what is left.
+here, because it needs the anchor set and the agent ranges of the row's frame (or of the Run,
+outside any frame) to say anything at all. This is that rule, and it is pure: `build`
+composes the anchor set out of the folders a Run names, `uncommitted` reads
+`git status --porcelain`, and `check` subtracts the Operator's accepted files and reports
+what is left.
 
 **Why `AGENTS.md` is not in the set.** AD-17 protects *every* `AGENTS.md`, and "creating one
 is a hit" — a path that does not exist yet cannot be enumerated, so the rule asks about the
@@ -217,7 +218,8 @@ def check_interactive(
 
 @dataclass(frozen=True)
 class FrameAnchors:
-    """One Story frame's anchors and agent ranges, as `StepPorts.protected_paths` (AD-17).
+    """The anchors and agent ranges of one row's frame, or of the Run for a row outside any
+    frame, as `StepPorts.protected_paths` (AD-17).
 
     The `ProtectedPaths` the walker binds per row. `check` keeps the protocol's path-only
     signature — `tests/unit/test_run_environment.py` fixes the member set — and supplies
