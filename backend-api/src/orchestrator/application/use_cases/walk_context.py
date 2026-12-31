@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import replace
+from itertools import takewhile
 from uuid import UUID
 
 from orchestrator.application.rules.consult import delivers, diagnosis
@@ -45,11 +46,17 @@ from orchestrator.domain.entities.gate_record import GateRecord
 from orchestrator.domain.entities.run import Run
 from orchestrator.domain.entities.step_run import StepRun
 from orchestrator.domain.errors import NotFound
-from orchestrator.domain.statuses import GateEvent
+from orchestrator.domain.statuses import RUN_EVENTS, SIGNAL_KINDS, GateEvent
 
 #: How much of a failed `verify` row's log the Story file is handed back (FR-10). Enough to
 #: show what failed, bounded so a prepare commit never carries a whole build log.
 VERIFY_LOG_LINES = 200
+
+#: The stop a Run with under a cent left takes, and the signal that answers it (AD-13).
+BUDGET_STOP: GateEvent = "budget"
+BUDGET_RAISE: GateEvent = "budget_raise"
+#: The records that resume a parked row: a signal that is also a Run event (AD-8).
+RESUMING: frozenset[str] = frozenset(SIGNAL_KINDS) & frozenset(RUN_EVENTS)
 
 
 def context(
@@ -179,8 +186,38 @@ def _resume_signal(
     if resume_event is not None:
         records = writers.records.list_for_run(row.run_id)
         found = next((line for line in reversed(records) if line.event == resume_event), None)
+        if found is not None:
+            found = _through_unstarted_stops(records, found, row, attempts)
         if found is not None and not resumed_a_pause(records, found):
             return found
     if not row.consults:
         return None
     return delivers(row, attempts, writers.records.list_for_run(row.run_id))
+
+
+def _through_unstarted_stops(
+    records: list[GateRecord], found: GateRecord, row: StepRun, attempts: list[Attempt]
+) -> GateRecord:
+    """A raise over the `budget` stop `agent_env.spent` took before an attempt started hands
+    the row the signal that had resumed that attempt — the Operator's answer — as if the stop
+    had not happened (issue #97). A raise over a stop after a dispatch stays the raise."""
+    earlier = agent_attempts(attempts[:-1])
+    while found.event == BUDGET_RAISE and earlier and earlier[-1].start_sha is None:
+        kept = _resumed_before(records, found, row.path, earlier.pop().n)
+        if kept is None:
+            break
+        found = kept
+    return found
+
+
+def _resumed_before(
+    records: list[GateRecord], raised: GateRecord, path: str, n: int
+) -> GateRecord | None:
+    """The signal recorded on this row right before attempt `n`'s own `budget` stop."""
+    before = list(takewhile(lambda line: line.id != raised.id, records))
+    for index in range(len(before) - 1, 0, -1):
+        stop = before[index]
+        if stop.event == BUDGET_STOP and stop.path == path and stop.attempt_n == n:
+            signal = before[index - 1]
+            return signal if signal.path == path and signal.event in RESUMING else None
+    return None

@@ -185,7 +185,8 @@ def read_turn(ports: TurnPorts, attempt_id: UUID) -> Turn | None:
 
 
 def run_turn(ports: TurnPorts, attempt_id: UUID) -> Held | None:
-    """`session_turn`: dispatch a queued turn; interrupt one a crash left running.
+    """`session_turn`: dispatch a queued turn; interrupt one a crash left running; close
+    one whose Run has under a cent left (issue #97) `no remaining budget`, undispatched.
 
     `HELD` while the instance is held: nothing is written and the step asks again."""
     turn = read_turn(ports, attempt_id)
@@ -203,8 +204,7 @@ def run_turn(ports: TurnPorts, attempt_id: UUID) -> Held | None:
         held = hold_active(ports.writers.holds, ports.writers.clock.now())
     if held:
         return HELD
-    if not session.session_open(turn.run):
-        session_dispatch.record(ctx, status="error", output_ref=SESSION_CLOSED)
+    if _refused(ports, turn):
         return None
     try:
         session_dispatch.dispatch(turn)
@@ -212,6 +212,21 @@ def run_turn(ports: TurnPorts, attempt_id: UUID) -> Held | None:
         log.exception(TURN_FAILED, run_id=str(turn.run.id), attempt=ctx.attempt.n)
         session_dispatch.record(ctx, status="error", output_ref=_raised(error))
     return None
+
+
+def _refused(ports: TurnPorts, turn: Turn) -> bool:
+    """A queued turn the Run no longer takes: its session closed, or under a cent is left."""
+    ctx = turn.ctx
+    if not session.session_open(turn.run):
+        session_dispatch.record(ctx, status="error", output_ref=SESSION_CLOSED)
+        return True
+    if budget.exhausted(turn.run):
+        # queued while a cent or more was left, and an earlier turn spent it since: closed
+        # with the enqueue refusal's words, never run, so `session_commit` bills nothing and
+        # reads no other turn's reply (issue #97)
+        close_turn(ports.writers, ctx.attempt, NO_BUDGET)
+        return True
+    return False
 
 
 def commit_turn(ports: TurnPorts, attempt_id: UUID) -> None:
