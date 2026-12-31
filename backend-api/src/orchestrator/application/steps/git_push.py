@@ -181,7 +181,7 @@ def _anchor_check(ctx: StepContext, git: Git, worktree: Path, branch: str) -> St
     head = git.head_sha(worktree)
     ours = {c.path: git.read_file(worktree, head, c.path) if head else None for c in checked}
     theirs = {c.path: git.read_file(worktree, source, c.path) for c in checked}
-    hits = push_anchors.hits(checked, ours, theirs, env.accepted_paths)
+    hits = push_anchors.hits(checked, ours, theirs, env.accepted_for(ctx.row.frame))
     if not hits:
         return None
     reason = PROTECTED.format(paths=PATH_SEPARATOR.join(hit.path for hit in hits))

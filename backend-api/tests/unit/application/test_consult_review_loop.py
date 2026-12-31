@@ -108,7 +108,9 @@ def test_an_accepted_edit_finishes_the_row_without_a_protected_path_stop() -> No
     assert "protected_path" not in world.events()
     assert len(loop.harness.called("start")) == SENIOR_START
     assert loop.harness.called("resume") == []
-    assert world.stored_run().accepted_paths == ("tests/a.py",)
+    # issue #2 (Operator triage 2026-12-25 and 2026-12-31): accepted for the row's frame only
+    assert world.stored_run().frame_accepts == {"stories[0]": ("tests/a.py",)}
+    assert world.stored_run().accepted_paths == ()
     accept = GateRecordOut.of(world.records()[1])
     assert (accept.event, accept.actor, accept.path) == ("senior_accept", "senior", BUILD)
     assert "tests/a.py" in accept.text
@@ -150,7 +152,9 @@ def test_an_escalation_parks_with_the_hits_and_the_operators_continue_resumes() 
     )
     assert loop.turn("continue") == "done"
     assert len(loop.harness.called("start")) == SENIOR_START
-    assert world.stored_run().accepted_paths == ("tests/a.py",)
+    # issue #2 (Operator triage 2026-12-25 and 2026-12-31): accepted for the row's frame only
+    assert world.stored_run().frame_accepts == {"stories[0]": ("tests/a.py",)}
+    assert world.stored_run().accepted_paths == ()
 
 
 def test_an_attempt_after_the_re_check_dispatches_and_the_accept_is_not_re_applied() -> None:

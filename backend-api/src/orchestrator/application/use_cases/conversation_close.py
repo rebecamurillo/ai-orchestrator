@@ -21,8 +21,8 @@ from orchestrator.domain.ports.git import Git
 def close_hits(
     git: Git, run: Run, rows: Sequence[StepRun], row: StepRun, attempts: Sequence[Attempt]
 ) -> tuple[str, ...]:
-    """The paths `session_end` would list for this session, minus `run.accepted_paths` and
-    what the row's `writes` declare inside the initiative folder."""
+    """The paths `session_end` would list for this session, minus the accepts of the row's
+    scope and what the row's `writes` declare inside the initiative folder."""
     changes = session_checks.session_changes(git, run, row, attempts)
     allowed = protected_paths.folder_patterns(
         protected_paths.declared(row.with_resolved),
@@ -30,6 +30,10 @@ def close_hits(
         str(run.inputs.get(SLUG_INPUT) or ""),
     )
     hits = protected_paths.check_interactive(
-        changes, session_checks.run_anchors(run, rows), run.accepted_paths, allowed
+        changes, session_checks.run_anchors(run, rows), _accepted(run, row), allowed
     )
     return tuple(hit.path for hit in hits)
+
+
+def _accepted(run: Run, row: StepRun) -> tuple[str, ...]:
+    return protected_paths.accepted_for(run.accepted_paths, run.frame_accepts, row.frame)

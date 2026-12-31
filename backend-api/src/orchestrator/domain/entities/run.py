@@ -83,9 +83,14 @@ class Run(BaseModel):
     #: A `pause` is waiting for the row now executing to end (AD-13). `set_run` clears it on
     #: any write that leaves `running`.
     pause_requested: bool = False
-    #: Files a `continue` on `protected_path` accepted; every later check in the same story
-    #: frame excludes them (AD-9).
+    #: Files accepted before issue #2 (2026-12-31), read as Run-wide by every check. Nothing
+    #: appends to it any more; `frame_accepts` holds every accept since.
     accepted_paths: tuple[str, ...] = ()
+    #: Files a `continue` on `protected_path`, or the senior, accepted, by the scope of the row
+    #: the accept answered: its `frame`, or `""` outside any loop. A check excludes its own
+    #: row's scope, plus the scopes nested under it when it re-reads their diffs (AD-17, "in
+    #: the same story frame"; issue #2).
+    frame_accepts: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     #: Answers the Operator marked standing, oldest first (issue #99). `signal_run` is the
     #: only writer: an `answer` with `payload.standing` appends, `revoke_rule` removes.
     standing_rules: tuple[StandingRule, ...] = ()

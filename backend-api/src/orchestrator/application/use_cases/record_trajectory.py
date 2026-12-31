@@ -26,6 +26,7 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import UUID
 
+from orchestrator.application.rules import protected_paths
 from orchestrator.application.rules.frames import in_frame, rows_in_frame
 from orchestrator.application.steps import AGENT_KIND, COMMIT_KIND, SHELL_KIND
 from orchestrator.application.steps.git_commit import NO_CHANGES
@@ -202,7 +203,10 @@ def _gate_results(  # noqa: PLR0913, PLR0917 — the frame's three rows plus its
         build=build_row.gate,
         verify=verify_row.status,
         commit_guard=guard,
-        protected_paths=ProtectedPathsResult(hits=hits, accepted=run.accepted_paths),
+        protected_paths=ProtectedPathsResult(
+            hits=hits,
+            accepted=protected_paths.accepted_for(run.accepted_paths, run.frame_accepts, frame),
+        ),
     )
 
 

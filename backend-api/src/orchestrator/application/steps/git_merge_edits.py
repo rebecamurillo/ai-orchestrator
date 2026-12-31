@@ -5,7 +5,7 @@ on, a path is the agent's edit when its worktree content differs from both HEAD'
 MERGE_HEAD's version, or it is new in neither. Paths equal to MERGE_HEAD's version are what
 the merged branch brings and are not hits. An edit to an anchor or an existing test file
 parks `protected_path` with those hits, and the Operator's `continue` naming them lets them
-stand through `run.accepted_paths`.
+stand through the accepts of the row's scope (`run.frame_accepts`).
 
 Unmerged paths are not read: their markers are git's, and a `continue` re-parks
 `merge_conflict` on them. A `retry` that answers this module's own park re-runs whole, since
@@ -51,7 +51,7 @@ def protected(ctx: StepContext, worktree: Path) -> StepResult | None:
         if edit.kind != "added" and _is_test(edit.path, environment.test_globs)
     }
     hits = protected_paths.check_interactive(
-        edits, environment.anchors | existing_tests, environment.accepted_paths, ()
+        edits, environment.anchors | existing_tests, environment.accepted_for(ctx.row.frame), ()
     )
     if not hits:
         return None

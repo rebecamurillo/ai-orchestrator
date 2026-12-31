@@ -30,8 +30,8 @@ def re_check(ctx: StepContext) -> StepResult | None:
     in the worktree — re-dispatching would ask the harness to do it again, and would put a
     WIP commit and a prepare commit in front of a range the check is about to read. What is
     left is the check and the routing, over the *previous* attempt's own two SHAs, with
-    `run.accepted_paths` — which `signal_run` or `apply_consult` has already extended —
-    excluded.
+    the accepts of the row's frame — which `signal_run` or `apply_consult` has already
+    extended — excluded.
 
     The discriminator is `StepContext` alone, as AD-9 requires: the event plus a payload that
     carries files. A `continue` on a `checkpoint` park carries none, and a row whose first

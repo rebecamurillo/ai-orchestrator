@@ -1,5 +1,6 @@
 """The senior's acceptance, through `apply_step_result` (story 1-5, spine AD-8/AD-17/AD-22,
-2026-11-02): an answer naming files extends `run.accepted_paths` without duplicates and
+2026-11-02): an answer naming files extends `run.frame_accepts` under the row's frame
+without duplicates (issue #2, 2026-12-31; the pre-fix `run.accepted_paths` is left as it is) and
 records one `senior_accept` (actor `senior`) before its `senior_answer`, in the same unit of
 work. Nothing is accepted when the result carries a park."""
 
@@ -9,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from orchestrator.application.rules.protected_paths import all_accepted
 from orchestrator.application.use_cases.apply_consult import apply_consult
 from orchestrator.domain.values import Consult, Park, StepResult
 from tests.unit.application.test_consult_apply import (
@@ -56,7 +58,9 @@ def test_the_files_are_accepted_and_recorded_before_the_answer() -> None:
 
     apply(world, an_approving_answer(("tests/a.py", "tests/b.py")))
 
-    assert world.stored_run().accepted_paths == ("tests/a.py", "tests/b.py")
+    # issue #2 (Operator triage 2026-12-25 and 2026-12-31): accepted for the row's frame only
+    assert world.stored_run().frame_accepts == {"stories[0]": ("tests/a.py", "tests/b.py")}
+    assert world.stored_run().accepted_paths == ()
     assert world.events() == ["senior_accept", "senior_answer"]
     accept = world.records()[0]
     assert (accept.actor, accept.path, accept.attempt_n) == ("senior", BUILD, 2)
@@ -86,7 +90,12 @@ def test_the_list_gains_no_duplicate() -> None:
 
     apply(world, an_approving_answer(("tests/a.py", "tests/b.py", "tests/b.py")))
 
-    assert world.stored_run().accepted_paths == ("tests/a.py", "docs/x.md", "tests/b.py")
+    # issue #2 (Operator triage 2026-12-25 and 2026-12-31): the pre-fix list stays Run-wide
+    # and unchanged, the frame's list holds each file once, and the API's union has no duplicate
+    stored = world.stored_run()
+    assert stored.accepted_paths == ("tests/a.py", "docs/x.md")
+    assert stored.frame_accepts == {"stories[0]": ("tests/a.py", "tests/b.py")}
+    assert all_accepted(stored) == ("tests/a.py", "docs/x.md", "tests/b.py")
     assert world.records()[0].payload["files"] == ["tests/a.py", "tests/b.py"]
 
 
@@ -121,4 +130,7 @@ def test_the_run_returned_carries_the_accepted_list() -> None:
     updated = apply_consult(world.ports, run, row, an_approving_answer(("tests/a.py",)), None)
 
     assert updated is not None
-    assert updated.accepted_paths == ("tests/a.py",)
+    # issue #2 (Operator triage 2026-12-25 and 2026-12-31): the returned Run carries the
+    # accept under the row's frame
+    assert updated.frame_accepts == {"stories[0]": ("tests/a.py",)}
+    assert updated.accepted_paths == ()

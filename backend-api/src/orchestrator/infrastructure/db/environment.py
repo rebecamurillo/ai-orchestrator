@@ -89,6 +89,7 @@ def read_run_environment(
             worktrees=run.worktrees,
             compare_urls=run.compare_urls,
             accepted_paths=run.accepted_paths,
+            frame_accepts=run.frame_accepts,
             run=run,
             project=_project_context(project, crypto),
             test_globs=repository.test_globs,

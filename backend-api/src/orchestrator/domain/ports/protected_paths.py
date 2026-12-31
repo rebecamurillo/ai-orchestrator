@@ -34,8 +34,8 @@ class ProtectedPaths(Protocol):
     def check(self, *, changed: Sequence[str], accepted: Sequence[str]) -> tuple[str, ...]:
         """The protected paths among `changed`, minus the ones the Operator accepted.
 
-        `accepted` is `run.accepted_paths` — what a `continue` on an earlier
-        `protected_path` park let through (AD-9) — so a file accepted once is not a hit
-        again inside the same story frame.
+        `accepted` is what a `continue` on an earlier `protected_path` park let through for
+        this row's frame (AD-9, issue #2), plus the Run-wide `run.accepted_paths` recorded
+        before it — so a file accepted once is not a hit again inside the same story frame.
         """
         ...
