@@ -50,6 +50,9 @@ NO_UPSTREAM = "no upstream · no-op"
 
 #: What a history that will not fast-forward parks the Run with (AD-13).
 DIVERGED = "sync: branch diverged"
+#: The same stop when git was stopped for outliving its timeout rather than refused (issue
+#: #108); the park kind is unchanged (AD-13).
+TIMED_OUT = "sync timed out after {seconds} s"
 
 #: What a Run whose worktree the environment does not know is reported as. `git.worktree`
 #: records every worktree it opens, so this is a bug in that record rather than in the branch.
@@ -73,12 +76,13 @@ def _sync(ctx: StepContext, recorder: GitRecorder) -> StepResult:
     try:
         output = ctx.ports.git.sync(worktree, recorded.branch)
     except GitError as error:
+        reason = sync_failed(error)
         return StepResult(
             status="error",
             gate=ctx.row.gate,
             output_ref=error.output,
-            reason=DIVERGED,
-            park=Park(kind="push_rejected", reason=DIVERGED, path=ctx.row.path),
+            reason=reason,
+            park=Park(kind="push_rejected", reason=reason, path=ctx.row.path),
         )
     branch = resolved_text(ctx.with_resolved, "branch") or recorded.branch
     moved = refs_line(before, head_or_none(ctx.ports.git, worktree), branch)
@@ -87,6 +91,13 @@ def _sync(ctx: StepContext, recorder: GitRecorder) -> StepResult:
     if output is None:
         return StepResult(status="done", gate=ctx.row.gate, reason=NO_UPSTREAM)
     return StepResult(status="done", gate=ctx.row.gate, output_ref=output)
+
+
+def sync_failed(error: GitError) -> str:
+    """`DIVERGED`, or `TIMED_OUT` when git outlived its timeout rather than refused."""
+    if error.timeout_seconds is not None:
+        return TIMED_OUT.format(seconds=error.timeout_seconds)
+    return DIVERGED
 
 
 register(KIND, GitSyncExecutor())
