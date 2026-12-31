@@ -101,6 +101,10 @@ HELD_BY = "branch held by {run}"
 BASE_CLONE_FAILED = "base clone failed"
 #: What a failed `branch_exists`, `worktree_add` or dirty-check `status` parks with.
 WORKTREE_OPEN_FAILED = "worktree open failed"
+#: The same two stops when git was stopped for outliving its timeout rather than refused, as
+#: `git.submodule` names it (issue #108); the park kind is unchanged (AD-13).
+BASE_CLONE_TIMED_OUT = "base clone timed out after {seconds} s"
+WORKTREE_OPEN_TIMED_OUT = "worktree open timed out after {seconds} s"
 #: What an attached branch that `Git.sync` could not fast-forward is `done` with. The row does
 #: not name a cause: a diverged history and a failed fetch read the same here, and git's own
 #: output in `output_ref` tells them apart.
@@ -190,7 +194,7 @@ def _ensure_base(ctx: StepContext, env: RunEnvironment, branch: str) -> StepResu
         else:
             git.clone_base(env.repository_url, base_dir)
     except GitError as error:
-        return _git_failed(ctx, BASE_CLONE_FAILED, error.output)
+        return _git_failed(ctx, _reason(error, BASE_CLONE_FAILED, BASE_CLONE_TIMED_OUT), error)
     return None
 
 
@@ -226,7 +230,9 @@ def _open_worktree(
         git.worktree_add(base_dir, worktree, branch, f"origin/{base}")
         return _Opened(created_branch=True, reason=None)
     except GitError as error:
-        return _git_failed(ctx, WORKTREE_OPEN_FAILED, error.output)
+        return _git_failed(
+            ctx, _reason(error, WORKTREE_OPEN_FAILED, WORKTREE_OPEN_TIMED_OUT), error
+        )
 
 
 def _catch_up(ctx: StepContext, worktree: Path, branch: str) -> _CatchUp:
@@ -258,13 +264,19 @@ def _run_updates(
     return RunUpdates(worktree_path=path, worktrees=entries)
 
 
-def _git_failed(ctx: StepContext, reason: str, output: str | None) -> StepResult:
+def _reason(error: GitError, failed: str, timed_out: str) -> str:
+    if error.timeout_seconds is not None:
+        return timed_out.format(seconds=error.timeout_seconds)
+    return failed
+
+
+def _git_failed(ctx: StepContext, reason: str, error: GitError) -> StepResult:
     """A base clone/fetch or a worktree open that failed for a git reason — the same shape
     `git.submodule`, `git.push`, `git.sync` and `git.commit` park with."""
     return StepResult(
         status="error",
         gate=ctx.row.gate,
-        output_ref=output,
+        output_ref=error.output,
         reason=reason,
         park=Park(kind="misconfigured", reason=reason, path=ctx.row.path),
     )

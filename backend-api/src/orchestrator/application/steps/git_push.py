@@ -56,7 +56,7 @@ from orchestrator.application.steps.context import (
     resolved_text,
 )
 from orchestrator.application.steps.git_merge import FROM_KEY
-from orchestrator.application.steps.git_sync import DIVERGED
+from orchestrator.application.steps.git_sync import sync_failed
 from orchestrator.application.steps.registry import register
 from orchestrator.application.steps.step_log import logged
 from orchestrator.domain.entities.run_records import ROOT_PATH
@@ -73,9 +73,10 @@ BRANCH_KEY = "branch"
 #: The signal that makes this row sync before it pushes (AD-13).
 RETRY = "retry"
 
-#: The three refusals, each read by the acceptance criterion that names it. `DIVERGED` is
-#: `git.sync`'s own sentence, imported rather than repeated: the retry's fetch and the sync
-#: row's find the same fact, and an Operator reads the same words whichever row found it.
+#: The three refusals, each read by the acceptance criterion that names it. A retry's sync
+#: parks with `git.sync`'s own sentence (`sync_failed`), imported rather than repeated: the
+#: retry's fetch and the sync row's find the same fact, and an Operator reads the same words
+#: whichever row found it.
 DEFAULT_BRANCH = "push refused: {branch} is the default branch"
 REJECTED = "push rejected"
 #: `REJECTED` with the remote's own explanation after it (issue #89 A5): its `remote:` lines
@@ -88,6 +89,10 @@ REMOTE_REJECTED = "! [remote rejected]"
 EXPLANATION_SEPARATOR = " · "
 RETRY_LANDED = "pushed after {k} sync"
 SYNC_FAILED = "sync before retry failed"
+#: The push and the retry's sync when git was stopped for outliving its timeout rather than
+#: refused (issue #108); the park kind is unchanged (AD-13).
+PUSH_TIMED_OUT = "push timed out after {seconds} s"
+SYNC_TIMED_OUT = "sync before retry timed out after {seconds} s"
 
 #: AD-9's own sentence for a `workdir` that is not a workdir — the same words `git.submodule`
 #: and `git.commit` park with, because it is the same stop.
@@ -119,7 +124,7 @@ def _push(ctx: StepContext) -> StepResult:
         try:
             git.sync(worktree, branch)
         except GitError as error:
-            return _park(ctx, DIVERGED, output=error.output)
+            return _park(ctx, sync_failed(error), output=error.output)
     if branch == env.default_branch and push_anchors.initiative_run(env.run):
         stopped = _anchor_check(ctx, git, worktree, branch)
         if stopped is not None:
@@ -153,12 +158,23 @@ def _push_declared(
             return git.push(worktree, branch, created), syncs
         except GitError as error:
             if syncs == allowed:
-                return _park(ctx, rejected(error.output), output=error.output)
+                return _park(ctx, _push_failed(error), output=error.output)
         syncs += 1
         try:
             git.sync(worktree, branch)
         except GitError as failure:
-            return _park(ctx, SYNC_FAILED, output=failure.output)
+            reason = (
+                SYNC_FAILED
+                if failure.timeout_seconds is None
+                else SYNC_TIMED_OUT.format(seconds=failure.timeout_seconds)
+            )
+            return _park(ctx, reason, output=failure.output)
+
+
+def _push_failed(error: GitError) -> str:
+    if error.timeout_seconds is not None:
+        return PUSH_TIMED_OUT.format(seconds=error.timeout_seconds)
+    return rejected(error.output)
 
 
 def _anchor_check(ctx: StepContext, git: Git, worktree: Path, branch: str) -> StepResult | None:
@@ -217,7 +233,7 @@ def _execute_workdir(
     try:
         output = git.push(worktree, branch, True, workdir=workdir)
     except GitError as error:
-        return _park(ctx, rejected(error.output), output=error.output)
+        return _park(ctx, _push_failed(error), output=error.output)
     if output is None:
         reason = NOT_A_SUBMODULE.format(path=workdir)
         return StepResult(
