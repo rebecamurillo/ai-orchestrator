@@ -334,22 +334,27 @@ def test_the_environment_the_walker_was_given_is_not_mutated() -> None:
     assert replace(environment, anchors=frozenset()) == environment
 
 
-# ── a row outside a frame is given no rule at all ───────────────────────────
+# ── a row outside a frame is given the Run's rule (issue #120) ───────────────
 
 
 @pytest.mark.usefixtures("executor")
-def test_a_row_outside_a_frame_is_handed_no_rule_and_no_anchors() -> None:
-    """AD-17 is frame-scoped. Outside a frame there is no agent range, so all that would be
-    left of the check is "anything staged named `AGENTS.md`" — which `repo-init@1`'s
-    `bmad.install` row stages itself, and a Run must not park on the orchestrator's writes."""
+def test_a_row_outside_a_frame_is_handed_the_runs_rule_and_anchors() -> None:
+    """Revised for issue #120, owner decision 2026-12-31: a row outside a loop is checked like
+    one inside, against the Run's spec folder, with no agent range and no frozen tests."""
     world = a_world("running", EPIC_PLAN, {"checkout": "running"}, worktree_path=WORKTREE)
     an_attempt(world, "checkout", n=1, start_sha=START, end_sha=END)
     register("git.worktree", EXECUTORS["agent"])
 
     context = seen_context(world, "checkout", an_environment())
 
-    assert context.ports.protected_paths is None
-    assert environment_of(context).anchors == frozenset()
+    rule = context.ports.protected_paths
+    expected = frozenset({f"{SPEC_FOLDER}/SPEC.md", f"{SPEC_FOLDER}/stories.yaml"})
+    assert isinstance(rule, FrameAnchors)
+    assert rule.anchors == expected
+    assert rule.ranges == ()
+    assert rule.interactive is False
+    assert rule.declared == ()
+    assert environment_of(context).anchors == expected
 
 
 @pytest.mark.usefixtures("executor")

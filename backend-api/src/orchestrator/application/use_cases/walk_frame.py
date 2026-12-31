@@ -25,7 +25,12 @@ from uuid import UUID
 
 from orchestrator.application.rules import protected_paths
 from orchestrator.application.rules.frames import rows_in_frame
-from orchestrator.application.steps import CONVERSATION_KIND, WORKDIR_KEY
+from orchestrator.application.steps import (
+    AGENT_KIND,
+    COMMIT_KIND,
+    CONVERSATION_KIND,
+    WORKDIR_KEY,
+)
 from orchestrator.application.steps.context import RunEnvironment
 from orchestrator.application.templates.agent_row import SPEC_FOLDER_KEY
 from orchestrator.application.use_cases.writers import WriterPorts
@@ -73,8 +78,15 @@ def read_frame(ports: WriterPorts, run_id: UUID, row: StepRun) -> WalkFrame:
     )
 
 
-def frame_anchors(
-    git: Git, run: Run, environment: RunEnvironment, frame: WalkFrame, row: StepRun | None = None
+def frame_anchors(  # noqa: PLR0913 — the frame, plus the two Run-wide facts it cannot hold
+    git: Git,
+    run: Run,
+    environment: RunEnvironment,
+    frame: WalkFrame,
+    row: StepRun | None = None,
+    *,
+    talk_rows: Sequence[StepRun] | None = None,
+    declared: tuple[str, ...] = (),
 ) -> protected_paths.FrameAnchors:
     """AD-17's anchor set and the frame's agent ranges, resolved once for two readers.
 
@@ -87,8 +99,13 @@ def frame_anchors(
     ranges are diffed in is the one *this* row names (AD-17's dual-tree amendment, H4). A
     frame is expected to keep one tree throughout — H3's templates give an epic's `agent` and
     `git.commit` rows the same `workdir` — and `None` is every caller that predates this.
+
+    `talk_rows` are the rows the nearest `conversation` is looked up in, `frame.rows` when
+    omitted; outside a loop the frame is empty and the caller passes the Run's rows.
+    `declared` is `commit_declared`'s answer, and is dropped on the interactive lane (R1).
     """
     interactive = run.lane == "interactive"
+    searched = frame.rows if talk_rows is None else talk_rows
     return protected_paths.FrameAnchors(
         git=git,
         worktree=Path(run.worktree_path or ""),
@@ -100,7 +117,28 @@ def frame_anchors(
         ranges=_agent_ranges(frame.attempts),
         workdir=row_workdir(row),
         interactive=interactive,
-        allowed=_allowed(run, frame.rows, row) if interactive else (),
+        allowed=_allowed(run, searched, row) if interactive else (),
+        declared=() if interactive else declared,
+    )
+
+
+#: A row in one of these never ran, so its `writes` let nothing through.
+_NOT_RUN = frozenset({"planned", "queued", "skipped"})
+
+
+def commit_declared(rows: Sequence[StepRun], row: StepRun) -> tuple[str, ...]:
+    """The `writes` of every `agent` row that ran between the previous `git.commit` and `row`.
+
+    Issue #120, owner decision 2026-12-31 (option b). Plan order; the paths are the ones the
+    planner resolved, so they are exactly what the agent tail let through for those rows.
+    """
+    ordered = sorted(rows, key=lambda r: r.seq)
+    since = max((r.seq for r in ordered if r.kind == COMMIT_KIND and r.seq < row.seq), default=-1)
+    return tuple(
+        path
+        for r in ordered
+        if r.kind == AGENT_KIND and since < r.seq < row.seq and r.status not in _NOT_RUN
+        for path in protected_paths.declared(r.with_resolved)
     )
 
 
