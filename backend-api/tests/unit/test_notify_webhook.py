@@ -34,7 +34,7 @@ HOOK = "https://hooks.example.test/T000/B000"
 def an_event(**over: object) -> RunNotification:
     fields: dict[str, object] = {
         "run_id": new_id(),
-        "project": "Les Martines",
+        "project": "Demo Shop",
         "repository": "app",
         "template": "initiative-hub-story",
         "status": "needs_you",
@@ -56,7 +56,7 @@ def test_the_json_body_carries_every_field_and_the_run_link() -> None:
 
     assert body == {
         "run_id": str(event.run_id),
-        "project": "Les Martines",
+        "project": "Demo Shop",
         "repository": "app",
         "template": "initiative-hub-story",
         "status": "needs_you",
@@ -86,7 +86,7 @@ def test_the_slack_body_is_one_compact_message() -> None:
 
     assert list(body) == ["text"]
     assert body["text"] == (
-        "Run needs you: Les Martines / app | initiative-hub-story | blocked | stories[0].build"
+        "Run needs you: Demo Shop / app | initiative-hub-story | blocked | stories[0].build"
         " | agent is blocked on a missing secret | $1.50"
         f" | https://orch.example.test/workflows/{event.run_id}"
     )
@@ -99,7 +99,7 @@ def test_a_terminal_slack_message_without_park_fields_stays_short_and_truncates_
 
     text = slack_text(event, None)
 
-    assert text.startswith("Run failed: Les Martines / app | initiative-hub-story | ")
+    assert text.startswith("Run failed: Demo Shop / app | initiative-hub-story | ")
     assert text.endswith(f"{'x' * SLACK_REASON_LIMIT} | $1.50")
 
 
