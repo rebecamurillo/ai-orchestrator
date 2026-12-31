@@ -32,6 +32,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from orchestrator.application.rules.frames import in_frame
 from orchestrator.domain.entities.gate_record import GateRecord
 from orchestrator.domain.entities.run import Run
 from orchestrator.domain.ports.git import Change, ChangeKind, Git
@@ -178,6 +179,26 @@ def accepted_for(
     """What a check of a row in `frame` excludes: the pre-issue-#2 list, which is Run-wide,
     plus the accepts of exactly that scope (AD-17). An `epics[i]` row is its own scope."""
     return tuple(dict.fromkeys((*run_wide, *frame_accepts.get(scope_of(frame), ()))))
+
+
+def accepted_under(
+    run_wide: Sequence[str], frame_accepts: Mapping[str, Sequence[str]], frame: str | None
+) -> tuple[str, ...]:
+    """`accepted_for`, plus the accepts of every scope nested under `frame`: what a check that
+    re-reads the diffs of those frames excludes, since an accept covers the diff it was given
+    for. Outside any loop it is `accepted_for`: `""` is the scope of the rows outside every
+    loop, not the parent of the loops, and `walk_frame.read_frame` reads no loop's ranges there.
+    """
+    scope = scope_of(frame)
+    if not scope:
+        return accepted_for(run_wide, frame_accepts, frame)
+    nested = (
+        path
+        for key, paths in frame_accepts.items()
+        if key != scope and in_frame(key, scope)
+        for path in paths
+    )
+    return tuple(dict.fromkeys((*accepted_for(run_wide, frame_accepts, frame), *nested)))
 
 
 def with_accepts(

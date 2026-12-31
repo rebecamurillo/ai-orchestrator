@@ -29,7 +29,9 @@ sends the Operator to `docker compose logs` for the reason it already had.
 
 **The protected-path check happens before the commit and never after it.** AD-17 puts it
 here, over the union of the frame's agent ranges and the uncommitted tree, and a hit is
-`error` + park `protected_path` with the files named. The rule itself is Epic 5's
+`error` + park `protected_path` with the files named. An epic-level row's frame holds its
+stories' rows, so it re-reads their ranges, and the accepts those story frames took hold here
+too (`accepted_under`, issue #2). The rule itself is Epic 5's
 (`domain/ports/protected_paths.py` says why an unwired port is not a green check); what is
 here is the call and the routing, so Epic 5 changes a wiring line and not this module.
 
@@ -129,7 +131,7 @@ def _commit(ctx: StepContext) -> StepResult:
     changed = _changed(status)
     if not changed:
         return StepResult(status="done", gate=ctx.row.gate, reason=NO_CHANGES)
-    hits = _protected(ctx, changed, env.accepted_for(ctx.row.frame))
+    hits = _protected(ctx, changed, env.accepted_under(ctx.row.frame))
     if hits:
         reason = PROTECTED.format(paths=PATH_SEPARATOR.join(hits))
         return StepResult(
@@ -164,7 +166,7 @@ def _in_workdir(ctx: StepContext, workdir: str, message: str) -> StepResult:
     except GitError as error:
         return _park(ctx, COMMIT_FAILED, output=error.output)
     staged = tuple(f"{normalised}/{path}" for path in _changed(status))
-    hits = _protected(ctx, staged, require_env(ctx).accepted_for(ctx.row.frame))
+    hits = _protected(ctx, staged, require_env(ctx).accepted_under(ctx.row.frame))
     if hits:
         reason = PROTECTED.format(paths=PATH_SEPARATOR.join(hits))
         return StepResult(

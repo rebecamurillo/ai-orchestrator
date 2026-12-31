@@ -87,8 +87,9 @@ class Run(BaseModel):
     #: appends to it any more; `frame_accepts` holds every accept since.
     accepted_paths: tuple[str, ...] = ()
     #: Files a `continue` on `protected_path`, or the senior, accepted, by the scope of the row
-    #: the accept answered: its `frame`, or `""` outside any loop. A check excludes only its own
-    #: row's scope (AD-17, "in the same story frame"; issue #2).
+    #: the accept answered: its `frame`, or `""` outside any loop. A check excludes its own
+    #: row's scope, plus the scopes nested under it when it re-reads their diffs (AD-17, "in
+    #: the same story frame"; issue #2).
     frame_accepts: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     #: Answers the Operator marked standing, oldest first (issue #99). `signal_run` is the
     #: only writer: an `answer` with `payload.standing` appends, `revoke_rule` removes.

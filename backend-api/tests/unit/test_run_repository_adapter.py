@@ -545,6 +545,17 @@ def test_the_tuple_columns_are_stored_as_json_lists() -> None:
     assert values["compare_urls"] == ["https://example.invalid/compare/a...b"]
 
 
+def test_the_frame_accepts_column_is_jsonb_and_maps_both_ways() -> None:
+    """Issue #2, Operator triage 2026-12-25 and 2026-12-31: scope -> list, read back as tuples."""
+    run = a_run(frame_accepts={"epics[0].stories[0]": ("tests/a.py",), "": ("AGENTS.md",)})
+
+    values = runs_module.row_values(run)
+
+    assert isinstance(RUN_TABLE.columns["frame_accepts"].type, JSONB)
+    assert values["frame_accepts"] == {"epics[0].stories[0]": ["tests/a.py"], "": ["AGENTS.md"]}
+    assert runs_module.to_entity(RunRow(**values)).frame_accepts == run.frame_accepts
+
+
 def test_a_step_run_round_trips_through_its_row() -> None:
     row = a_step(new_id(), 2, reason="skipped by operator", frame="steps[1]", story_id="4-1")
 
@@ -644,6 +655,21 @@ def test_update_writes_every_mutable_column_back_onto_the_row() -> None:
 
     runs_repository(session).update(changed)
 
+    assert runs_module.to_entity(row) == changed
+
+
+def test_update_writes_the_frame_accepts_back_onto_the_row() -> None:
+    """Issue #2, Operator triage 2026-12-25 and 2026-12-31: an accept lands in its scope."""
+    run = a_run(frame_accepts={"stories[0]": ("tests/a.py",)})
+    row = RunRow(**runs_module.row_values(run))
+    session = RecordingSession(rows={run.id: row})
+    changed = run.model_copy(
+        update={"frame_accepts": {"stories[0]": ("tests/a.py",), "": ("AGENTS.md",)}}
+    )
+
+    runs_repository(session).update(changed)
+
+    assert row.frame_accepts == {"stories[0]": ["tests/a.py"], "": ["AGENTS.md"]}
     assert runs_module.to_entity(row) == changed
 
 

@@ -165,6 +165,10 @@ class RunEnvironment:
         """The accepts a check of a row in `frame` excludes (AD-17, issue #2)."""
         return protected_paths.accepted_for(self.accepted_paths, self.frame_accepts, frame)
 
+    def accepted_under(self, frame: str | None) -> tuple[str, ...]:
+        """The accepts a check that re-reads the frames nested under `frame` excludes."""
+        return protected_paths.accepted_under(self.accepted_paths, self.frame_accepts, frame)
+
     def base_dir(self, work_dir: str) -> Path:
         """`{work_dir}/{project.slug}/{repository.slug}/base` — the one layout (AD-14)."""
         return Path(work_dir) / self.project_slug / self.repository_slug / BASE_DIRECTORY

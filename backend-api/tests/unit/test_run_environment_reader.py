@@ -150,6 +150,24 @@ def test_every_field_a_git_executor_reads_comes_off_the_three_rows(
     assert session.closed == 1
 
 
+def test_the_frame_accepts_come_off_the_run_beside_the_legacy_list(
+    monkeypatch: pytest.MonkeyPatch, session: RecordingSession
+) -> None:
+    """Issue #2, Operator triage 2026-12-25 and 2026-12-31: each scope keeps its own accepts."""
+    project = a_project()
+    repository = a_repository(project.id)
+    scoped = {"stories[0]": ("tests/a.py",), "": ("AGENTS.md",)}
+    run = a_run(project, repository, accepted_paths=("old.py",), frame_accepts=scoped)
+    wire(monkeypatch, run=run, project=project, repository=repository)
+
+    env = read_run_environment(lambda: session, BMAD_VERSION, run.id)
+
+    assert env is not None
+    assert env.accepted_paths == ("old.py",)
+    assert env.frame_accepts == scoped
+    assert env.accepted_for("stories[0]") == ("old.py", "tests/a.py")
+
+
 def test_a_run_that_declares_no_spec_folder_has_none(
     monkeypatch: pytest.MonkeyPatch, session: RecordingSession
 ) -> None:
