@@ -242,6 +242,9 @@ class FrameAnchors:
     interactive: bool = False
     #: The patterns the nearest `conversation` row's `writes` let through, in the folder.
     allowed: tuple[str, ...] = ()
+    #: Auto lane only: the exact paths the `agent` rows that ran since the previous
+    #: `git.commit` declared in `writes` (issue #120, owner decision 2026-12-31, option b).
+    declared: tuple[str, ...] = ()
 
     def check(self, *, changed: Sequence[str], accepted: Sequence[str]) -> tuple[str, ...]:
         """AD-17's second call site: the frame's agent ranges, plus what the row staged."""
@@ -256,7 +259,8 @@ class FrameAnchors:
             return tuple(
                 h.path for h in check_interactive(seen, self.anchors, accepted, self.allowed)
             )
-        return tuple(hit.path for hit in check(seen, self.anchors, accepted))
+        excluded = (*accepted, *self.declared)
+        return tuple(hit.path for hit in check(seen, self.anchors, excluded))
 
 
 def _staged(changed: Sequence[str]) -> list[Change]:

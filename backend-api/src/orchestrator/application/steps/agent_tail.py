@@ -267,7 +267,13 @@ def protected(ctx: StepContext, attempt: Attempt, hidden: str) -> StepResult | N
     """
     environment = require_env(ctx)
     allowed = (*environment.accepted_paths, *protected_paths.declared(ctx.row.with_resolved))
-    hits = protected_paths.check(agent_workdir.changes(ctx, attempt), environment.anchors, allowed)
+    changes = agent_workdir.changes(ctx, attempt)
+    rule = ctx.ports.protected_paths
+    if isinstance(rule, protected_paths.FrameAnchors) and rule.interactive:
+        # R1: a conversation's `writes` covers its own turns and the commit after, never an agent
+        hits = protected_paths.check_interactive(changes, environment.anchors, allowed, ())
+    else:
+        hits = protected_paths.check(changes, environment.anchors, allowed)
     if not hits:
         return None
     paths = PATH_SEPARATOR.join(hit.path for hit in hits)

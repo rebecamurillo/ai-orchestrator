@@ -21,6 +21,7 @@ from uuid import UUID
 
 from orchestrator.application.rules.consult import delivers, diagnosis
 from orchestrator.application.steps import (
+    COMMIT_KIND,
     CONVERSATION_KIND,
     PUSH_KIND,
     WORKDIR_KEY,
@@ -33,6 +34,7 @@ from orchestrator.application.templates.rows import COMMAND_KEY
 from orchestrator.application.use_cases.pause_resume import resumed_a_pause
 from orchestrator.application.use_cases.walk_frame import (
     WalkFrame,
+    commit_declared,
     frame_anchors,
     frame_start_sha,
     read_frame,
@@ -90,11 +92,8 @@ def _step_ports(  # noqa: PLR0913 — the row, its frame and its attempts, each 
     A walker that resolved no environment is handed over unchanged: there is nowhere to put a
     frame's facts, and the executor refuses with the wiring error `require_env` names.
 
-    **Only a row inside a Story frame is given the rule.** AD-17 is frame-scoped: its frozen
-    test set is that frame's first attempt's, and outside a frame there is no agent range at
-    all — so all that would be left of the check is "anything staged whose basename is
-    `AGENTS.md`". A `bmad.install` row stages exactly that, written by the
-    orchestrator, and would park a Run on the system's own file.
+    Every row is given the rule, inside a loop or not (issue #120, owner decision 2026-12-31).
+    Outside a loop the frame is empty, so the conversation lookup reads the Run's rows.
     """
     environment = step.run_env
     if environment is None:
@@ -105,11 +104,18 @@ def _step_ports(  # noqa: PLR0913 — the row, its frame and its attempts, each 
         story_baseline_sha=_story_baseline_sha(row, attempts),
     )
     # a `git.push` reads the merge source for its anchor check (epic 8 retrospective R1)
+    run_rows = tuple(writers.steps.list_for_run(run.id))
     if row.kind in (CONVERSATION_KIND, PUSH_KIND):
-        environment = replace(environment, plan_rows=tuple(writers.steps.list_for_run(run.id)))
-    if row.frame is None:
-        return replace(step, run_env=environment)
-    rule = frame_anchors(step.git, run, environment, frame, row)
+        environment = replace(environment, plan_rows=run_rows)
+    rule = frame_anchors(
+        step.git,
+        run,
+        environment,
+        frame,
+        row,
+        talk_rows=run_rows if row.frame is None else None,
+        declared=commit_declared(run_rows, row) if row.kind == COMMIT_KIND else (),
+    )
     return replace(step, run_env=replace(environment, anchors=rule.anchors), protected_paths=rule)
 
 
