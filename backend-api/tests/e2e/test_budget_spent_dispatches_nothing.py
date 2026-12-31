@@ -124,7 +124,7 @@ def spent(api: httpx.Client, gates: GatesFixture, test_mode: None) -> Iterator[d
 def test_the_build_row_parks_budget_as_an_error_before_any_dispatch(
     spent: dict[str, Any],
 ) -> None:
-    """Without the check the fake routes this row `blocked` after a `$0.01` attempt."""
+    """Without the check the fake routes this row `blocked` after a `$0.02` attempt."""
     assert spent["run"]["status"] == "needs_you"
     assert step_status(spent, STORY_1_BUILD) == "error"
     assert spent["alert"]["reason"].startswith("budget $0.00 / $")

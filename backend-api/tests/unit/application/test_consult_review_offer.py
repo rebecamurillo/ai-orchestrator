@@ -173,10 +173,19 @@ def test_the_stopped_attempts_spend_is_recorded_before_the_offer() -> None:
 
 
 def test_a_hit_whose_own_dispatch_overspent_parks_with_the_budget_on_top() -> None:
-    """Review of story 1-8, 2026-11-02: as a blocked stop over budget is, never offered."""
+    """Review of story 1-8, 2026-11-02: as a blocked stop over budget is, never offered.
+
+    Issue #97 (Operator, 2026-12-31): the Run starts under budget at the gate figure too,
+    since a Run with under one cent left now parks `budget` before any dispatch; the
+    dispatch itself is what overspends."""
     gateway = FakeGateway()
     world, _ = spend_scope(
-        a_hit_world(FROZEN, run=a_run(budget_usd=Decimal("1.00"), spend_usd=Decimal("0"))),
+        a_hit_world(
+            FROZEN,
+            run=a_run(
+                budget_usd=Decimal("1.00"), spend_usd=Decimal("0"), gate_spend_usd=Decimal("0")
+            ),
+        ),
         gateway,
     )
     gateway.script(world.run.id, world.attempt.id, spend("5.00"))
