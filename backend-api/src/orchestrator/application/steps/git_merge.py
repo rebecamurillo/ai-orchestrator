@@ -75,6 +75,9 @@ ALREADY_MERGED = "already merged"
 
 #: The sentence AD-13 fixes for this park, verbatim.
 CONFLICT = "merge conflict: {from} into {branch}"
+#: The same stop when git was stopped for outliving its timeout rather than refused (issue
+#: #108); the park kind is unchanged (AD-13).
+TIMED_OUT = "merge timed out after {seconds} s: {from} into {branch}"
 
 #: The message of the commit that concludes a merge the agent resolved.
 RESOLVED_MESSAGE = "merge: {from} into {branch} (orchestrator)"
@@ -111,7 +114,9 @@ def _merge(ctx: StepContext, recorder: GitRecorder) -> StepResult:
     try:
         output = ctx.ports.git.merge(worktree, source)
     except GitError as error:
-        return _conflict(ctx, source, recorded.branch, error.output)
+        return _conflict(
+            ctx, source, recorded.branch, error.output, timeout_seconds=error.timeout_seconds
+        )
     branch = resolved_text(ctx.with_resolved, "branch") or recorded.branch
     moved = refs_line(before, head_or_none(ctx.ports.git, worktree), branch)
     if moved is not None:
@@ -124,8 +129,19 @@ def _merge(ctx: StepContext, recorder: GitRecorder) -> StepResult:
     return StepResult(status="done", gate=ctx.row.gate, output_ref=output)
 
 
-def _conflict(ctx: StepContext, source: str, branch: str, output: str) -> StepResult:
-    reason = CONFLICT.format(**{FROM_KEY: source, "branch": branch})
+def _conflict(
+    ctx: StepContext,
+    source: str,
+    branch: str,
+    output: str,
+    *,
+    timeout_seconds: int | None = None,
+) -> StepResult:
+    names = {FROM_KEY: source, "branch": branch}
+    if timeout_seconds is not None:
+        reason = TIMED_OUT.format(**names, seconds=timeout_seconds)
+    else:
+        reason = CONFLICT.format(**names)
     return StepResult(
         status="error",
         gate=ctx.row.gate,
