@@ -47,3 +47,9 @@ Commands:
 - `make e2e` — not run (it builds a disposable Docker stack; not attempted in this headless run)
 
 Blocking condition: test_consult_offer.py::test_a_blocked_stop_that_is_also_over_budget_parks_as_today (line 191) and test_consult_review_offer.py::test_a_hit_whose_own_dispatch_overspent_parks_with_the_budget_on_top (line 187) start their Run with gate_spend_usd 2.50 over a 1.00 budget, so they now park budget before dispatch; fixing them means revising existing tests that ANALYSIS.md does not declare.
+
+## Human Answer
+
+2026-12-31T19:54:49.240796Z · operator
+
+Approved by the lead for the Operator, 2026-12-31 (the consult senior approved the same edit; the engine refused it only because the file is outside the frozen set, issue #71). Declared behaviour change of issue #97: a Run whose gate figure already leaves less than one cent stops on `budget` before any dispatch. Revise exactly these two existing tests and no other: test_consult_offer.py::test_a_blocked_stop_that_is_also_over_budget_parks_as_today and test_consult_review_offer.py::test_a_hit_whose_own_dispatch_overspent_parks_with_the_budget_on_top. Change only their set-up so the Run starts under budget before the dispatch (gate_spend_usd=Decimal("0") beside spend_usd=Decimal("0")); every assertion stays as it is, and each test must still show a dispatch that itself overspends. Name issue #97 in each revised test. List both under `## Tests` in PR.md as existing tests revised, with the old and new set-up. If any other existing test fails, do not edit it: stop blocked and name it.
