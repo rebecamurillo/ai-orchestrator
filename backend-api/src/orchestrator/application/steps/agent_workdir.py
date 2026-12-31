@@ -41,11 +41,12 @@ from the member checkout still resolves it.
   two moments — so the hub's anchors are still checked over agent ranges only.
 
 **One spelling, one flat list.** Every hit, from either tree, is reported **run-worktree
-relative**: a workdir hit is prefixed `{workdir}/`. That is what keeps `run.accepted_paths` a
-single flat list whose entries are unambiguous, keeps the reason sentence readable in a Run
-whose rows work in several member repositories, and lets one `rules/protected_paths.check`
-call cover both trees — the frame's anchor set already holds both trees' frozen tests, for
-the same reason and in the same spelling (`frozen_test_files` below).
+relative**: a workdir hit is prefixed `{workdir}/`. That is what keeps each scope's accepts in
+`run.frame_accepts` a single flat list whose entries are unambiguous, keeps the reason
+sentence readable in a Run whose rows work in several member repositories, and lets one
+`rules/protected_paths.check` call cover both trees — the frame's anchor set already holds
+both trees' frozen tests, for the same reason and in the same spelling (`frozen_test_files`
+below).
 
 **The gitlink pointer is never a hit.** A commit inside the submodule moves the hub's
 `{workdir}` gitlink, and a dirty submodule shows as ` M {workdir}` in the hub's status; the

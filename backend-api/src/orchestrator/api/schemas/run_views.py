@@ -35,6 +35,7 @@ from orchestrator.api.schemas.common import drop_default as _drop_default
 from orchestrator.api.schemas.run_alert import AlertOut, AttributionOut, CheckpointStoryOut
 from orchestrator.api.schemas.run_detail_parts import GateRecordOut, StandingRuleOut, SummaryOut
 from orchestrator.api.schemas.runs import RunSummaryOut
+from orchestrator.application.rules import protected_paths
 from orchestrator.application.use_cases.run_views import (
     Cost,
     Header,
@@ -153,7 +154,7 @@ class RunDetailSummaryOut(RunSummaryOut):
             worktrees=[WorktreeOut.of(worktree) for worktree in run.worktrees],
             compare_urls=list(run.compare_urls),
             terminal_session=run.terminal_session,
-            accepted_paths=list(run.accepted_paths),
+            accepted_paths=list(protected_paths.all_accepted(run)),
             terminal=None if terminal is None else TerminalOut.of(terminal),
             last_opened_at=run.last_opened_at,
             standing_rules=[StandingRuleOut.of(rule) for rule in run.standing_rules],

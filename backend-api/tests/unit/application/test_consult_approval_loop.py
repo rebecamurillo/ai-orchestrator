@@ -36,7 +36,7 @@ APPROVAL = (
 
 class ApprovalLoop(Loop):
     """The 1-4 loop with a repository that freezes `tests/**`, read afresh each step as the
-    walker reads `RunEnvironment` (accepted paths included)."""
+    walker reads `RunEnvironment` (accepted paths included, by frame since issue #2)."""
 
     def __init__(self) -> None:
         super().__init__(consult=planned())
@@ -47,7 +47,12 @@ class ApprovalLoop(Loop):
         environment = base.step.run_env
         assert environment is not None
         stored = self.world.stored_run()
-        fresh = replace(environment, test_globs=("tests/**",), accepted_paths=stored.accepted_paths)
+        fresh = replace(
+            environment,
+            test_globs=("tests/**",),
+            accepted_paths=stored.accepted_paths,
+            frame_accepts=stored.frame_accepts,
+        )
         return replace(base, step=replace(base.step, run_env=fresh))
 
 
@@ -82,7 +87,9 @@ def test_an_approved_edit_finishes_the_row_without_a_protected_path_stop() -> No
     assert statuses == ["running", "running", "done"]
     assert world.events() == ["consult", "senior_accept", "senior_answer", "done"]
     assert "protected_path" not in world.events()
-    assert world.stored_run().accepted_paths == ("tests/a.py",)
+    # issue #2 (Operator triage 2026-12-25 and 2026-12-31): accepted for the row's frame only
+    assert world.stored_run().frame_accepts == {"stories[0]": ("tests/a.py",)}
+    assert world.stored_run().accepted_paths == ()
     accept = GateRecordOut.of(world.records()[1])
     assert (accept.event, accept.actor, accept.path) == ("senior_accept", "senior", BUILD)
     assert "tests/a.py" in accept.text

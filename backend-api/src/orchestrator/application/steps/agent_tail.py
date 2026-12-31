@@ -258,7 +258,7 @@ def protected(ctx: StepContext, attempt: Attempt, hidden: str) -> StepResult | N
     commits are outside those two ends by construction, which is what makes this check
     deterministic rather than a guess about who wrote what. A `workdir` attempt spans two
     trees and `agent_workdir.changes` collects both, in one spelling, so everything below —
-    the anchor set, `accepted_paths`, the reason sentence, the payload — is unchanged.
+    the anchor set, the accepted files, the reason sentence, the payload — is unchanged.
 
     A hit is never retried. `apply_step_result` parks the Run on it (AD-8) and the Operator
     answers with *Accept* or a skip; `agent_recheck.re_check` is what an Accept comes back to.
@@ -271,10 +271,11 @@ def protected(ctx: StepContext, attempt: Attempt, hidden: str) -> StepResult | N
     if isinstance(rule, protected_paths.FrameAnchors) and rule.interactive:
         # R1: only a conversation's `writes` exempts anything here, never this agent row's
         hits = protected_paths.check_interactive(
-            changes, environment.anchors, environment.accepted_paths, ()
+            changes, environment.anchors, environment.accepted_for(ctx.row.frame), ()
         )
     else:
-        allowed = (*environment.accepted_paths, *protected_paths.declared(ctx.row.with_resolved))
+        accepted = environment.accepted_for(ctx.row.frame)
+        allowed = (*accepted, *protected_paths.declared(ctx.row.with_resolved))
         hits = protected_paths.check(changes, environment.anchors, allowed)
     if not hits:
         return None

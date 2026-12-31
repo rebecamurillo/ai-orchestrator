@@ -29,7 +29,9 @@ sends the Operator to `docker compose logs` for the reason it already had.
 
 **The protected-path check happens before the commit and never after it.** AD-17 puts it
 here, over the union of the frame's agent ranges and the uncommitted tree, and a hit is
-`error` + park `protected_path` with the files named. The rule itself is Epic 5's
+`error` + park `protected_path` with the files named. An epic-level row's frame holds its
+stories' rows, so it re-reads their ranges, and the accepts those story frames took hold here
+too (`accepted_under`, issue #2). The rule itself is Epic 5's
 (`domain/ports/protected_paths.py` says why an unwired port is not a green check); what is
 here is the call and the routing, so Epic 5 changes a wiring line and not this module.
 
@@ -49,7 +51,7 @@ a `workdir` attempt's `start_sha`/`end_sha` inside that submodule's repository, 
 agent ranges are diffed there — `rules/protected_paths.py::FrameAnchors` carries the row's own
 `workdir` and does it — and what this row adds to them is the submodule's *uncommitted* tree
 rather than the worktree root's. Every path either half reports is spelled `{workdir}/…`, the
-one spelling `steps/agent_workdir.py` fixes for a hub Run, so the anchor set, `accepted_paths`
+one spelling `steps/agent_workdir.py` fixes for a hub Run, so the anchor set, the accepted files
 and the reason sentence are the same objects the root branch uses. One ordering difference
 follows from the two trees: the root branch answers `no changes` before checking, because
 nothing staged means nothing to judge, while a `workdir` row checks first — a clean submodule
@@ -129,7 +131,7 @@ def _commit(ctx: StepContext) -> StepResult:
     changed = _changed(status)
     if not changed:
         return StepResult(status="done", gate=ctx.row.gate, reason=NO_CHANGES)
-    hits = _protected(ctx, changed, env.accepted_paths)
+    hits = _protected(ctx, changed, env.accepted_under(ctx.row.frame))
     if hits:
         reason = PROTECTED.format(paths=PATH_SEPARATOR.join(hits))
         return StepResult(
@@ -164,7 +166,7 @@ def _in_workdir(ctx: StepContext, workdir: str, message: str) -> StepResult:
     except GitError as error:
         return _park(ctx, COMMIT_FAILED, output=error.output)
     staged = tuple(f"{normalised}/{path}" for path in _changed(status))
-    hits = _protected(ctx, staged, require_env(ctx).accepted_paths)
+    hits = _protected(ctx, staged, require_env(ctx).accepted_under(ctx.row.frame))
     if hits:
         reason = PROTECTED.format(paths=PATH_SEPARATOR.join(hits))
         return StepResult(

@@ -9,8 +9,9 @@ did: not only that the signal is no longer refused `not available yet`, but what
 **The hit list is the contract.** AD-17 stopped the Run naming exact files; an Accept says
 "yes, those". A list that is not them is refused before anything is written, because a short
 list would leave a hit unaccepted and park the resumed tail on the same file again, and a
-long one would put a path into `run.accepted_paths` — which AD-17 subtracts on *every* later
-check of the frame — that the Run never flagged.
+long one would put a path into `run.frame_accepts` — which AD-17 subtracts on every later
+check of the same frame (issue #2, Operator triage 2026-12-25 and 2026-12-31) — that the Run
+never flagged.
 
 No harness is called on any path here: AD-9 says an Accept re-applies the tail over the
 previous attempt's own SHAs and dispatches nothing (`steps/agent_tail.py::re_check`, built
@@ -35,6 +36,8 @@ from tests.unit.fakes.git import FakeGit
 from tests.unit.fakes.process import FakeProcessRunner
 
 BUILD = "stories[0].build"
+#: The frame of both parked rows: the scope their accepts are stored under (issue #2).
+FRAME = "stories[0]"
 COMMIT_GUARD = "stories[0].commit-guard"
 TEST_FILE = "tests/api/test_runs.py"
 AGENTS = "AGENTS.md"
@@ -85,13 +88,17 @@ def engine_calls(world: World) -> list[str]:
 
 
 def test_accepting_the_hits_records_them_and_resumes_the_row() -> None:
-    """AC4: `accepted_paths` holds both, the row goes `error → running`, the Run resumes."""
+    """AC4: the row's frame holds both, the row goes `error → running`, the Run resumes.
+
+    Revised for issue #2 (Operator triage 2026-12-25 and 2026-12-31): the accept is stored
+    under the parked row's frame, and the Run-wide legacy list is left as it was."""
     world = parked()
 
     accept(world, [TEST_FILE, AGENTS])
 
     stored = world.stored_run()
-    assert stored.accepted_paths == (TEST_FILE, AGENTS)
+    assert stored.frame_accepts == {FRAME: (TEST_FILE, AGENTS)}
+    assert stored.accepted_paths == ()
     assert stored.status == "running"
     assert world.status_of(BUILD) == "running"
     assert engine_calls(world) == ["signal"]
@@ -111,23 +118,29 @@ def test_the_record_carries_the_files_and_names_them_in_its_text() -> None:
 
 def test_an_accept_on_a_commit_guard_park_works_the_same_way() -> None:
     """AD-13 admits the Accept on either executor's park. The commit-guard's own rule
-    answers paths without kinds (`ProtectedPaths.check`), so its hits carry none."""
+    answers paths without kinds (`ProtectedPaths.check`), so its hits carry none.
+    Revised for issue #2 (2026-12-31): the accept is stored under the row's frame."""
     world = parked(COMMIT_GUARD, hits=(TEST_FILE, AGENTS))  # type: ignore[arg-type]
 
     accept(world, [TEST_FILE, AGENTS])
 
-    assert world.stored_run().accepted_paths == (TEST_FILE, AGENTS)
+    stored = world.stored_run()
+    assert stored.frame_accepts == {FRAME: (TEST_FILE, AGENTS)}
+    assert stored.accepted_paths == ()
     assert world.status_of(COMMIT_GUARD) == "running"
 
 
 def test_the_order_the_operator_sent_the_files_in_does_not_matter() -> None:
     """The Operator is answering "yes to these files"; which order the list arrived in says
-    nothing about that, so the two are compared as sets."""
+    nothing about that, so the two are compared as sets. Revised for issue #2
+    (2026-12-31): the accept is stored under the row's frame."""
     world = parked()
 
     accept(world, [AGENTS, TEST_FILE])
 
-    assert world.stored_run().accepted_paths == (AGENTS, TEST_FILE)
+    stored = world.stored_run()
+    assert stored.frame_accepts == {FRAME: (AGENTS, TEST_FILE)}
+    assert stored.accepted_paths == ()
 
 
 @pytest.mark.parametrize(

@@ -15,6 +15,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from orchestrator.application.rules.protected_paths import with_accepts
 from orchestrator.domain.entities.attempt import Attempt
 from orchestrator.domain.entities.gate_record import GateRecord
 from orchestrator.domain.entities.run import Run
@@ -125,6 +126,24 @@ def test_a_new_run_has_no_worktree_no_accepted_path_and_no_compare_url() -> None
     assert run.worktrees == ()
     assert run.accepted_paths == ()
     assert run.compare_urls == ()
+
+
+def test_a_new_run_has_accepted_nothing_in_any_frame() -> None:
+    """Issue #2, Operator triage 2026-12-25 and 2026-12-31: accepts are stored per frame."""
+    assert a_run().frame_accepts == {}
+
+
+def test_an_accept_in_another_frame_is_a_new_run_and_leaves_the_old_one_as_it_was() -> None:
+    """Issue #2, 2026-12-31: `with_accepts` builds the mapping; the frozen Run is never edited."""
+    run = a_run(frame_accepts={"stories[0]": ("tests/a.py",)})
+
+    accepted = with_accepts(run.frame_accepts, "stories[1]", ("tests/b.py",))
+    updated = run.model_copy(update={"frame_accepts": accepted})
+
+    assert updated.frame_accepts == {"stories[0]": ("tests/a.py",), "stories[1]": ("tests/b.py",)}
+    assert run.frame_accepts == {"stories[0]": ("tests/a.py",)}
+    with pytest.raises(ValidationError):
+        run.frame_accepts = {}  # type: ignore[misc]
 
 
 def test_a_new_run_has_no_terminal_session_no_re_review_and_no_active_time() -> None:

@@ -1,6 +1,7 @@
 """The senior's acceptance of a `protected_path` hit, through `apply_step_result` (story 1-8,
 spine AD-8/AD-17/AD-22, 2026-11-02). The offer stores the hits payload on the entry. An
-`accept` extends `run.accepted_paths` without duplicates, records `senior_accept` with
+`accept` extends `run.frame_accepts` under the row's frame without duplicates (issue #2,
+2026-12-31; the pre-fix `run.accepted_paths` is left as it is), records `senior_accept` with
 `kind: protected_path` and no `senior_answer`, sets the entry
 `{state: accept, answered_by}` and requeues the row. Nothing is accepted when it parks."""
 
@@ -10,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from orchestrator.application.rules.protected_paths import all_accepted
 from orchestrator.domain.values import Consult, Park, StepResult
 from tests.unit.application.test_consult_apply import BUILD, SNAPSHOT, a_running_world, apply
 from tests.unit.application.writer_fixtures import World, an_attempt
@@ -74,7 +76,9 @@ def test_an_acceptance_extends_the_list_records_it_and_requeues() -> None:
 
     apply(world, an_acceptance())
 
-    assert world.stored_run().accepted_paths == ("tests/a.py",)
+    # issue #2 (Operator triage 2026-12-25 and 2026-12-31): accepted for the row's frame only
+    assert world.stored_run().frame_accepts == {"stories[0]": ("tests/a.py",)}
+    assert world.stored_run().accepted_paths == ()
     assert world.events() == ["senior_accept"]
     accept = world.records()[0]
     assert (accept.actor, accept.path, accept.attempt_n) == ("senior", BUILD, 2)
@@ -97,7 +101,12 @@ def test_the_list_gains_no_duplicate() -> None:
 
     apply(world, an_acceptance(("tests/a.py", "tests/b.py")))
 
-    assert world.stored_run().accepted_paths == ("tests/a.py", "docs/x.md", "tests/b.py")
+    # issue #2 (Operator triage 2026-12-25 and 2026-12-31): the pre-fix list stays Run-wide
+    # and unchanged, the frame's list holds each file once, and the API's union has no duplicate
+    stored = world.stored_run()
+    assert stored.accepted_paths == ("tests/a.py", "docs/x.md")
+    assert stored.frame_accepts == {"stories[0]": ("tests/a.py", "tests/b.py")}
+    assert all_accepted(stored) == ("tests/a.py", "docs/x.md", "tests/b.py")
 
 
 def test_a_hub_acceptance_keeps_its_workdir_spelling() -> None:
@@ -105,7 +114,10 @@ def test_a_hub_acceptance_keeps_its_workdir_spelling() -> None:
 
     apply(world, an_acceptance(("repos/member/tests/a.py",)))
 
-    assert world.stored_run().accepted_paths == ("repos/member/tests/a.py",)
+    # issue #2 (Operator triage 2026-12-25 and 2026-12-31): the spelling is kept under the
+    # row's frame
+    assert world.stored_run().frame_accepts == {"stories[0]": ("repos/member/tests/a.py",)}
+    assert world.stored_run().accepted_paths == ()
 
 
 @pytest.mark.parametrize(

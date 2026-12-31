@@ -34,7 +34,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from orchestrator.application.rules import session, signals
+from orchestrator.application.rules import protected_paths, session, signals
 from orchestrator.application.rules.frames import (
     epic_frame,
     in_frame,
@@ -153,7 +153,8 @@ def _continue(
     accepted = signals.accepted_files(signal.payload)
     if not accepted:
         return Effect()
-    return Effect(run_update={"accepted_paths": run.accepted_paths + accepted})
+    frame_accepts = protected_paths.with_accepts(run.frame_accepts, row.frame, accepted)
+    return Effect(run_update={"frame_accepts": frame_accepts})
 
 
 def _pause(

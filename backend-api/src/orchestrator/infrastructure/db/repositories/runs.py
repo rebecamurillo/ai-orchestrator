@@ -88,6 +88,7 @@ def to_entity(row: RunRow) -> Run:
         park_seq=row.park_seq or 0,
         pause_requested=bool(row.pause_requested),
         accepted_paths=tuple(row.accepted_paths),
+        frame_accepts={scope: tuple(paths) for scope, paths in (row.frame_accepts or {}).items()},
         # `or ()`: the column's default is the database's, as `after_run_ids` notes below
         standing_rules=tuple(StandingRule(**rule) for rule in row.standing_rules or ()),
         worktree_path=row.worktree_path,
@@ -160,6 +161,7 @@ def row_values(run: Run) -> dict[str, Any]:
         "park_seq": run.park_seq,
         "pause_requested": run.pause_requested,
         "accepted_paths": list(run.accepted_paths),
+        "frame_accepts": {scope: list(paths) for scope, paths in run.frame_accepts.items()},
         "standing_rules": [rule.model_dump(mode="json") for rule in run.standing_rules],
         "worktree_path": run.worktree_path,
         "worktrees": worktrees_json(run),
