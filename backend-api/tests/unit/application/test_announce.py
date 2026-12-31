@@ -37,8 +37,8 @@ PARK = StepResult(
 def a_project(project_id: UUID) -> Project:
     return Project(
         id=project_id,
-        slug="les-martines",
-        name="Les Martines",
+        slug="demo-shop",
+        name="Demo Shop",
         context_text="",
         context_paths=(),
         env_vars_enc=(),
@@ -99,7 +99,7 @@ def test_a_park_emits_exactly_one_needs_you_event_with_its_fields() -> None:
 
     [event] = notifier.events
     assert event.run_id == world.run.id
-    assert (event.project, event.repository) == ("Les Martines", "my-repo")
+    assert (event.project, event.repository) == ("Demo Shop", "my-repo")
     assert event.template == "epic"
     assert event.status == "needs_you"
     assert event.park_kind == "protected_path"
