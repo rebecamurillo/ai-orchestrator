@@ -91,6 +91,37 @@ async def test_a_budget_raise_over_a_blocked_agent_row_answers_with_the_reads_ad
     assert posted.json()["admitted_signals"] == read.json()["admitted_signals"]
 
 
+async def test_the_signals_read_of_a_budget_park_over_a_done_row_admits_what_the_run_read_admits(
+    env: dict[str, str],
+) -> None:
+    """Issue #107: `GET /runs/{id}/signals` maps the Run as `GET /runs/{id}` does, so a
+    budget park over a row that already routed `done` offers no `skip_step` on either."""
+    world = a_world(
+        "needs_you",
+        EPIC_PLAN,
+        {BUILD: "done"},
+        park_kind="budget",
+        park_path=BUILD,
+        park_reason="budget $9.00 / $5.00",
+        spend_usd=Decimal("9"),
+        gate_spend_usd=Decimal("9"),
+        budget_usd=Decimal("5"),
+    )
+    app = create_app(Settings(**{key.lower(): value for key, value in env.items()}))
+    app.dependency_overrides[run_read_ports] = lambda: RunReadPorts(
+        runs=world.ports.runs, steps=world.ports.steps
+    )
+
+    async with _client(app, env["ORCHESTRATOR_TOKEN"]) as client:
+        run_read = await client.get(f"{RUNS}/{world.run.id}")
+        signals_read = await client.get(f"{RUNS}/{world.run.id}/signals")
+
+    assert run_read.status_code == HTTP_OK, run_read.text
+    assert signals_read.status_code == HTTP_OK, signals_read.text
+    assert "skip_step" not in run_read.json()["admitted_signals"]
+    assert signals_read.json()["admitted_signals"] == run_read.json()["admitted_signals"]
+
+
 async def test_a_session_end_at_a_blocked_agent_stop_answers_with_the_reads_admitted_signals(
     env: dict[str, str],
 ) -> None:
