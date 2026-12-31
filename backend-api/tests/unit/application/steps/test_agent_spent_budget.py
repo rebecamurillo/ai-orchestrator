@@ -35,6 +35,25 @@ def test_a_spent_budget_starts_no_harness_and_parks_budget(gate: Decimal, reason
     assert "mark_started" not in [call[0] for call in world.attempts.calls]
 
 
+def test_a_run_created_with_a_zero_budget_still_dispatches() -> None:
+    world = a_world(run=a_run(budget_usd=Decimal("0"), gate_spend_usd=Decimal("0")))
+
+    outcome = AgentExecutor().execute(world.ctx)
+
+    assert len(world.harness.called("start")) == 1
+    assert outcome.park is None or outcome.park.kind != "budget"
+
+
+def test_a_positive_budget_with_under_a_cent_left_still_parks_budget() -> None:
+    world = a_world(run=a_run(budget_usd=Decimal("0.05"), gate_spend_usd=Decimal("0.045")))
+
+    outcome = AgentExecutor().execute(world.ctx)
+
+    assert world.harness.called("start") == []
+    assert outcome.park is not None
+    assert outcome.park.kind == "budget"
+
+
 def test_a_remainder_of_one_cent_still_dispatches_with_that_cent() -> None:
     world = a_world(run=a_run(budget_usd=BUDGET, gate_spend_usd=Decimal("9.99")))
 

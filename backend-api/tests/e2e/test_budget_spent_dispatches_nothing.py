@@ -3,8 +3,9 @@
 `POST /runs` accepts any budget over zero, so `"0.005"` is a legal Run. The claude adapter
 renders its cap in cents, and half a cent becomes `--max-budget-usd 0.00`, which the CLI
 rejects as a crash. The fake harness accepts that amount, so what is asserted here is the
-orchestrator's own decision: story 1's build row parks `budget` before any harness starts,
-the row is `error` (the raise re-queues it, AD-13), and the Run has spent nothing.
+orchestrator's own decision: the first `agent` row of the plan (`spec-gate`, which runs before
+the stories loop) parks `budget` before any harness starts, the row is `error` (the raise
+re-queues it, AD-13), story 1's build row is still `planned`, and the Run has spent nothing.
 
 Needs `ORCH_TEST_MODE=1` on the stack (`docker-compose.e2e.yml` sets it, `make e2e` uses it).
 The Run is cancelled at the end so it holds neither a global slot nor its Repository's
@@ -36,6 +37,7 @@ SPEC_FOLDER = "specs/gates"
 QUALITY_GATE = "sh check.sh"
 DECLARED_BRANCH = "epics/gates-spent"
 
+FIRST_AGENT_ROW = "spec-gate"
 STORY_1_BUILD = "stories[0].build"
 
 #: Over zero, so `POST /runs` accepts it, and under the one cent a harness can be handed.
@@ -115,18 +117,19 @@ def spent(api: httpx.Client, gates: GatesFixture, test_mode: None) -> Iterator[d
             api,
             run_id,
             lambda detail: (detail["alert"] or {}).get("park_kind") == "budget",
-            "the Run parking on its budget before story 1's first dispatch",
+            "the Run parking on its budget before the first agent dispatch",
         )
     finally:
         api.post(f"{RUNS}/{run_id}/signals", json={"kind": "cancel"})
 
 
-def test_the_build_row_parks_budget_as_an_error_before_any_dispatch(
+def test_the_first_agent_row_parks_budget_as_an_error_before_any_dispatch(
     spent: dict[str, Any],
 ) -> None:
-    """Without the check the fake routes this row `blocked` after a `$0.02` attempt."""
+    """Without the check the fake dispatches this row and spends a `$0.02` attempt."""
     assert spent["run"]["status"] == "needs_you"
-    assert step_status(spent, STORY_1_BUILD) == "error"
+    assert step_status(spent, FIRST_AGENT_ROW) == "error"
+    assert step_status(spent, STORY_1_BUILD) == "planned"
     assert spent["alert"]["reason"].startswith("budget $0.00 / $")
 
 
