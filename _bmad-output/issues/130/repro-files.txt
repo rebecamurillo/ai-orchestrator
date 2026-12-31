@@ -1,0 +1,2 @@
+backend-api/tests/unit/application/rules/test_porcelain_quoted_paths.py
+backend-api/tests/unit/test_subprocess_git_quoted_status.py
