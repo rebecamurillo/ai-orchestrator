@@ -19,6 +19,7 @@ from orchestrator.application.steps.context import (
 from orchestrator.application.templates.agent_row import STORY_ID_KEY
 from orchestrator.domain.entities.attempt import Attempt
 from orchestrator.domain.entities.run import Run
+from orchestrator.domain.values import StepResult
 
 
 def environment(ctx: StepContext, attempt: Attempt, traceparent: str) -> dict[str, str]:
@@ -38,6 +39,18 @@ def environment(ctx: StepContext, attempt: Attempt, traceparent: str) -> dict[st
 def remaining(run: Run) -> Decimal | None:
     """What the Run may still spend, or `None` when it has no budget (FR-17)."""
     return run.budget_usd - budget.figure(run) if run.budget_usd is not None else None
+
+
+def spent(ctx: StepContext) -> StepResult | None:
+    """The `budget` park a Run with under one cent left takes before any commit or process
+    (issue #97); `None` while a dispatch may still be capped at a cent or more."""
+    run = require_run(ctx)
+    # A budget of exactly 0 is the repository-initialisation route's own (`NO_BUDGET` in
+    # `use_cases/repositories.py`), not a spent one: it dispatches as before issue #97.
+    if run.budget_usd == 0 or not budget.exhausted(run):
+        return None
+    park = budget.forced(run)
+    return StepResult(status="error", gate=ctx.row.gate, reason=park.reason, park=park)
 
 
 def add_dirs(ctx: StepContext, dispatch_cwd: Path) -> tuple[Path, ...]:

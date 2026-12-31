@@ -45,7 +45,6 @@ from orchestrator.application.steps import (
     agent_consult_review,
     agent_consult_senior,
     agent_consult_tree,
-    agent_env,
     agent_tail,
     agent_workdir,
 )
@@ -213,8 +212,7 @@ def _consult(ctx: StepContext, stop: _Stop) -> StepResult:
     orphan = stop.entry.get(consult.ORPHAN_PGID_KEY)
     if isinstance(orphan, int):
         require_process(ctx).kill_group(orphan)
-    remaining = agent_env.remaining(require_run(ctx))
-    if remaining is not None and remaining <= 0:
+    if budget.exhausted(require_run(ctx)):
         return _parked(ctx, stop, FAILED, NO_BUDGET)
     block = stop.block
     name = str(block.get(HARNESS_KEY) or "") or resolved_text(ctx.with_resolved, HARNESS_KEY)
