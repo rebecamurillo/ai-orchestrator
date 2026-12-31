@@ -136,13 +136,21 @@ async def test_the_close_refuses_then_releases_once_the_edit_is_confirmed(api: A
             json={"kind": "session_end", "payload": {"confirmed_paths": [STORIES]}},
         )
         read = await client.get(f"{RUNS}/{api.run_id}/session")
+        run_read = await client.get(f"{RUNS}/{api.run_id}")
 
     assert refused.status_code == HTTP_CONFLICT
     assert refused.json()["detail"].endswith(STORIES)
     assert extra.status_code == HTTP_UNPROCESSABLE
     assert ended.status_code == HTTP_OK, ended.text
-    # the POST's own read model is the list view's, which answers without the parked row
-    assert ended.json()["admitted_signals"] == ["skip_step", "skip_story", "cancel"]
+    # Issue #107, 2026-12-31: the POST answers with the parked row, as `GET /runs/{id}` does.
+    assert ended.json()["admitted_signals"] == [
+        "answer",
+        "skip_step",
+        "skip_story",
+        "skip_epic",
+        "cancel",
+    ]
+    assert ended.json()["admitted_signals"] == run_read.json()["admitted_signals"]
     assert read.json()["active"] is False
 
 
