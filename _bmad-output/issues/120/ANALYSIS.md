@@ -4,8 +4,8 @@ e2e: no
 
 # Issue #120 — anchors are not protected for `agent` and `git.commit` rows outside a loop
 
-Status of this analysis: **blocked** on one product decision (see the end of `## Fix`). Every
-other section is complete, so once that decision is made the fix can be built from this file.
+Status of this analysis: **done**. The one product decision it stopped on was answered by the
+owner on 2026-12-31 with option (b); see `## Fix` → "Owner decision".
 
 ## Symptom
 
@@ -126,6 +126,18 @@ names only `bccc40dc` and `bd5b4011`, so no later commit fixed it.
   5. The issue-template shape: an `auto` Run with no `spec_folder` whose agent writes
      `{issue_folder}/SPEC.md` and `{issue_folder}/stories.yaml` does **not** park.
   6. A spec Run's gate-row shape writing `initiatives/demo/gate-result.md` does **not** park.
+  7. Owner decision (b), auto lane, rows outside a loop: `agent` A (`writes: ["AGENTS.md"]`,
+     status `done`) → `git.commit` C1. C1 staging `AGENTS.md` commits (`status == "done"`).
+  8. Same plan, C1 staging `AGENTS.md` **and** `specs/demo/SPEC.md`: parks `protected_path`
+     with hits exactly `["specs/demo/SPEC.md"]`.
+  9. `agent` A (`writes: ["AGENTS.md"]`) → `git.commit` C1 → `agent` B (no `writes`) →
+     `git.commit` C2. C2 staging `AGENTS.md` parks `protected_path` on `AGENTS.md`: A's
+     `writes` does not carry over past C1.
+  10. Interactive lane: an `agent` row's `writes` lets nothing through at the following
+      `git.commit`; only the nearest `conversation` row's `writes` does (R1 unchanged).
+
+  Failing today: 8 and 9 (C1/C2 get no rule, so they commit everything) and 1–4. Case 7 passes
+  today only because nothing is checked; after the fix it is what proves the exemption.
 
 ## Fix
 
@@ -151,13 +163,51 @@ What changes, in `application/` only (pure; no new port, no AD change):
    auto lane keeps the plain `check`, which is what keeps `issue_folder/SPEC.md` free.
 4. `steps/git_commit.py` is unchanged. Once the rule is bound, its existing `_protected` call
    applies it.
+5. Owner decision (b), auto lane only: `rules/protected_paths.py::FrameAnchors` gains one field,
+   `declared: tuple[str, ...] = ()`. On the auto lane `FrameAnchors.check` passes
+   `(*accepted, *self.declared)` as the excluded set to the plain `check`. That is an exact-path
+   exclusion, the same one `agent_tail.py:269` already applies to the row's own
+   `declared(with_resolved)`. It is never added on the interactive lane. `walk_context` fills
+   it only for a `git.commit` row on an auto-lane Run, from the Run's rows
+   (`writers.steps.list_for_run`): every `agent` row with
+   `previous_commit.seq < seq < row.seq` that ran (status not `planned`, `queued` or
+   `skipped`), taking `protected_paths.declared(r.with_resolved)`. These are the paths the
+   planner already resolved (`templates/agent_row.py:75`), so they are the ones the tail let
+   through. `previous_commit` is the last `git.commit` row before this one in plan order, or
+   none. The window is by plan order and applies to every auto-lane `git.commit` row, in a loop
+   or not, because the decision does not restrict it. No shipped in-loop row declares `writes`
+   on an `agent` today, so in practice only `repo-init` changes. Helper:
+   `walk_frame.commit_declared(rows, row) -> tuple[str, ...]`, pure. `walk_context.py` is
+   180 lines and `walk_frame.py` 163, so both stay under the 400-line cap.
+
+**Owner decision, 2026-12-31 (answer to this analysis's blocking condition), quoted:**
+
+> Owner decision, 2026-12-31: option (b). On the auto lane, a git.commit row lets through
+> exactly the paths declared in `writes` by the agent rows that ran since the previous
+> git.commit row (the same resolved paths the agent tail already lets through for those rows),
+> and nothing else. Every other anchor in that commit still parks protected_path. The
+> interactive lane and conversation rows keep ruling R1 unchanged. Cover it with unit tests on
+> a fixture plan the test owns: a declared path is committed; an undeclared anchor staged in
+> the same commit parks; a `writes` declared by an agent row that ran before an earlier
+> git.commit row does not carry over to a later one. Do not edit the root AGENTS.md, any other
+> AGENTS.md or the architecture spine: the sentence for hard rule 1 and AD-17 is added on the
+> pull request by the lead after the owner approves its wording. Say in PR.md that this rule
+> text is pending and quote this decision.
+
+Constraints this sets for the later steps:
+- No `AGENTS.md` and no `_bmad-output/architecture/ARCHITECTURE-SPINE.md` edit in this change.
+- `PR.md` must say that the hard-rule-1 / AD-17 sentence for the auto-lane `git.commit`
+  exemption is pending, to be added on the pull request by the lead once the owner approves
+  its wording, and must quote the decision above.
+- The code comment on the exemption cites "issue #120, owner decision 2026-12-31 (option b)".
+  It does not restate the rule, because the rule text is not written yet.
 
 Why this removes the cause and not only the symptom: the defect is that the rule is never
 built for a frameless row, so both readers see "no rule". Building it in the one place that
 builds it for framed rows gives both call sites AD-17's rule unchanged, by the same object, on
 both lanes.
 
-**The decision this analysis stops on.** `templates/repo-init.yaml` runs, outside a loop,
+**The decision this analysis stopped on (answered above with option (b)).** `templates/repo-init.yaml` runs, outside a loop,
 `context` (an `agent` row with `writes: ["AGENTS.md"]` that writes `AGENTS.md` and is told
 "Never commit"), then the `context-review` checkpoint, then `commit` (`git.commit`). With the
 rule bound, the agent tail still lets `AGENTS.md` through via the row's `writes`. The
@@ -256,11 +306,41 @@ settle which of these is correct:
   inside a loop.
 - No skipped, `xfail` or `fixme` test touches these names.
 
+**Decision (b): what the new `FrameAnchors.declared` field and the commit window reach:**
+
+- Constructor sites of `FrameAnchors`:
+  - `backend-api/src/orchestrator/application/use_cases/walk_frame.py:92` is the one source
+    site and gains the argument;
+  - test sites, all by keyword, get the default `declared=()` and are unchanged:
+    - `tests/unit/application/test_protected_paths_operator_edit.py:35`, `:56`;
+    - `tests/unit/application/steps/test_agent_protected_paths.py:328`, `:350`, `:428`;
+    - `tests/unit/application/test_protected_paths_rule.py:188`, `:199`, `:210`, `:241`,
+      `:249`, `:276`, `:285`;
+    - `tests/unit/application/test_interactive_anchors.py:140`, `:141`.
+- `FrameAnchors.check` is called only from `steps/git_commit.py:220`. With `declared=()` the
+  excluded set is exactly `accepted`, as today.
+- `tests/unit/test_run_environment.py` fixes the `ProtectedPaths` protocol's member set.
+  Unchanged: `check`'s signature stays the same, and the new field is a dataclass field, not a
+  protocol member.
+- In-loop commit-guard tests (`test_agent_protected_paths.py::test_the_commit_guard_parks_on_an_uncommitted_anchor_and_commits_nothing`,
+  `::test_the_commit_guard_sees_an_anchor_an_earlier_attempt_of_the_frame_committed`,
+  `::test_the_commit_guard_refuses_a_staged_rename_of_an_anchor`;
+  `test_interactive_anchors.py::test_ac4_*`): unchanged. Their agent rows declare no `writes`
+  (searched: no `writes` in those files' agent fixtures), and the interactive lane never gets
+  `declared`.
+- Shipped and fixture templates with `writes` on an `agent` row:
+  - `templates/repo-init.yaml:56`, `tests/e2e/templates/repo-init.yaml:40` and
+    `tests/unit/application/templates/fixtures/exemplars/repo-init.yaml`. Their `commit` now
+    lets `AGENTS.md` through, which is the decided behaviour. The e2e scenarios stay green: the
+    fake harness writes no `AGENTS.md`;
+  - `templates/drafts/story-staged.yaml:270`, `:423`: a draft, never seeded. Its `writes`
+    paths are `.auto/*.json` files, not anchors.
+
 Search: backend-api `src` and the `tests/unit` + `tests/e2e` lanes (pytest; `make test`,
 `make e2e-api`; web-client does not reach this code) for `frame_anchors`, `_step_ports`,
 `read_frame`, `walk_context.context`, `_allowed`, `protected_paths=` / `ports.protected_paths`,
 `.anchors`, `agent_tail.protected`, `frame=None` / `frame is None` / "outside a frame",
-`protected_path`, `repo-init`, `bmad.install`, `AGENTS.md`, `xfail|fixme`; 13 callers, 24 tests.
+`protected_path`, `repo-init`, `bmad.install`, `AGENTS.md`, `xfail|fixme`, `FrameAnchors(`, `writes`; 15 callers, 40 tests.
 
 ## End to end
 
