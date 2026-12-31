@@ -71,7 +71,7 @@ def _refuse(run: Run, turns: Sequence[Attempt]) -> Attempt:
     last = max(turns, key=lambda turn: turn.n, default=None)
     if last is None or last.status != "error":
         raise Conflict(NOT_FAILED)
-    if run.budget_usd is not None and run.budget_usd - budget.figure(run) <= 0:
+    if budget.exhausted(run):
         raise Conflict(NO_BUDGET)
     return last
 

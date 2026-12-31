@@ -152,7 +152,7 @@ def _refuse(run: Run, row: StepRun | None, text: str, reopen: bool) -> None:
         raise Conflict(NO_SESSION)
     if not text.strip():
         raise Invalid(EMPTY_MESSAGE)
-    if run.budget_usd is not None and run.budget_usd - budget.figure(run) <= 0:
+    if budget.exhausted(run):
         raise Conflict(NO_BUDGET)
 
 

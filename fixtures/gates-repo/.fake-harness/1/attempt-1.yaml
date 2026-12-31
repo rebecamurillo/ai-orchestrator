@@ -19,4 +19,4 @@ story_file:
 
     Where should the notification be posted?
 exit_code: 0
-usage: { tokens_in: 120, tokens_out: 340, cost_usd: "0.01" }
+usage: { tokens_in: 120, tokens_out: 340, cost_usd: "0.02" }
