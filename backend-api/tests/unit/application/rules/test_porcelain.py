@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from orchestrator.application.rules.porcelain import entry
+from orchestrator.application.rules.protected_paths import FrameAnchors
+from orchestrator.application.steps.git_commit import _changed
+from tests.unit.fakes.git import FakeGit
 
 
 def test_a_bare_path_is_taken_as_it_is() -> None:
@@ -80,3 +85,11 @@ def test_a_backslash_that_starts_no_escape_is_kept_literally(text: str) -> None:
 
 def test_an_unterminated_quote_is_returned_as_it_came() -> None:
     assert entry('?? "open') == ("??", ('"open',))
+
+
+def test_the_commit_guard_sees_a_renamed_anchor_whose_quoted_old_end_holds_the_arrow() -> None:
+    changed = _changed('R  "a -> b/AGENTS.md" -> new.md\n')
+    rule = FrameAnchors(git=FakeGit(), worktree=Path("/w"), anchors=frozenset())
+
+    assert changed == ("a -> b/AGENTS.md -> new.md",)
+    assert rule.check(changed=changed, accepted=()) == ("a -> b/AGENTS.md",)

@@ -316,7 +316,8 @@ def _staged(changed: Sequence[str]) -> list[Change]:
     `old -> new`, which matches no anchor and no basename — and the code that would say
     whether it is one is the part that was stripped. Both readings are therefore offered:
     the string as it came, and the two ends AD-17 reads a rename as. Only a real anchor is a
-    hit, so the reading that was wrong costs nothing.
+    hit, so the reading that was wrong costs nothing. An end may itself hold the arrow (git
+    quoted it, `_changed` unquoted it), so every arrow is offered as the split.
 
     The kind is `modified` for the string itself: the commit-guard reports paths and not
     kinds, and nothing downstream of it reads one.
@@ -324,8 +325,9 @@ def _staged(changed: Sequence[str]) -> list[Change]:
     changes: list[Change] = []
     for entry in changed:
         changes.append(Change(path=entry, kind="modified"))
-        if RENAME_ARROW in entry:
-            old, new = entry.split(RENAME_ARROW, 1)
+        parts = entry.split(RENAME_ARROW)
+        for cut in range(1, len(parts)):
+            old, new = RENAME_ARROW.join(parts[:cut]), RENAME_ARROW.join(parts[cut:])
             changes.extend(_two_ends(old.strip(), new.strip()))
     return changes
 
