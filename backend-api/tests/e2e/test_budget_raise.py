@@ -6,9 +6,10 @@ doing* — which is two different things depending on the row the budget park la
 its own file routed to, and the Run parks on top of it.
 
 The gates fixture already scripts both, with no new scenario file: story 1's first dispatch
-costs `$0.01` and routes **blocked**, its second costs `$0.02` and routes **done**. So a Run
+costs `$0.02` and routes **blocked**, its second costs `$0.02` and routes **done**. So a Run
 created with a budget under the first cost parks `budget` over a `blocked` row, and one whose
-budget is cleared again by the second dispatch parks `budget` over a `done` row. The two
+budget is cleared again by the second dispatch parks `budget` over a `done` row. Each budget
+leaves at least one cent at its dispatch: under a cent no harness starts at all (issue #97). The two
 raises those need are AD-13's two outcomes:
 
 - over `blocked`: `park_kind` goes back to `blocked`, the Run stays `needs_you`, and the
@@ -49,12 +50,15 @@ DECLARED_BRANCH = "epics/gates"
 STORY_1_BUILD = "stories[0].build"
 STORY_1_VERIFY = "stories[0].verify"
 
-#: Under `.fake-harness/1/attempt-1.yaml`'s own `cost_usd: "0.01"`, so the first dispatch
-#: routes `blocked` and then parks `budget` on top of it (`_spend_and_budget`, FR-17).
-STARTING_BUDGET = "0.005"
-#: Over the spend after attempt 1 (`$0.01`) and under the spend after attempt 2 (`$0.03`),
-#: so the Answer's own dispatch runs and then parks `budget` over a row that routed `done`.
-SECOND_BUDGET = "0.02"
+#: At least one cent, so the first dispatch runs, and under `.fake-harness/1/attempt-1.yaml`'s
+#: own `cost_usd: "0.02"`, so it routes `blocked` and then parks `budget` on top of it
+#: (`_spend_and_budget`, FR-17). Revised for issue #97 (2026-12-31): the old `"0.005"` left
+#: under a cent, which now parks `budget` before any dispatch.
+STARTING_BUDGET = "0.015"
+#: One cent over the spend after attempt 1 (`$0.02`) and under the spend after attempt 2
+#: (`$0.04`), so the Answer's own dispatch runs and then parks `budget` over a row that routed
+#: `done`. Revised for issue #97 (2026-12-31) with the fixture's first cost.
+SECOND_BUDGET = "0.03"
 #: Clear of everything the fixture costs, so the last raise really resumes the walk.
 FINAL_BUDGET = "5"
 

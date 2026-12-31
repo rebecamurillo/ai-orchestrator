@@ -177,9 +177,16 @@ def test_a_misconfigured_condition_is_never_offered() -> None:
 
 
 def test_a_blocked_stop_that_is_also_over_budget_parks_as_today() -> None:
+    """Issue #97 (Operator, 2026-12-31): the Run starts under budget at the gate figure too,
+    since a Run with under one cent left now parks `budget` before any dispatch; the
+    dispatch itself is what overspends."""
     gateway = FakeGateway()
     world = with_spend(
-        a_blocking_world(run=a_run(budget_usd=Decimal("1.00"), spend_usd=Decimal("0"))),
+        a_blocking_world(
+            run=a_run(
+                budget_usd=Decimal("1.00"), spend_usd=Decimal("0"), gate_spend_usd=Decimal("0")
+            )
+        ),
         gateway=gateway,
     )
     gateway.script(world.run.id, world.attempt.id, spend("5.00"))

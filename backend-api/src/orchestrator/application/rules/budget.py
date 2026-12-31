@@ -17,10 +17,20 @@ from decimal import Decimal
 from orchestrator.domain.entities.run import Run
 from orchestrator.domain.values import Park
 
+#: The smallest amount a harness can be handed: the claude adapter renders its cap in cents,
+#: and a remainder under one cent becomes `--max-budget-usd 0.00`, which the CLI rejects
+#: (issue #97).
+MIN_DISPATCH = Decimal("0.01")
+
 
 def figure(run: Run) -> Decimal:
     """The spend every budget comparison uses: the higher of the gateway and harness totals."""
     return run.gate_spend_usd
+
+
+def exhausted(run: Run) -> bool:
+    """Whether a capped Run has less than `MIN_DISPATCH` left: no harness may start (issue #97)."""
+    return run.budget_usd is not None and run.budget_usd - figure(run) < MIN_DISPATCH
 
 
 def check(run: Run) -> Park | None:

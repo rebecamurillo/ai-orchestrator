@@ -160,7 +160,7 @@ class AgentExecutor:
         if agent_workdir.declared(ctx):
             records.note_member(ctx, agent_workdir.declared(ctx))
         _orphan_control(ctx)
-        prepared = _prepare(ctx, found)
+        prepared = agent_env.spent(ctx) or _prepare(ctx, found)
         if isinstance(prepared, StepResult):
             return prepared
         return _dispatch(ctx, found, _start(ctx), prepared)
