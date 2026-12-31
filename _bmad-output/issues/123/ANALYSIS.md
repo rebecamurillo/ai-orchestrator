@@ -133,7 +133,8 @@ Tests that pin this behaviour:
 | --- | --- | --- |
 | `tests/unit/files-search.test.tsx` | *FilesTree · the / key* › *a pending search is taken on mount: the field is focused and the flag cleared* | Revised (maintenance, race in the test): same assertions, focus now awaited. |
 | `tests/unit/files-search.test.tsx` | *a failed read spends a pending search: Read again does not take focus* | Unchanged — not touched (see observations). |
-| `tests/unit/files-search.test.tsx` | *focuses the search from the page body without typing the /*, *does nothing when / is typed inside a text field*, *inside the run page’s panes the tree binds no / of its own* | Unchanged — synchronous key path, not edited. |
+| `tests/unit/files-search.test.tsx` | *focuses the search from the page body without typing the /* | Revised (maintenance, race in the test; approved by the lead for the Operator, 2026-12-31): the `/` listener is bound in a passive effect, `src/components/files/FilesTree.tsx:60-63`, so under the repro clock `press('/')` ran before it existed and the focus read `<body>` at `:167`. The case now waits for the `keydown` listener to be bound before it presses `/`; every assertion (field focused, default prevented, nothing typed) is kept. |
+| `tests/unit/files-search.test.tsx` | *does nothing when / is typed inside a text field*, *inside the run page’s panes the tree binds no / of its own* | Unchanged — not edited. |
 | `tests/unit/files-search-key.test.ts` | `openFilesSearch` / `takePendingSearch` cases | Unchanged — store functions not edited. |
 | `tests/unit/files-solo.test.tsx` | *the disabled field takes and drops a pending `/`*, *a `/` pressed while the tab is shown is dropped, never left pending* | Unchanged — no source change. |
 | `tests/unit/run-panes-search-key.test.tsx` | `/` key cases on the run page | Unchanged — no source change. |
@@ -144,7 +145,7 @@ No skipped, `fixme` or `xfail` test references these names.
 
 Search: web-client vitest `tests/unit/**` and playwright `tests/e2e/**`, plus `src/**` (backend
 lanes not relevant: web-client-only test) for `takePendingSearch`, `$filesSearchPending`,
-`openFilesSearch`, `FilesSearch`, `data-files-search`, `document.activeElement`; 12 callers, 8 test files/groups (1 revised).
+`openFilesSearch`, `FilesSearch`, `data-files-search`, `document.activeElement`; 12 callers, 8 test files/groups (2 cases revised).
 
 ## End to end
 

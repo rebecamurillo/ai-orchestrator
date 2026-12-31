@@ -161,8 +161,13 @@ describe('FilesTree · search', () => {
 });
 
 describe('FilesTree · the / key', () => {
+  // Issue #123 (2026-12-31): the `/` listener is bound in a passive effect (FilesTree.tsx), which
+  // may run after the tree is in the DOM, so the case waits for it; no assertion is relaxed.
   it('focuses the search from the page body without typing the /', async () => {
+    const bound = vi.spyOn(document, 'addEventListener');
     const field = await mount();
+    await waitFor(() => expect(bound).toHaveBeenCalledWith('keydown', expect.any(Function)));
+    bound.mockRestore();
     const event = press('/');
     expect(document.activeElement).toBe(field);
     expect(event.defaultPrevented).toBe(true);
