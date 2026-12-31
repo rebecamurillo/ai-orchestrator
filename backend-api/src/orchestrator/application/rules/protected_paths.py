@@ -167,6 +167,34 @@ def check(
     return tuple(hits.values())
 
 
+def scope_of(frame: str | None) -> str:
+    """The key an accept is stored under: the row's frame, or `""` outside any loop."""
+    return frame or ""
+
+
+def accepted_for(
+    run_wide: Sequence[str], frame_accepts: Mapping[str, Sequence[str]], frame: str | None
+) -> tuple[str, ...]:
+    """What a check of a row in `frame` excludes: the pre-issue-#2 list, which is Run-wide,
+    plus the accepts of exactly that scope (AD-17). An `epics[i]` row is its own scope."""
+    return tuple(dict.fromkeys((*run_wide, *frame_accepts.get(scope_of(frame), ()))))
+
+
+def with_accepts(
+    frame_accepts: Mapping[str, Sequence[str]], frame: str | None, files: Sequence[str]
+) -> dict[str, tuple[str, ...]]:
+    """`frame_accepts` with `files` added under the scope of `frame`, without duplicates."""
+    scope = scope_of(frame)
+    merged = tuple(dict.fromkeys((*frame_accepts.get(scope, ()), *files)))
+    return {**{key: tuple(paths) for key, paths in frame_accepts.items()}, scope: merged}
+
+
+def all_accepted(run: Run) -> tuple[str, ...]:
+    """Every file the Run has accepted in any scope, the legacy list first, once each."""
+    scoped = (path for paths in run.frame_accepts.values() for path in paths)
+    return tuple(dict.fromkeys((*run.accepted_paths, *scoped)))
+
+
 def folder_patterns(writes: Sequence[str], initiative_folder: str, slug: str) -> tuple[str, ...]:
     """A conversation row's `writes` as patterns under `{initiative_folder}/{slug}/`.
 

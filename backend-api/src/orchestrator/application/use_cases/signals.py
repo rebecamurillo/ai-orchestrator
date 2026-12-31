@@ -38,7 +38,7 @@ fact about the Run, the same shape as the Accept's own check below.
 already wrote down: the files an Operator accepts are exactly the files AD-17 reported, kept
 on that park's own gate record. A shorter list would leave a hit unaccepted and park the
 resumed tail on the same file again; a longer one would record an acceptance the Run never
-asked for, and `run.accepted_paths` is what AD-17 subtracts on every later check of the
+asked for, and `run.frame_accepts` is what AD-17 subtracts on every later check of the
 frame. Neither is a mismatch AD-13's table can see — it is keyed on statuses and kinds, not
 on a payload against stored state — so it is checked here, before anything is written.
 """

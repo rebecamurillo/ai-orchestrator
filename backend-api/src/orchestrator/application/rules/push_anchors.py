@@ -5,7 +5,7 @@ Every path a merge Run brings to `main` meets here, whoever wrote it: the `git.m
 executor's commit, the merge agent's own `git commit`, edits after a `merge --abort`. An
 anchor or an existing test file in `origin/{branch}..HEAD` is a hit when HEAD's content is not
 the content at the tip of the merge's source branch; the Operator's `continue` naming it lets
-it stand through `run.accepted_paths`.
+it stand through the accepts of the row's scope (`run.frame_accepts`).
 """
 
 from __future__ import annotations

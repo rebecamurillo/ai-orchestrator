@@ -2,10 +2,10 @@
 
 Four tables and no more, because the ER diagram has four: a Run plans rows, a row executes
 attempts, a Run records gates. Every list and every map is `jsonb` — `pinned_versions`,
-`inputs`, `plan_refs`, `engine_ref`, `accepted_paths`, `worktrees`, `compare_urls`,
-`with_resolved`, `frozen_test_files`, `payload` — because each is short, always read whole
-with its row, and never queried into. Money is `numeric(12, 6)` and hours `numeric(10, 2)`
-(Consistency Conventions); a float would round a cost the Operator is shown.
+`inputs`, `plan_refs`, `engine_ref`, `accepted_paths`, `frame_accepts`, `worktrees`,
+`compare_urls`, `with_resolved`, `frozen_test_files`, `payload` — because each is short,
+always read whole with its row, and never queried into. Money is `numeric(12, 6)` and hours
+`numeric(10, 2)` (Consistency Conventions); a float would round a cost the Operator is shown.
 
 The three unique indexes are the guarantees the use cases in 4.4 and 4.6 rely on and the
 fakes in `tests/unit/fakes/runs.py` mirror: `(run_id, seq)` and `(run_id, path)` are what
@@ -135,6 +135,9 @@ class RunRow(Base):
     park_seq: Mapped[int] = mapped_column(Integer(), server_default="0")
     pause_requested: Mapped[bool] = mapped_column(Boolean(), server_default=text("FALSE"))
     accepted_paths: Mapped[list[str]] = mapped_column(JSONB())
+    frame_accepts: Mapped[dict[str, list[str]]] = mapped_column(
+        JSONB(), server_default=text("'{}'::jsonb")
+    )
     standing_rules: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB(), server_default=text("'[]'::jsonb")
     )

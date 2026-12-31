@@ -43,6 +43,7 @@ from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 from uuid import UUID
 
+from orchestrator.application.rules import protected_paths
 from orchestrator.application.steps.step_ports import StepPorts
 from orchestrator.application.steps.verify_failure import VerifyFailure
 from orchestrator.application.use_cases.record_attempt_facts import FactsPorts
@@ -131,8 +132,10 @@ class RunEnvironment:
     worktrees: tuple[Worktree, ...] = ()
     #: Every compare URL this Run has recorded so far (one per epic, for an epic loop).
     compare_urls: tuple[str, ...] = ()
-    #: `run.accepted_paths` — files an earlier `continue` let through (AD-9).
+    #: `run.accepted_paths` — files accepted before issue #2, Run-wide (AD-9).
     accepted_paths: tuple[str, ...] = ()
+    #: `run.frame_accepts` — every later accept, by the scope of the row it answered.
+    frame_accepts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     #: The Run itself, for the three things that need the entity and not a column of it:
     #: `env_for(run=…)`, `Tracer.attempt_span(run, …)` and `budget_usd - spend_usd`. `None`
     #: in every `RunEnvironment(...)` written before 5.4.
@@ -157,6 +160,10 @@ class RunEnvironment:
     bmad_bin: str | None = None
     #: The Run's rows, resolved by the walker for a `conversation` row only.
     plan_rows: tuple[StepRun, ...] = ()
+
+    def accepted_for(self, frame: str | None) -> tuple[str, ...]:
+        """The accepts a check of a row in `frame` excludes (AD-17, issue #2)."""
+        return protected_paths.accepted_for(self.accepted_paths, self.frame_accepts, frame)
 
     def base_dir(self, work_dir: str) -> Path:
         """`{work_dir}/{project.slug}/{repository.slug}/base` — the one layout (AD-14)."""

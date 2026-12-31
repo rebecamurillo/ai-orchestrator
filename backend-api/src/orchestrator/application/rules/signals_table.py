@@ -211,7 +211,7 @@ def accepted_files(payload: dict[str, Any]) -> tuple[str, ...]:
     """The files a `continue` on a `protected_path` park accepted, in the order they came.
 
     A payload that is not a sequence of files accepts none: a bare string would otherwise
-    be spread one character per "file" into `run.accepted_paths`, and anything else would
+    be spread one character per "file" into `run.frame_accepts`, and anything else would
     raise where the table describes no outcome.
     """
     supplied = payload.get(FILES_KEY)

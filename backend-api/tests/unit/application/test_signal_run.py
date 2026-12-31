@@ -135,7 +135,10 @@ def test_continue_on_a_protected_path_park_resumes_the_row_and_keeps_the_files()
     outcome = send(world, "continue", files=["tests/unit/test_a.py"])
 
     assert world.status_of(BUILD) == "running"
-    assert outcome.run.accepted_paths == ("tests/unit/test_a.py",)
+    # issue #2 (Operator triage 2026-12-25 and 2026-12-31): the file is accepted for the
+    # parked row's frame, and the Run-wide legacy list is not extended
+    assert outcome.run.frame_accepts == {"stories[0]": ("tests/unit/test_a.py",)}
+    assert outcome.run.accepted_paths == ()
 
 
 def test_an_accepted_file_is_added_to_the_ones_an_earlier_continue_accepted() -> None:
@@ -143,7 +146,10 @@ def test_an_accepted_file_is_added_to_the_ones_an_earlier_continue_accepted() ->
 
     outcome = send(world, "continue", files=["two.py"])
 
-    assert outcome.run.accepted_paths == ("one.py", "two.py")
+    # issue #2 (Operator triage 2026-12-25 and 2026-12-31): an accept recorded before the fix
+    # stays Run-wide; the new one is kept under the parked row's frame
+    assert outcome.run.accepted_paths == ("one.py",)
+    assert outcome.run.frame_accepts == {"stories[0]": ("two.py",)}
 
 
 def test_continue_on_a_plan_stale_park_resumes_the_recorded_plan() -> None:
