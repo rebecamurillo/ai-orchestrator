@@ -35,10 +35,19 @@ never touched.
   holds every product file the upgrade replaced or removed. A product file whose content you
   had edited is listed as `edited` and its copy is in `previous/`.
 - **Refusals** print `refused: nothing was changed` and leave the folder as it was. Exit 3:
-  a working step runs (or the hold answered 409). Exit 4: the release changes
+  a working step runs (or the hold answered 409); each listed row is work in flight (an agent
+  turn, a consult or a running step): wait for it to end, then run the same `upgrade` again. A
+  row of kind `session` is a conversation turn that is answering: when it ends the conversation
+  waits for the operator, which does not block the hold; to upgrade without waiting for the
+  operator's answer, follow § Initiative conversations. Exit 4: the release changes
   `DBOS_APPLICATION_VERSION` and Runs are in the engine — finish or cancel them. Exit 5: the
   folder has no `product-files.json` — follow § Migrating an existing folder. Exit 1: anything
   else failed (the line says what). Exit 0: upgraded.
+- **The registry token.** Without `--no-pull`, `upgrade` (like `install`) logs in to ghcr.io
+  with `GHCR_TOKEN`, then `GITHUB_TOKEN`, read from the shell environment of the command only:
+  neither this folder's `.env` nor an earlier `docker login` is used. With neither set it asks
+  for one, and with `--yes` or a closed stdin it stops with exit 1 naming both variables.
+  `--no-pull` skips the registry and uses the images already on this machine.
 - **Rollback** is `./install.sh upgrade --tag <older>`, plus restoring the `pg_dump` of
   `backups/` when the newer release migrated the schema: migrations run forward only, so
   running an older release on a migrated database is expected to fail closed. By hand the
