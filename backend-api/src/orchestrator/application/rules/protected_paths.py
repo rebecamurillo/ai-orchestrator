@@ -58,7 +58,7 @@ AGENTS_FILENAME = "AGENTS.md"
 
 WRITES_KEY = "writes"
 
-#: How a commit-guard entry spells a rename (`git_commit._changed`): `old -> new`.
+#: How a plain string handed to `FrameAnchors.check` may spell a rename: `old -> new`.
 RENAME_ARROW = porcelain.RENAME_ARROW
 
 #: The status letters a code can carry, for the kind each line reports.
@@ -311,23 +311,24 @@ class FrameAnchors:
 
 
 def _staged(changed: Sequence[str]) -> list[Change]:
-    """What the commit-guard staged, as changes. `git_commit.py` strips porcelain's status
-    letters and keeps the remainder, so a *rename* of an anchor arrives as the single string
-    `old -> new`, which matches no anchor and no basename — and the code that would say
-    whether it is one is the part that was stripped. Both readings are therefore offered:
-    the string as it came, and the two ends AD-17 reads a rename as. Only a real anchor is a
-    hit, so the reading that was wrong costs nothing. An end may itself hold the arrow (git
-    quoted it, `_changed` unquoted it), so every arrow is offered as the split.
+    """What the commit guard staged, as changes, each checked as the string it came as.
 
-    The kind is `modified` for the string itself: the commit-guard reports paths and not
-    kinds, and nothing downstream of it reads one.
+    A `porcelain.StagedPath` is exactly one path and is never split. A plain string holding
+    ` -> ` is still read the pre-issue-#130 way as well: split at its first arrow into the
+    two ends AD-17 reads a rename as. That reading is wrong for a plain string that is one
+    path whose name holds the arrow (`notes -> AGENTS.md` offers an `AGENTS.md`): a false
+    stop, never a miss, since the whole string is checked too. It cannot recover a joined
+    rename whose old end holds the arrow (`a -> b/AGENTS.md -> new.md`); no caller builds
+    one, as the commit guard sends `StagedPath`s.
+
+    The kind is `modified` for the string itself: the commit guard reports paths and not
+    kinds, and nothing downstream of it reads one. Each path leaves as a plain `str`.
     """
     changes: list[Change] = []
     for entry in changed:
-        changes.append(Change(path=entry, kind="modified"))
-        parts = entry.split(RENAME_ARROW)
-        for cut in range(1, len(parts)):
-            old, new = RENAME_ARROW.join(parts[:cut]), RENAME_ARROW.join(parts[cut:])
+        changes.append(Change(path=str(entry), kind="modified"))
+        if not isinstance(entry, porcelain.StagedPath) and RENAME_ARROW in entry:
+            old, new = entry.split(RENAME_ARROW, 1)
             changes.extend(_two_ends(old.strip(), new.strip()))
     return changes
 

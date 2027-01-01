@@ -37,6 +37,18 @@ ESCAPES: dict[str, int] = {
 }
 
 
+class StagedPath(str):
+    """One path the commit guard staged, exactly as git named it — never a joined rename.
+
+    `git_commit.py` hands each end of a rename over as its own `StagedPath`, so
+    `protected_paths._staged` reads every one as a single path, ` -> ` in its name or not.
+    `ProtectedPaths.check(changed=…)` keeps its frozen `Sequence[str]` signature; this type
+    is the only way an entry says it is one path.
+    """
+
+    __slots__ = ()
+
+
 def entry(line: str) -> tuple[str, tuple[str, ...]]:
     """`line`'s status code and its unquoted paths: two for a rename or a copy, else one.
 

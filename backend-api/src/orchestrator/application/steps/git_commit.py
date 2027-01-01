@@ -204,11 +204,9 @@ def _park(ctx: StepContext, reason: str, *, output: str | None) -> StepResult:
 
 
 def _changed(status: str) -> tuple[str, ...]:
-    """The paths `git status --porcelain` listed, unquoted; a rename as `old -> new`."""
+    """The paths `git status --porcelain` listed, unquoted; each end of a rename on its own."""
     return tuple(
-        porcelain.RENAME_ARROW.join(porcelain.entry(line)[1])
-        for line in status.splitlines()
-        if line.strip()
+        path for line in status.splitlines() if line.strip() for path in porcelain.entry(line)[1]
     )
 
 
@@ -219,7 +217,8 @@ def _protected(
     rule = ctx.ports.protected_paths
     if rule is None:
         return ()
-    return rule.check(changed=changed, accepted=accepted)
+    staged = tuple(porcelain.StagedPath(path) for path in changed)
+    return rule.check(changed=staged, accepted=accepted)
 
 
 register(KIND, GitCommitExecutor())

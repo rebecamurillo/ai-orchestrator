@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from orchestrator.application.rules.porcelain import entry
+from orchestrator.application.rules.porcelain import StagedPath, entry
 from orchestrator.application.rules.protected_paths import FrameAnchors
 from orchestrator.application.steps.git_commit import _changed
 from tests.unit.fakes.git import FakeGit
@@ -91,5 +91,21 @@ def test_the_commit_guard_sees_a_renamed_anchor_whose_quoted_old_end_holds_the_a
     changed = _changed('R  "a -> b/AGENTS.md" -> new.md\n')
     rule = FrameAnchors(git=FakeGit(), worktree=Path("/w"), anchors=frozenset())
 
-    assert changed == ("a -> b/AGENTS.md -> new.md",)
-    assert rule.check(changed=changed, accepted=()) == ("a -> b/AGENTS.md",)
+    assert changed == ("a -> b/AGENTS.md", "new.md")
+    staged = tuple(StagedPath(path) for path in changed)
+    assert rule.check(changed=staged, accepted=()) == ("a -> b/AGENTS.md",)
+
+
+def test_a_plain_string_holding_the_arrow_is_still_read_both_ways() -> None:
+    """A caller that is not the commit guard may hand `check` a joined `old -> new`."""
+    rule = FrameAnchors(git=FakeGit(), worktree=Path("/w"), anchors=frozenset())
+
+    assert rule.check(changed=("AGENTS.md -> new.md",), accepted=()) == ("AGENTS.md",)
+
+
+def test_a_hit_on_one_staged_path_is_reported_as_a_plain_string() -> None:
+    rule = FrameAnchors(git=FakeGit(), worktree=Path("/w"), anchors=frozenset())
+
+    (hit,) = rule.check(changed=(StagedPath("x y/AGENTS.md"),), accepted=())
+
+    assert type(hit) is str

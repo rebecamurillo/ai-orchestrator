@@ -2,10 +2,13 @@
 2026-12-31; spine AD-17, hard rule 1).
 
 Git C-quotes such a path in `git status --porcelain` (`"my dir/AGENTS.md"`) whatever
-`core.quotePath` says; read with its quotes on, its basename is `AGENTS.md"` and the Run
-committed the anchor unstopped. The repository is this module's own: one story whose scripted
-agent writes `my dir/AGENTS.md` and leaves it uncommitted. The Run has to reach `needs_you`
-parked `protected_path`, its hit list naming the file unquoted.
+`core.quotePath` says; read with its quotes on, its basename is `AGENTS.md"` and matches no
+anchor. The repository is this module's own: one story whose scripted agent writes
+`my dir/AGENTS.md` and leaves it uncommitted. The stop this module observes is the agent
+row's tail, which reads the uncommitted tree through `protected_paths.uncommitted`; the Run
+parks there, before any `git.commit` row runs, so the commit guard's own reading is not what
+is exercised here (the unit suites cover it). The Run has to reach `needs_you` parked
+`protected_path`, its hit list naming the file unquoted.
 
 The workflow is the suite's own fixture pair (`tests/e2e/helpers/templates.py`), never a
 shipped Template (hard rule 6). Needs `ORCH_TEST_MODE=1` on the stack, as every scripted-harness
@@ -194,7 +197,8 @@ def stopped(api: httpx.Client, fixture_repo: QuotedFixture, test_mode: None) -> 
 
 
 def test_the_run_parks_naming_the_spaced_anchor_unquoted(stopped: dict[str, Any]) -> None:
-    """The defect: the quoted porcelain path matched no anchor and the Run walked on."""
+    """The defect: the agent tail read the quoted porcelain path, matched no anchor, and the
+    Run walked on."""
     alert = stopped["alert"]
 
     assert alert["park_kind"] == "protected_path"

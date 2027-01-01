@@ -15,9 +15,10 @@ import pytest
 from orchestrator.application.rules import protected_paths
 from orchestrator.application.rules.merge_conflict import unmerged_paths
 from orchestrator.application.rules.protected_paths import FrameAnchors
-from orchestrator.application.steps.git_commit import KIND, GitCommitExecutor
+from orchestrator.application.steps.git_commit import KIND, GitCommitExecutor, _changed
 from orchestrator.domain.entities.step_run import StepRun
 from orchestrator.domain.ports.git import Change
+from orchestrator.domain.values import StepResult
 from tests.unit.fakes.git import FakeGit
 from tests.unit.step_fixtures import WORKTREE, a_context, a_row
 
@@ -105,3 +106,64 @@ def test_untracked_names_a_quoted_path_unquoted() -> None:
 
 def test_an_unmerged_quoted_path_is_named_unquoted() -> None:
     assert unmerged_paths('UU "my dir/x.md"\n') == ("my dir/x.md",)
+
+
+# ── the commit guard: a rename is two paths, a name holding the arrow is one ─
+# The porcelain lines below are the ones real git printed for each case.
+
+
+def a_guarded_commit(line: str, *, workdir: str = "") -> tuple[StepResult, FakeGit]:
+    """One `git.commit` row over one porcelain line, checked by the real rule."""
+    if workdir:
+        git = FakeGit(status=[line])
+        row = a_row(
+            kind=KIND,
+            with_resolved={"message": "story 1-1: thing (orchestrator)", "workdir": workdir},
+            path="stories[0].commit-guard",
+        )
+    else:
+        git = FakeGit(status=[""], status_ignoring_submodules=[line])
+        row = a_commit_row()
+    rule = FrameAnchors(git=FakeGit(), worktree=Path(WORKTREE), workdir=workdir)
+    return GitCommitExecutor().execute(a_context(row, git=git, protected_paths=rule)), git
+
+
+def test_a_file_whose_name_holds_the_arrow_is_not_read_as_a_rename_into_an_anchor() -> None:
+    result, git = a_guarded_commit('A  "notes -> AGENTS.md"\n')
+
+    assert result.status == "done"
+    assert result.park is None
+    assert len(git.called("commit")) == 1
+
+
+def test_an_agents_file_under_a_folder_whose_name_holds_the_arrow_is_one_hit() -> None:
+    result, _ = a_guarded_commit('A  "a -> b/AGENTS.md"\n')
+
+    assert result.payload == {"hits": [{"path": "a -> b/AGENTS.md"}]}
+
+
+def test_renaming_an_anchor_away_is_a_hit_on_its_old_path() -> None:
+    result, git = a_guarded_commit('R  "my dir/AGENTS.md" -> "my dir/OLD.md"\n')
+
+    assert result.payload == {"hits": [{"path": "my dir/AGENTS.md"}]}
+    assert git.called("commit") == []
+
+
+def test_a_rename_into_an_anchor_name_is_a_hit_on_the_new_path_alone() -> None:
+    result, git = a_guarded_commit('R  src/a.md -> "new dir/AGENTS.md"\n')
+
+    assert result.park is not None
+    assert result.park.kind == "protected_path"
+    assert result.payload == {"hits": [{"path": "new dir/AGENTS.md"}]}
+    assert git.called("commit") == []
+
+
+def test_a_rename_inside_a_workdir_carries_the_prefix_on_both_ends() -> None:
+    result, git = a_guarded_commit('R  src/a.md -> "new dir/AGENTS.md"\n', workdir="my sub")
+
+    assert result.payload == {"hits": [{"path": "my sub/new dir/AGENTS.md"}]}
+    assert git.called("commit") == []
+
+
+def test_the_commit_guard_hands_the_rule_each_end_of_a_rename_as_its_own_path() -> None:
+    assert _changed('R  src/a.md -> "new dir/AGENTS.md"\n') == ("src/a.md", "new dir/AGENTS.md")
