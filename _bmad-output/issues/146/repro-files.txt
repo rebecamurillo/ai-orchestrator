@@ -1,0 +1,1 @@
+backend-api/tests/unit/application/rules/test_initiative_defect_count.py
