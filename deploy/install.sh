@@ -440,6 +440,23 @@ $(json_array_items "$1" "$2" run_id)
 EOF
 }
 
+# The lines an upgrade's exit-3 refusal adds after working_lines; no API call
+upgrade_working_advice() {   # upgrade_working_advice FILE ARRAYKEY TAG
+	local row session=0
+	while IFS= read -r row; do
+		[[ -n "$row" ]] || continue
+		[[ "$(item_string "$row" kind)" != "session" ]] || session=1
+	done <<EOF
+$(json_array_items "$1" "$2" run_id)
+EOF
+	printf 'each line above is work in flight (an agent turn, a consult or a running step): wait for it to end, then run the same upgrade command again (./install.sh upgrade --tag %s, with the options you used)\n' "$3"
+	if [[ "$session" -eq 1 ]]; then
+		printf 'a session turn is answering: when it ends, its conversation waits for the operator, and a waiting conversation does not stop this upgrade: run the same command again once the turn ends\n'
+		printf 'only a release that changes DBOS_APPLICATION_VERSION (refused with exit 4) needs more: POST /api/v1/instance/hold, then POST /api/v1/instance/upgrade-prepare, then ./install.sh upgrade --tag %s; upgrade-prepare cancels every initiative conversation that waits for the operator (reason upgrade), and each reopens as its next round at the next start\n' "$3"
+	fi
+	printf 'this order is documented in the guide page host/upgrade, § Initiative conversations, and in README.md § Upgrading of this folder\n'
+}
+
 # ── 1. prerequisites ─────────────────────────────────────────────────────────
 check_tools() {
 	need_cmd docker "install Docker Desktop or Docker Engine: https://docs.docker.com/get-docker/"
@@ -469,9 +486,12 @@ resolve_token() {
 		say "The images are published to ghcr.io as private packages. A GitHub personal access"
 		say "token that can read them is needed (classic token, scope read:packages; add repo"
 		say "when the same token will clone and push your repositories)."
-		prompt token "GitHub token: " secret
+		say "The token is read from GHCR_TOKEN, then GITHUB_TOKEN, in the shell environment of this"
+		say "command only: neither this folder's .env nor an earlier docker login is used."
+		say "--no-pull skips the registry and uses the images already on this machine."
+		prompt token "GitHub token: " secret || true
 	fi
-	[[ -n "$token" ]] || die "no GitHub token — set GHCR_TOKEN (or GITHUB_TOKEN) or run without --yes"
+	[[ -n "$token" ]] || die "no GitHub token — set GHCR_TOKEN (or GITHUB_TOKEN) in the shell environment of this command (.env and an earlier docker login are not read), or pass --no-pull to use the images already on this machine"
 }
 
 ghcr_login() {
@@ -1429,7 +1449,7 @@ cmd_upgrade() {
 			refuse 1 "backend-api is running but its API did not answer (/healthz ${health}, /api/v1/instance/activity ${activity}) — ./install.sh logs"
 		fi
 		working="$(working_lines "${scratch}/activity.json" working)"
-		[[ -z "$working" ]] || refuse 3 "$working"
+		[[ -z "$working" ]] || refuse 3 "$working" "$(upgrade_working_advice "${scratch}/activity.json" working "$new")"
 		old_dbos="$(json_string "${scratch}/activity.json" dbos_application_version)"
 		engine="$(engine_lines "${scratch}/activity.json")"
 		if [[ "$old_dbos" != "$new_dbos" && -n "$engine" ]]; then
@@ -1454,7 +1474,7 @@ cmd_upgrade() {
 			2??) ;;
 			409)
 				working="$(working_lines "${scratch}/hold.json" errors)"
-				refuse 3 "${working:-the instance hold answered 409: a step is working}" ;;
+				refuse 3 "${working:-the instance hold answered 409: a step is working}" "$(upgrade_working_advice "${scratch}/hold.json" errors "$new")" ;;
 			*) refuse 1 "the instance hold answered ${hold_code} — ./install.sh logs" ;;
 		esac
 	fi
