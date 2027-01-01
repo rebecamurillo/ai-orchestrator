@@ -15,7 +15,7 @@ of failure:
 - **A history that will not fast-forward parks `push_rejected`** (AD-13 names that park for
   exactly this: "`push_rejected` also carries `sync: branch diverged`"). Someone else moved
   the branch, and resolving that is a person's decision, not this system's. Only a failure
-  the adapter marked `diverged` says so; any other quotes git's last line (#135).
+  the adapter marked `diverged` says so; any other quotes the line git names the cause on (#135).
 
 `retry` re-runs the row whole; there is no half-done state to resume from, which is why this
 executor reads nothing off `ctx.resume_signal`.
@@ -99,7 +99,7 @@ def _sync(ctx: StepContext, recorder: GitRecorder) -> StepResult:
 
 
 def sync_failed(error: GitError) -> str:
-    """`TIMED_OUT`, `DIVERGED` for a refused fast-forward, otherwise git's own last line."""
+    """`TIMED_OUT`, `DIVERGED` for a refused fast-forward, else the line git names the cause on."""
     if error.timeout_seconds is not None:
         return TIMED_OUT.format(seconds=error.timeout_seconds)
     if error.diverged:
@@ -108,9 +108,18 @@ def sync_failed(error: GitError) -> str:
 
 
 def last_line(output: str) -> str:
-    """The last non-empty line of git's (redacted) output, cut at `MAX_LINE` characters."""
+    """The line of git's (redacted) output that names the cause, cut at `MAX_LINE` characters.
+
+    Git prints the cause first and ends on boilerplate ("Could not read from remote
+    repository.", "failed to push some refs to ..."), so the last line is the wrong one to
+    quote: the first `fatal:` line, else the first `error:` line, else the last non-empty line.
+    Leading whitespace is ignored; an empty output quotes nothing.
+    """
     lines = [line.strip() for line in output.splitlines() if line.strip()]
-    line = lines[-1] if lines else ""
+    causes = [line for line in lines if line.startswith("fatal:")] or [
+        line for line in lines if line.startswith("error:")
+    ]
+    line = causes[0] if causes else (lines[-1] if lines else "")
     return line if len(line) <= MAX_LINE else line[: MAX_LINE - 1] + "…"
 
 

@@ -16,8 +16,8 @@ Four outcomes, and each is a fact about the two branches rather than a degree of
 - **A conflict parks `merge_conflict`** with AD-13's own sentence, `merge conflict: {from}
   into {branch}`, and git's listing beside it. The conflicted merge stays in the worktree —
   it is what the Operator opens — and the stop admits `retry` and `cancel` only. A failure
-  with no unmerged path is not a conflict: it parks `misconfigured` with git's last line
-  (#135).
+  with no unmerged path is not a conflict: it parks `misconfigured` with the line git gives
+  the cause on (#135).
 
 `retry` re-runs this row **whole**; there is no half-done state to resume from and no
 `Git.sync` before it, which is `push_rejected`'s and `verify_failed`'s rule rather than this
@@ -81,7 +81,7 @@ CONFLICT = "merge conflict: {from} into {branch}"
 #: The same stop when git was stopped for outliving its timeout rather than refused (issue
 #: #108); the park kind is unchanged (AD-13).
 TIMED_OUT = "merge timed out after {seconds} s: {from} into {branch}"
-#: A merge that failed with nothing unmerged, named by git's last line (issue #135).
+#: A merge that failed with nothing unmerged, named by the line git gives the cause on (issue #135).
 FAILED = "merge failed: {line}"
 
 #: The message of the commit that concludes a merge the agent resolved.

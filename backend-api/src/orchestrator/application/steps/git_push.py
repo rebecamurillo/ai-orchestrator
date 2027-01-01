@@ -86,7 +86,8 @@ REJECTED_BECAUSE = "push rejected: {explanation}"
 MAX_EXPLANATION = 300
 REMOTE_PREFIX = "remote:"
 REMOTE_REJECTED = "! [remote rejected]"
-#: A push no remote refused — authentication, network — named by git's last line (#135).
+#: A push no remote refused — authentication, network — named by the line git gives the cause
+#: on (#135).
 PUSH_FAILED = "push failed: {line}"
 #: The verdict lines that make a failure a rejection; `REMOTE_REJECTED` is the second.
 LOCAL_REJECTED = "! [rejected]"
