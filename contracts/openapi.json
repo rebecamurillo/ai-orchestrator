@@ -8720,6 +8720,11 @@
             "title": "Created At",
             "type": "string"
           },
+          "gate_spend_usd": {
+            "description": "The spend the budget check compares against budget_usd.",
+            "title": "Gate Spend Usd",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -9731,6 +9736,11 @@
           },
           "created_at": {
             "title": "Created At",
+            "type": "string"
+          },
+          "gate_spend_usd": {
+            "description": "The spend the budget check compares against budget_usd.",
+            "title": "Gate Spend Usd",
             "type": "string"
           },
           "id": {
