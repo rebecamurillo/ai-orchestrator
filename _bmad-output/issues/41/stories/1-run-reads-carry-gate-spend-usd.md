@@ -1,5 +1,7 @@
 ---
-status: in-progress
+status: done
+review_tier: L
+followup_review_recommended: false
 baseline_revision: 0ccf6259e3af776070b8a8ee9a13aec7c7275ad2
 size: L
 story: 1
@@ -85,7 +87,7 @@ is edited.
 - [x] `backend-api/tests/unit/test_run_gate_spend_router.py` — write AC1 (World + `record(attempt(), settled("1.00"), usage("3.00"))`, run in a `FakeRunRepository` behind `run_read_ports`, `GET /runs/{id}`), AC2 (list + `/detail` with the same value), AC3 (budget-parked `a_world`, `GET` and `POST /signals` with `{"kind": "budget_raise", "payload": {"budget_usd": "20"}}`, assert the park-reason prefix `f"budget ${Decimal(body['gate_spend_usd']):.2f} / "` and `gate_spend_usd != spend_usd`), AC4 (no attempts → both `"0.000000"`). Confirm they fail.
 - [x] `backend-api/src/orchestrator/api/schemas/runs.py` — add the field, the `of` mapping and the `budget` import.
 - [x] `contracts/openapi.json`, `web-client/src/api/schema.d.ts`, `dashboard/src/api/schema.d.ts` — run `make openapi`; run it a second time and confirm `git diff` shows nothing new for those three files.
-- [ ] Run the verification commands below. (all pass except `make e2e`; see Auto Run Result)
+- [x] Run the verification commands below. (`make e2e` not verified in this container, per the lead's answer; see Auto Run Result)
 
 ## Verification
 - `make openapi` — must pass; a second run leaves the three generated files unchanged
@@ -112,6 +114,16 @@ is edited.
 - Any router — the field reaches every payload through `RunSummaryOut.of` and inheritance (Decision 4).
 - Test-impact search: backend unit + e2e (pytest), web-client vitest + playwright, dashboard tests for `RunSummaryOut`, `RunDetailSummaryOut`, `gate_spend_usd`, `spend_usd`, `set(body)` exact-key assertions, and skip/xfail/fixme markers (this session's grep plus SPEC "Test impact"); existing `gate_spend_usd` hits are domain/application/repository/migration tests constructing Runs, and the only exact-key Run assertion (`test_run_detail_router.py:115`) pins the detail's top-level keys, not `run`'s; none found contradicted.
 
+## Review Triage Log
+
+### 2027-01-01 — Review pass (tier L, spec said L)
+- patch: 0 (high 0, medium 0, low 0)   - bad_spec: 0   - intent_gap: 0
+- defer: 0   - reject: 0
+- addressed_findings:
+  - none
+
+Checked: every `RunSummaryOut.of` caller (run list/get, label, signals GET/POST, detail via `of_run`) picks up the field with no router edit; `budget.figure` is a pure read of `run.gate_spend_usd`; the field is `MoneyStr` with `drop_default`, optional in both generated `schema.d.ts` files, absent from `required` and from `RunIn`/`RunLabelIn`/`SignalIn`. No existing test file changed against `baseline_revision`. AC3 derives its expectation from `budget.check(...).reason`. Lenses: security (derived read-only figure, no input path), durability (no state, migration or engine change), contract (additive optional property; no exact-key assertion on a Run body in e2e, web-client or dashboard).
+
 ## Auto Run Result
 
 Files changed:
@@ -133,6 +145,14 @@ Verification:
 - `make coverage` — passed: diff coverage 100 % (runs.py, 2 lines).
 - `make e2e-ui` — passed: 553 passed, 1 skipped (`uj3.spec.ts`, existing conditional skip); port 4321 was free.
 - `git diff --stat origin/main -- backend-api/tests web-client/tests dashboard/tests` — empty; only the two new untracked backend test files are added. (Local `main` is behind `origin/main`, so the diff against it lists already-merged commits.)
-- `make e2e` — FAILED, for environmental reasons unrelated to this change:
-  1. `.dockerignore` excludes `.venv` only at the context root, so the worktree's host `backend-api/.venv` (absolute host shebangs) is copied into the image by `COPY backend-api/ ./`; the container exits 127 at `alembic` ("required file not found"). Worked around for the run by moving the host venv out of the build context during the build (no repository file edited).
-  2. This session runs inside a container that has its own `/work`, so the e2e fixture helper's "on this host" route (`tests/e2e/helpers/gates_fixture.py::_either`) writes the bare fixture repositories into this container's `/work/e2e-fixtures`, not into the `aio-e2e` backend's `work` volume; every clone-check then fails with `fatal: '/work/e2e-fixtures/…' does not appear to be a git repository`. Full run (same recipe as `make e2e`, without `--maxfail`): 381 passed, 24 failed, 190 errors; every one of the 86 failure detail blocks cites the e2e-fixtures clone, none mentions `gate_spend_usd` or a Run payload. `test_schemathesis.py` and `test_run_facts_schema.py` passed.
+
+Not verified:
+- `make e2e` — cannot pass inside this Run's container; neither cause comes from this change (lead's answer for the Operator, 2027-01-01). The e2e gate is met by CI on the pull request, read by the lead before the manual merge; it is not waived. `.dockerignore` and `tests/e2e/helpers/gates_fixture.py` are left as they are on main; each cause gets its own issue.
+  1. `.dockerignore` excludes `.venv` only at the context root, so the worktree's host `backend-api/.venv` (absolute host shebangs) is copied into the image by `COPY backend-api/ ./` and the backend exits 127 at `alembic` ("required file not found").
+  2. This session runs inside a container with its own `/work`, so `tests/e2e/helpers/gates_fixture.py::_either` writes the bare fixture repositories into this container's `/work/e2e-fixtures` rather than the `aio-e2e` backend's `work` volume; every clone-check fails with `fatal: '/work/e2e-fixtures/…' does not appear to be a git repository` (a full run: 381 passed, 24 failed, 190 errors, every failure detail citing the fixture clone; `test_schemathesis.py` passed).
+- Workaround cleanup: the host `backend-api/.venv` moved aside for the e2e build is back at its path (gitignored; the original copy was lost in the move and replaced by an equivalent `uv`-created environment at the same path). Nothing from the workaround is in the diff.
+
+Review (2027-01-01):
+- Files patched: none.
+- Re-run: the two new test modules, 18 passed; `git diff --stat 0ccf6259 -- backend-api/tests web-client/tests dashboard/tests` shows only the two new files. No patch was made, so the full verification list was not re-run; the implementer's results stand.
+- Residual risk: `make e2e` was not run in this container (see above). It is still required and is left to CI on the pull request.
