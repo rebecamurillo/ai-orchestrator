@@ -60,8 +60,8 @@ EVERYTHING = "-A"
 #: also created would never be named and the frozen-anchor rule could not see it;
 #: `--untracked-files=all` enumerates the files themselves. And porcelain C-quotes any path
 #: holding non-ASCII or special bytes (`"sp\303\251cs/SPEC.md"`), which is a *different
-#: string* from the one the anchor set and the `AGENTS.md` basename are compared against —
-#: `core.quotePath=false` prints the bytes, the same reason `-z` is used everywhere else here.
+#: string* from the anchor set's. `core.quotePath=false` prints non-ASCII bytes only; a space,
+#: `"`, `\` or control byte stays quoted, which `application/rules/porcelain.py` undoes (#130).
 #: A third `status` option, so it sits beside those two *after* the subcommand and never in
 #: the `-c` prefix, and asked for only by the reuse-when-clean check: `=all` drops both a
 #: gitlink the hub's index and the submodule's HEAD disagree about and whatever the

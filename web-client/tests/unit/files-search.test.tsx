@@ -7,7 +7,7 @@
  * `src/components/files/FilesGroup.tsx`.
  */
 import { createElement } from 'react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { GET } = vi.hoisted(() => ({ GET: vi.fn() }));
@@ -161,8 +161,13 @@ describe('FilesTree · search', () => {
 });
 
 describe('FilesTree · the / key', () => {
+  // Issue #123 (2026-12-31): the `/` listener is bound in a passive effect (FilesTree.tsx), which
+  // may run after the tree is in the DOM, so the case waits for it; no assertion is relaxed.
   it('focuses the search from the page body without typing the /', async () => {
+    const bound = vi.spyOn(document, 'addEventListener');
     const field = await mount();
+    await waitFor(() => expect(bound).toHaveBeenCalledWith('keydown', expect.any(Function)));
+    bound.mockRestore();
     const event = press('/');
     expect(document.activeElement).toBe(field);
     expect(event.defaultPrevented).toBe(true);
@@ -181,10 +186,12 @@ describe('FilesTree · the / key', () => {
     area.remove();
   });
 
+  // Issue #123 (reported 2026-12-29): the focus moves in a passive effect that may run after the
+  // tree is in the DOM, so it is awaited; no assertion is removed or relaxed.
   it('a pending search is taken on mount: the field is focused and the flag cleared', async () => {
     $filesSearchPending.set(true);
     const field = await mount();
-    expect(document.activeElement).toBe(field);
+    await waitFor(() => expect(document.activeElement).toBe(field));
     expect($filesSearchPending.get()).toBe(false);
   });
 
