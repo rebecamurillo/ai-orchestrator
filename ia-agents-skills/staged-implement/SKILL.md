@@ -64,11 +64,28 @@ rev-parse HEAD of the working directory>` and set `status: in-progress`.
   test, or when it is unclear whether the spec declares the change that test pins.
 - If a task cannot be done as written because the spec is wrong about the code, stop →
   BLOCKED, `spec contradicts code: <file, one sentence>`. Do not improvise a different design.
+- A small choice the spec leaves open — a label, a spacing, an order, a default the spec does
+  not state — is not a reason to stop. Decide it in this order: the mockup the story names,
+  then the UX document (`EXPERIENCE.md`, `DESIGN.md`), then the simplest reading. List each
+  one under a `Choices made` heading in the spec's `## Auto Run Result`, one line each: the
+  choice and what decided it. Stop → BLOCKED only when the choice changes behaviour the story
+  does not cover, a contract between stories, or a test.
 
 ## 4. Verify
 
 Run every command under the spec's `## Verification`. All must pass. If one fails and you
 cannot fix it inside the spec's tasks → BLOCKED, `verification failed: <command>`.
+
+Two failures are handled before you report BLOCKED:
+
+- **A test known or suspected flaky** (it passes and fails on the same code, or fails on a
+  timeout or race unrelated to your change): re-run that command yourself once, in this same
+  session. Record both runs under `## Auto Run Result`. Passing on that re-run, it is
+  recorded as `flaky: <test>, passed on re-run`; failing again, it is BLOCKED like any other
+  failure. One re-run, never more, and never as a way to skip reading a real failure.
+- **A failure that comes from the sandbox only** (no Docker daemon, no network, a missing
+  credential): do not try to work around it. Record it as such under `## Auto Run Result`
+  and in the blocking condition: BLOCKED, `sandbox: <what is missing> — <command>`.
 
 Then in the spec: tick the done tasks; append under `## Auto Run Result` the files you
 changed (one line each) and each verification command with its outcome; set
@@ -112,6 +129,10 @@ Your job now is that failure, nothing else:
    - a regression this story's change caused → fix the code;
    - a test that pins behaviour the spec declares changed → update it by replacement, as
      step 3 says, recorded as `Replaced:`;
+   - a test known or suspected flaky → re-run it yourself once, in this session, as step 4
+     says, before anything else;
+   - a failure from the sandbox only (no Docker daemon, no network, a missing credential) →
+     BLOCKED, recorded as such, as step 4 says;
    - anything else → BLOCKED naming the test.
 3. Re-run until it exits zero, then continue from step 4 above and write
    `Verification: <command> → passed after fix: <one line per fix>` in the marker.

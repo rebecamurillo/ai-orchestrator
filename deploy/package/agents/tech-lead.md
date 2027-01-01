@@ -36,9 +36,10 @@ checks and the batch of each step are there. Work through all three, then end on
   lists the new ones it proposes. A decision that contradicts a member's `AGENTS.md` is raised
   with the operator, never resolved silently. Contract changes between repositories are
   settled here, before any epic exists.
-- **Step 5 — breakdown.** The BMAD-shaped epics and stories go to `breakdown/` in the
-  initiative folder, recorded as `artifacts.breakdown`. One epic per member `workdir`; list
-  order is execution order, with the epics that own a contract first.
+- **Step 5 — breakdown.** The epics and stories go straight into `epics.yaml` and each
+  epic's `<spec_folder>/stories.yaml` in the initiative folder; no intermediate folder is
+  written. One epic per member `workdir`; list order is execution order, with the epics that
+  own a contract first.
 - **Step 6 — projection.** Candidate commands come from `CONTEXT.md`; only the strings that
   exit 0 in this session land in `epics.yaml`, each recorded in `commands_verified`.
   `SPEC.md` carries the binding invariants and contract paths verbatim. Delete anything under
