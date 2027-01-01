@@ -1,0 +1,2 @@
+backend-api/tests/unit/test_log_redaction_project_values.py
+backend-api/tests/unit/application/analysis/test_tier2_project_redaction.py
