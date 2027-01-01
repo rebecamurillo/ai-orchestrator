@@ -108,6 +108,9 @@ def walked(api: httpx.Client, settings: Settings) -> dict[str, Any]:
     while detail["run"]["status"] not in TERMINAL and time.monotonic() < deadline:
         time.sleep(POLL_INTERVAL_SECONDS)
         detail = api.get(f"{RUNS}/{run_id}/detail").json()
+    if detail["run"]["status"] not in TERMINAL:
+        # a Run still waiting here would hold its place in the queue for the tests that follow
+        api.post(f"{RUNS}/{run_id}/signals", json={"kind": "cancel", "payload": {"confirm": True}})
     assert detail["run"]["status"] == "done", detail
 
     graph = api.get(f"{RUNS}/{run_id}/graph")

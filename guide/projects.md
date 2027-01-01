@@ -45,7 +45,7 @@ changes one of them: a change reaches Runs planned after the save, never a Run i
 | `name` | the label on the Board and in every Run's identity line | spelled the way the team says it |
 | `context_text` | prose handed to every dispatched agent as project context | nothing in it that is a secret; nothing that contradicts the repository's own `AGENTS.md` |
 | `context_paths` | repository paths read into the agent's context on every attempt (one per line) | each exists on the default branch; small files, not whole folders — every attempt pays for them |
-| `env_vars` | encrypted at rest, decrypted into the harness process only | these reach the agent's shell; no `GITHUB_TOKEN`, no orchestrator credential, nothing the agent should not be able to print |
+| `env_vars` | encrypted at rest, decrypted only into the processes a Run starts: the harness of an `agent` row and the command of a `run:` (shell) row | these reach the agent's shell and the repository's own commands (install, tests, quality gate); no `GITHUB_TOKEN`, no orchestrator credential, nothing the agent or a test should not be able to print |
 
 ### Repository
 
