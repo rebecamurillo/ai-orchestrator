@@ -1,11 +1,12 @@
 """`install.sh upgrade` says what to do next (issue #115, 2027-01-01).
 
 An exit-3 refusal adds, after the unchanged row lines, the way forward: wait for the work in
-flight and run the same `upgrade --tag` again, the hold → `upgrade-prepare` → `upgrade` order only
-when a `session` row is listed, and where that order is documented. Without a registry token in
-the shell, the text names the two variables, that `.env` and an earlier `docker login` are not
-read, and `--no-pull`; an unattended run stops with an `error:` line. Docker and curl are the
-shims of `test_upgrade.py`.
+flight and run the same `upgrade --tag` again; for a `session` row, that a waiting conversation does
+not stop the upgrade, and the hold → `upgrade-prepare` → `upgrade` order only for a release that
+changes `DBOS_APPLICATION_VERSION` (it cancels every waiting conversation); where that is
+documented. Without a registry token in the shell, the text names the two variables, that `.env`
+and an earlier `docker login` are not read, and `--no-pull`; an unattended run stops with an
+`error:` line. Docker and curl are the shims of `test_upgrade.py`.
 """
 
 from __future__ import annotations
@@ -41,7 +42,15 @@ ROW = (
     f"run {RUN_ID} (orders-api / story 4) step epic/story/implement (agent) "
     "working since 2026-11-11T10:05:00Z"
 )
-WAIT = f"wait for it to end, then run ./install.sh upgrade --tag {NEW} again"
+WAIT = (
+    "wait for it to end, then run the same upgrade command again "
+    f"(./install.sh upgrade --tag {NEW}, with the options you used)"
+)
+AGAIN = (
+    "a waiting conversation does not stop this upgrade: "
+    "run the same command again once the turn ends"
+)
+CANCELS = "upgrade-prepare cancels every initiative conversation that waits for the operator"
 GUIDE = (
     "this order is documented in the guide page host/upgrade, § Initiative conversations, "
     "and in README.md § Upgrading of this folder"
@@ -108,6 +117,9 @@ def test_a_session_row_names_the_prepare_order_and_the_guide(folder: Folder, cou
     _assert_prepare_order(result.stderr)
     assert result.stderr.count(SESSION_LINE) == 1
     assert result.stderr.count(PREPARE) == 1
+    assert AGAIN in result.stderr
+    assert "only a release that changes DBOS_APPLICATION_VERSION" in result.stderr
+    assert CANCELS in result.stderr
     assert "Initiative conversations" in result.stderr
     assert "host/upgrade" in result.stderr
     assert GUIDE in result.stderr
@@ -126,6 +138,7 @@ def test_rows_without_a_session_do_not_name_upgrade_prepare(folder: Folder) -> N
     assert result.returncode == EXIT_WORKING, _out(result)
     assert "upgrade-prepare" not in result.stderr
     assert SESSION_LINE not in result.stderr
+    assert CANCELS not in result.stderr
     assert WAIT in result.stderr
     assert GUIDE in result.stderr
 
@@ -147,6 +160,8 @@ def test_a_409_hold_with_a_session_row_gives_the_same_advice(folder: Folder) -> 
     assert row in stderr
     assert stderr.index(row) < stderr.index(WAIT)
     _assert_prepare_order(stderr)
+    assert AGAIN in stderr
+    assert CANCELS in stderr
     assert GUIDE in stderr
     assert not any(c.startswith("DELETE") for c in _calls(folder, "curl"))
     assert not any("pg_dump" in c for c in _calls(folder, "docker"))
@@ -300,6 +315,8 @@ def test_the_upgrade_page_and_the_readme_block_document_the_token_and_exit_3() -
             assert name in flat, name
         refusals = _refusals(body)
         assert "wait for it to end" in refusals
+        assert "does not block this upgrade, so run the same `upgrade` again" in refusals
+        assert "cancels every initiative conversation" in refusals
         assert "§ Initiative conversations" in refusals
         assert PREPARE not in refusals
         assert "./install.sh upgrade" not in refusals

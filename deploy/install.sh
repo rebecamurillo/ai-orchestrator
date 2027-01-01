@@ -449,10 +449,10 @@ upgrade_working_advice() {   # upgrade_working_advice FILE ARRAYKEY TAG
 	done <<EOF
 $(json_array_items "$1" "$2" run_id)
 EOF
-	printf 'each line above is work in flight (an agent turn, a consult or a running step): wait for it to end, then run ./install.sh upgrade --tag %s again\n' "$3"
+	printf 'each line above is work in flight (an agent turn, a consult or a running step): wait for it to end, then run the same upgrade command again (./install.sh upgrade --tag %s, with the options you used)\n' "$3"
 	if [[ "$session" -eq 1 ]]; then
-		printf 'a session turn is answering: when it ends, its conversation waits for the operator, and a waiting conversation does not block the hold\n'
-		printf 'to upgrade without waiting for the operator to answer it: POST /api/v1/instance/hold, then POST /api/v1/instance/upgrade-prepare, then ./install.sh upgrade --tag %s; the step reopens as its next round\n' "$3"
+		printf 'a session turn is answering: when it ends, its conversation waits for the operator, and a waiting conversation does not stop this upgrade: run the same command again once the turn ends\n'
+		printf 'only a release that changes DBOS_APPLICATION_VERSION (refused with exit 4) needs more: POST /api/v1/instance/hold, then POST /api/v1/instance/upgrade-prepare, then ./install.sh upgrade --tag %s; upgrade-prepare cancels every initiative conversation that waits for the operator (reason upgrade), and each reopens as its next round at the next start\n' "$3"
 	fi
 	printf 'this order is documented in the guide page host/upgrade, § Initiative conversations, and in README.md § Upgrading of this folder\n'
 }

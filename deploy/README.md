@@ -624,9 +624,12 @@ never touched.
   a working step runs (or the hold answered 409); each listed row is work in flight (an agent
   turn, a consult or a running step): wait for it to end, then run the same `upgrade` again. A
   row of kind `session` is a conversation turn that is answering: when it ends the conversation
-  waits for the operator, which does not block the hold; to upgrade without waiting for the
-  operator's answer, follow § Initiative conversations. Exit 4: the release changes
-  `DBOS_APPLICATION_VERSION` and Runs are in the engine — finish or cancel them. Exit 5: the
+  waits for the operator, and a waiting conversation does not block this upgrade, so run the
+  same `upgrade` again. § Initiative conversations is for a release that changes
+  `DBOS_APPLICATION_VERSION`; its `upgrade-prepare` cancels every initiative conversation that
+  waits for the operator, and each reopens as its next round at the next start. Exit 4: the
+  release changes `DBOS_APPLICATION_VERSION` and Runs are in the engine — finish or cancel
+  them. Exit 5: the
   folder has no `product-files.json` — follow § Migrating an existing folder. Exit 1: anything
   else failed (the line says what). Exit 0: upgraded.
 - **The registry token.** Without `--no-pull`, `upgrade` (like `install`) logs in to ghcr.io
