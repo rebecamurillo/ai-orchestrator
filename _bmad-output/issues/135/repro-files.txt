@@ -1,0 +1,2 @@
+backend-api/tests/unit/test_subprocess_git_ls_remote_failure.py
+backend-api/tests/unit/test_git_failures_named_by_cause.py
