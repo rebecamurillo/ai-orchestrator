@@ -95,14 +95,11 @@ select = ["E", "F", "I", "B", "UP", "PL", "C90", "DTZ", "T20", "RUF"]
 "tests/unit/infrastructure/test_package_lookup.py" = ["PLR2004"]
 "tests/unit/application/analysis/test_summary_open_sources.py" = ["PLR2004"]
 "tests/unit/infrastructure/test_analysis_tools_version.py" = ["PLR2004"]
-# Issue #146 (2027-01-01): reproduction test, frozen by hard rule 1; the expected counts are literals and the docstring is one line.
-"tests/unit/application/rules/test_initiative_defect_count.py" = ["E501", "PLR2004"]
 
 [tool.ruff.format]
 # Story 9-2 left these test files with formatting that hard rule 1 forbids fixing.
 # Story 4-5 left test_epic_tail_order.py with the same issue (ruff format disagreement on assert).
-# Issue #146 (2027-01-01) left its reproduction test test_initiative_defect_count.py the same way.
-exclude = ["tests/unit/test_null_tracer.py", "tests/unit/test_providers_tracing_off.py", "tests/unit/application/templates/test_epic_tail_order.py", "tests/unit/application/rules/test_initiative_defect_count.py"]
+exclude = ["tests/unit/test_null_tracer.py", "tests/unit/test_providers_tracing_off.py", "tests/unit/application/templates/test_epic_tail_order.py"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
