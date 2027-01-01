@@ -85,7 +85,8 @@ def record_attempt_spend(
     budget check (5.7's own caller) reads without a second repository round trip.
 
     `locked` re-reads the Run under its row lock inside this unit of work, for a writer
-    outside the walk whose copy may predate a `cancel` (AD-8 as amended for AD-23)."""
+    whose copy may predate a `cancel` — the walker after a harness attempt included
+    (AD-8 as amended for AD-23)."""
     with ports.uow:
         if locked:
             run = ports.runs.get_for_update(run.id) or run
