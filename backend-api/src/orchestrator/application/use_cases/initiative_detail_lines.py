@@ -188,6 +188,8 @@ def strip_of(  # noqa: PLR0913 — one fact per argument
     ended = [t.ended_at for t in turns if t.ended_at is not None]
     holder_reason = None if row is None else row.reason
     reason = holder_reason if merge is None else merge.reason
+    held_round = 1 if run is None else run.initiative_round or 1
+    earlier = merge is None and status == "done" and held_round < loaded.initiative.round
     return strip_line(
         StripFact(
             status=status,
@@ -199,13 +201,14 @@ def strip_of(  # noqa: PLR0913 — one fact per argument
             file_names=tuple(PurePosixPath(f.path).name for f in files),
             is_current=row is not None and run is not None and is_current(run, row, loaded),
             attention=None if run is None else loaded.facts[run.id].attention,
-            round=1 if run is None else run.initiative_round or 1,
+            round=held_round,
             turns=len(ended_turns(turns)),
             conflicts=0 if merge is None else merge.conflicts,
             position_in_workflow=at.k - 1,
             previous_id=at.previous,
             previous_is_gate=at.previous_is_gate,
             follows_current=at.follows_current,
+            closed_round=held_round if earlier else None,
         )
     )
 

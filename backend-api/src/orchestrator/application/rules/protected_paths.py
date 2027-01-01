@@ -32,6 +32,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from orchestrator.application.rules import porcelain
 from orchestrator.application.rules.frames import in_frame
 from orchestrator.domain.entities.gate_record import GateRecord
 from orchestrator.domain.entities.run import Run
@@ -57,15 +58,8 @@ AGENTS_FILENAME = "AGENTS.md"
 
 WRITES_KEY = "writes"
 
-#: What `git status --porcelain` separates its status letters from the path with: `XY path`.
-STATUS_PREFIX = 3
-
-#: How porcelain writes a rename or a copy — the only two lines that carry *two* paths. The
-#: arrow alone is not the discriminator: an ordinary tracked file may hold those four bytes
-#: in its name, and splitting on it would invent two paths and drop the real one.
-RENAME_ARROW = " -> "
-RENAMED = "R"
-COPIED = "C"
+#: How a plain string handed to `FrameAnchors.check` may spell a rename: `old -> new`.
+RENAME_ARROW = porcelain.RENAME_ARROW
 
 #: The status letters a code can carry, for the kind each line reports.
 UNTRACKED = "??"
@@ -122,11 +116,12 @@ def uncommitted(status: str) -> tuple[Change, ...]:
     for line in status.splitlines():
         if not line.strip():
             continue
-        code, path = line[:STATUS_PREFIX].strip(), line[STATUS_PREFIX:].strip()
-        if (RENAMED in code or COPIED in code) and RENAME_ARROW in path:
-            changes.extend(_two_ends(path))
-            continue
-        changes.append(Change(path=path, kind=_kind(code)))
+        code, paths = porcelain.entry(line)
+        match paths:
+            case (old, new):
+                changes.extend(_two_ends(old, new))
+            case _:
+                changes.append(Change(path=paths[0], kind=_kind(code)))
     return tuple(changes)
 
 
@@ -144,8 +139,9 @@ def untracked(status: str) -> frozenset[str]:
     """
     names: set[str] = set()
     for line in status.splitlines():
-        if line[:STATUS_PREFIX].strip() == UNTRACKED:
-            names.add(line[STATUS_PREFIX:].strip())
+        code, paths = porcelain.entry(line)
+        if code == UNTRACKED:
+            names.add(paths[0])
     return frozenset(names)
 
 
@@ -315,29 +311,32 @@ class FrameAnchors:
 
 
 def _staged(changed: Sequence[str]) -> list[Change]:
-    """What the commit-guard staged, as changes. `git_commit.py` strips porcelain's status
-    letters and keeps the remainder, so a *rename* of an anchor arrives as the single string
-    `old -> new`, which matches no anchor and no basename — and the code that would say
-    whether it is one is the part that was stripped. Both readings are therefore offered:
-    the string as it came, and the two ends AD-17 reads a rename as. Only a real anchor is a
-    hit, so the reading that was wrong costs nothing.
+    """What the commit guard staged, as changes, each checked as the string it came as.
 
-    The kind is `modified` for the string itself: the commit-guard reports paths and not
-    kinds, and nothing downstream of it reads one.
+    A `porcelain.StagedPath` is exactly one path and is never split. A plain string holding
+    ` -> ` is still read the pre-issue-#130 way as well: split at its first arrow into the
+    two ends AD-17 reads a rename as. That reading is wrong for a plain string that is one
+    path whose name holds the arrow (`notes -> AGENTS.md` offers an `AGENTS.md`): a false
+    stop, never a miss, since the whole string is checked too. It cannot recover a joined
+    rename whose old end holds the arrow (`a -> b/AGENTS.md -> new.md`); no caller builds
+    one, as the commit guard sends `StagedPath`s.
+
+    The kind is `modified` for the string itself: the commit guard reports paths and not
+    kinds, and nothing downstream of it reads one. Each path leaves as a plain `str`.
     """
     changes: list[Change] = []
     for entry in changed:
-        changes.append(Change(path=entry, kind="modified"))
-        if RENAME_ARROW in entry:
-            changes.extend(_two_ends(entry))
+        changes.append(Change(path=str(entry), kind="modified"))
+        if not isinstance(entry, porcelain.StagedPath) and RENAME_ARROW in entry:
+            old, new = entry.split(RENAME_ARROW, 1)
+            changes.extend(_two_ends(old.strip(), new.strip()))
     return changes
 
 
-def _two_ends(path: str) -> tuple[Change, ...]:
-    """One `old -> new` line as the two changes AD-17 reads it as: moving a protected file
-    away is losing it, and what arrived under the new name is a new file."""
-    old, new = path.split(RENAME_ARROW, 1)
-    return (Change(path=old.strip(), kind="deleted"), Change(path=new.strip(), kind="added"))
+def _two_ends(old: str, new: str) -> tuple[Change, ...]:
+    """One rename as the two changes AD-17 reads it as: moving a protected file away is
+    losing it, and what arrived under the new name is a new file."""
+    return (Change(path=old, kind="deleted"), Change(path=new, kind="added"))
 
 
 def _kind(code: str) -> ChangeKind:

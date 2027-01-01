@@ -62,7 +62,7 @@ from __future__ import annotations
 
 from pathlib import PurePosixPath
 
-from orchestrator.application.rules import protected_paths
+from orchestrator.application.rules import porcelain, protected_paths
 from orchestrator.application.steps import WORKDIR_KEY, records
 from orchestrator.application.steps.context import (
     StepContext,
@@ -100,10 +100,6 @@ NOT_A_SUBMODULE = "workdir {path} is not an initialized submodule"
 #: command's own (redacted) output travels in `output_ref`, the same split every other git
 #: kind's park uses.
 COMMIT_FAILED = "commit failed"
-
-#: What `git status --porcelain` separates its entries with, and how a changed path is read
-#: out of one: `XY path`, three characters of status and then the name.
-STATUS_PREFIX = 3
 
 
 class GitCommitExecutor:
@@ -208,8 +204,10 @@ def _park(ctx: StepContext, reason: str, *, output: str | None) -> StepResult:
 
 
 def _changed(status: str) -> tuple[str, ...]:
-    """The paths `git status --porcelain` listed, without the two status characters."""
-    return tuple(line[STATUS_PREFIX:].strip() for line in status.splitlines() if line.strip())
+    """The paths `git status --porcelain` listed, unquoted; each end of a rename on its own."""
+    return tuple(
+        path for line in status.splitlines() if line.strip() for path in porcelain.entry(line)[1]
+    )
 
 
 def _protected(
@@ -219,7 +217,8 @@ def _protected(
     rule = ctx.ports.protected_paths
     if rule is None:
         return ()
-    return rule.check(changed=changed, accepted=accepted)
+    staged = tuple(porcelain.StagedPath(path) for path in changed)
+    return rule.check(changed=staged, accepted=accepted)
 
 
 register(KIND, GitCommitExecutor())
