@@ -248,6 +248,20 @@ def _closed(row: StepRun | None) -> bool:
     return row is not None and (row.status == "done" or forced(row))
 
 
+def _latest_close(
+    loaded: Loaded, index: int, step_id: str, *, default: tuple[Run | None, StepRun | None]
+) -> tuple[Run | None, StepRun | None]:
+    """The latest Run at `index` that closed the conversation step, else `default`."""
+    run, row = _holders(
+        loaded,
+        index,
+        lambda _run, r, _found: (
+            r.kind == CONVERSATION_KIND and conversation_step(r) == step_id and _closed(r)
+        ),
+    )
+    return default if row is None else (run, row)
+
+
 def _gate(ctx: StepContext, at: At, decl: StepDecl) -> DetailStep:
     loaded = ctx.loaded
     run, row = _holders(loaded, at.index, lambda _run, r, _found: r.role == GATE_ROLE)
@@ -283,6 +297,9 @@ def _conversation(ctx: StepContext, at: At, decl: StepDecl) -> DetailStep:
             and not (round_skips(r, run_.inputs) and _closed(found))
         ),
     )
+    if run is not None and row is not None and round_skips(row, run.inputs):
+        # An open row of a cancelled round may sit between the close and this skip.
+        run, row = _latest_close(loaded, at.index, decl.id, default=(run, row))
     status = _row_status(row, run, loaded, mapped=True)
     by_run = _turns_by_run(loaded, decl.id)
     gate = gate_turns(loaded)
