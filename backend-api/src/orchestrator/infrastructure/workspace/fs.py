@@ -53,6 +53,9 @@ class FsWorkspace:
     def exists(self, path: str) -> bool:
         return self._resolve(path).exists()
 
+    def is_file(self, path: str) -> bool:
+        return self._resolve(path).is_file(follow_symlinks=False)
+
     def glob(self, pattern: str) -> tuple[str, ...]:
         self._require_root()
         _reject_escape(pattern)

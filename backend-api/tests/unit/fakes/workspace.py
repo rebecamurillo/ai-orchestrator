@@ -63,6 +63,10 @@ class FakeWorkspace:
         self._checked(path)
         return path in self._files or any(p.startswith(f"{path}/") for p in self._files)
 
+    def is_file(self, path: str) -> bool:
+        self._checked(path)
+        return path in self._files and path not in self.links
+
     def glob(self, pattern: str) -> tuple[str, ...]:
         self._checked(pattern)
         self.globbed.append(pattern)

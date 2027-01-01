@@ -1,6 +1,7 @@
 """A senior's `approved_files` at a `blocked` consult (story 1-5, spine AD-17/AD-22, hard rule 1
-as amended 2026-11-02): only frozen test files of the frame's anchor set, never a document,
-spelled `{workdir}/…` on a hub row. One bad path fails the whole consult."""
+as amended 2026-11-02): frozen test files of the frame's anchor set, and since issue #71
+(Operator decision 2027-01-01) any other existing file of the working directory; never a
+document, spelled `{workdir}/…` on a hub row. One bad path fails the whole consult."""
 
 from __future__ import annotations
 
@@ -87,16 +88,18 @@ def test_a_document_is_never_approved(path: str) -> None:
     fails_closed(world, f"approved file is an anchor: {path}")
 
 
-def test_a_file_that_is_not_frozen_is_never_approved() -> None:
+def test_a_missing_file_is_never_approved() -> None:
+    """Issue #71, Operator decision 2027-01-01: refused as missing, no longer as unfrozen."""
     world = with_anchors(a_consult_world(decision=approving("[tests/new.py]")))
 
-    fails_closed(world, "approved file is not a frozen test file: tests/new.py")
+    fails_closed(world, "approved file does not exist: tests/new.py")
 
 
 def test_one_bad_path_fails_the_whole_consult() -> None:
+    """Issue #71, Operator decision 2027-01-01: the bad path is a missing file."""
     world = with_anchors(a_consult_world(decision=approving("[tests/a.py, tests/new.py]")))
 
-    fails_closed(world, "approved file is not a frozen test file: tests/new.py")
+    fails_closed(world, "approved file does not exist: tests/new.py")
 
 
 @pytest.mark.parametrize("files", ["tests/a.py", "[tests/a.py, 7]", "{tests/a.py: 1}"])
@@ -150,9 +153,10 @@ def test_a_hub_row_approves_the_workdir_spelling() -> None:
 
 
 def test_a_hub_row_refuses_a_path_outside_its_workdir_even_when_frozen() -> None:
+    """Issue #71, Operator decision 2027-01-01: refused as outside the working directory."""
     fails_closed(
         a_hub_world(approving("[tests/a.py]")),
-        "approved file is not a frozen test file: tests/a.py",
+        "approved file is outside the working directory: tests/a.py",
     )
 
 

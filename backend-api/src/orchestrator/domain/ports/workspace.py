@@ -55,6 +55,11 @@ class Workspace(Protocol):
         """Whether `path` names a file or a directory under the root."""
         ...
 
+    def is_file(self, path: str) -> bool:
+        """Whether `path` names a regular file under the root, asked without reading it and
+        without following `path` itself when it is a link: a link or a directory is not one."""
+        ...
+
     def glob(self, pattern: str) -> tuple[str, ...]:
         """Every path under the root matching `pattern`, in the filesystem's own order."""
         ...

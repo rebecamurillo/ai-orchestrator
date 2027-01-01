@@ -93,6 +93,10 @@ class Consult(BaseModel):
     #: Existing test files a `blocked` answer approves (AD-17's 2026-11-02 amendment), and the
     #: decision's `reason`, which the acceptance record carries.
     approved_files: tuple[str, ...] = ()
+    #: The approved files outside the frame's frozen set (issue #71, Operator decision
+    #: 2027-01-01): recorded with the others, never added to `run.frame_accepts`, since the
+    #: merge-edit and push checks protect every existing test and subtract those accepts.
+    unfrozen_files: tuple[str, ...] = ()
     reason: str = ""
     #: A `protected_path` offer's hits payload, which every fail-closed park carries again.
     hits: dict[str, Any] = Field(default_factory=dict)
