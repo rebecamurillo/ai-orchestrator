@@ -22,6 +22,7 @@ from orchestrator.application.steps.context import (
 )
 from orchestrator.application.steps.git_worktree import (
     BASE_CLONE_FAILED,
+    BASE_FETCH_FAILED,
     DIRTY,
     KIND,
     REUSED,
@@ -108,7 +109,9 @@ def test_a_failed_fetch_parks_misconfigured_with_gits_output_instead_of_raising(
     assert result.status == "error"
     assert result.park is not None
     assert result.park.kind == "misconfigured"
-    assert result.reason == BASE_CLONE_FAILED
+    # Issue #135, the lead's decision of 2027-01-01: the fetch of an existing base clone is
+    # named for the fetch; a failed clone keeps `BASE_CLONE_FAILED`.
+    assert result.reason == BASE_FETCH_FAILED
     assert result.output_ref == "fatal: unable to access"
 
 

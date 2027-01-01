@@ -56,7 +56,7 @@ from orchestrator.application.steps.context import (
     resolved_text,
 )
 from orchestrator.application.steps.git_merge import FROM_KEY
-from orchestrator.application.steps.git_sync import sync_failed
+from orchestrator.application.steps.git_sync import last_line, sync_failed
 from orchestrator.application.steps.registry import register
 from orchestrator.application.steps.step_log import logged
 from orchestrator.domain.entities.run_records import ROOT_PATH
@@ -86,6 +86,11 @@ REJECTED_BECAUSE = "push rejected: {explanation}"
 MAX_EXPLANATION = 300
 REMOTE_PREFIX = "remote:"
 REMOTE_REJECTED = "! [remote rejected]"
+#: A push no remote refused — authentication, network — named by the line git gives the cause
+#: on (#135).
+PUSH_FAILED = "push failed: {line}"
+#: The verdict lines that make a failure a rejection; `REMOTE_REJECTED` is the second.
+LOCAL_REJECTED = "! [rejected]"
 EXPLANATION_SEPARATOR = " · "
 RETRY_LANDED = "pushed after {k} sync"
 SYNC_FAILED = "sync before retry failed"
@@ -174,7 +179,10 @@ def _push_declared(
 def _push_failed(error: GitError) -> str:
     if error.timeout_seconds is not None:
         return PUSH_TIMED_OUT.format(seconds=error.timeout_seconds)
-    return rejected(error.output)
+    verdicts = (LOCAL_REJECTED, REMOTE_REJECTED)
+    if any(line.strip().startswith(verdicts) for line in error.output.splitlines()):
+        return rejected(error.output)
+    return PUSH_FAILED.format(line=last_line(error.output))
 
 
 def _anchor_check(ctx: StepContext, git: Git, worktree: Path, branch: str) -> StepResult | None:
