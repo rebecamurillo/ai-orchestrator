@@ -24,6 +24,8 @@ from orchestrator.application.steps.git_worktree import (
     BASE_CLONE_FAILED,
     DIRTY,
     KIND,
+    LEFTOVER_COMMITTED,
+    LEFTOVER_MESSAGE,
     REUSED,
     WORKTREE_OPEN_FAILED,
     GitWorktreeExecutor,
@@ -225,10 +227,14 @@ def test_a_worktree_no_entry_records_is_reused_without_claiming_the_branch() -> 
     assert result.run_updates.worktrees[0].created_branch is False  # type: ignore[index]
 
 
-def test_a_dirty_worktree_parks_misconfigured_naming_the_path() -> None:
+def test_a_dirty_worktree_with_a_merge_in_progress_parks_misconfigured_naming_the_path() -> None:
+    """Issue #142, Operator decision 2027-01-01 (AD-14 amended): an ordinary leftover is now
+    committed and reused, so the refusal this test pins is the one AD-14 keeps — a merge in
+    progress. The leftover-committed path is asserted in `test_git_worktree_leftover.py`."""
+    git = FakeGit(base_exists=[True], status=[" M src/thing.py\n"], merge_in_progress=[True])
     context = a_context(
         a_worktree_row(),
-        git=FakeGit(base_exists=[True], status=[" M src/thing.py\n"]),
+        git=git,
         workspace=FakeWorkspace(files=dict(PRESENT)),
     )
 
@@ -239,6 +245,8 @@ def test_a_dirty_worktree_parks_misconfigured_naming_the_path() -> None:
     assert result.park.kind == "misconfigured"
     assert result.park.reason == DIRTY.format(path=WORKTREE)
     assert result.run_updates is None
+    assert git.called("stage") == []
+    assert git.called("commit") == []
 
 
 # ── submodule state is not the worktree's own dirt (H7, 2026-09-24) ─────────
@@ -286,9 +294,11 @@ def test_the_reuse_check_asks_git_to_leave_submodule_state_out_of_the_answer() -
     assert git.called("status") == [(Path(WORKTREE), True)]
 
 
-def test_a_modified_tracked_file_still_refuses_once_submodules_are_ignored() -> None:
-    """What the exclusion must not cost: the hub's own dirt is still a refusal, with the
-    reason AD-14 always gave."""
+def test_a_modified_tracked_file_is_still_counted_once_submodules_are_ignored() -> None:
+    """What the exclusion must not cost: the hub's own dirt still counts. Since issue #142
+    (Operator decision 2027-01-01, AD-14 amended) it counts as a leftover committed at the
+    root, in `Git.stage`'s root scope, rather than as a refusal; the submodule line is not
+    part of it."""
     git = FakeGit(
         base_exists=[True],
         status=[" M src/thing.py\n M repos/application\n"],
@@ -302,10 +312,12 @@ def test_a_modified_tracked_file_still_refuses_once_submodules_are_ignored() -> 
 
     result = GitWorktreeExecutor().execute(context)
 
-    assert result.status == "error"
-    assert result.park is not None
-    assert result.park.kind == "misconfigured"
-    assert result.park.reason == DIRTY.format(path=WORKTREE)
+    assert result.status == "done"
+    assert result.park is None
+    assert result.reason == f"{REUSED} · {LEFTOVER_COMMITTED.format(n=1)}"
+    assert git.called("status") == [(Path(WORKTREE), True)]
+    assert git.called("stage") == [(Path(WORKTREE), None)]
+    assert git.called("commit") == [(Path(WORKTREE), LEFTOVER_MESSAGE)]
 
 
 # ── mode: attach ────────────────────────────────────────────────────────────
@@ -359,19 +371,25 @@ def test_an_attach_row_records_one_worktrees_entry_for_the_declared_branch() -> 
     )
 
 
-def test_a_dirty_worktree_is_refused_on_the_attach_path_too() -> None:
-    """Attach shares the branch; it does not share the right to throw work away."""
+def test_a_dirty_worktree_on_the_attach_path_is_committed_then_caught_up() -> None:
+    """Attach shares the branch; it does not share the right to throw work away. Since issue
+    #142 (Operator decision 2027-01-01, AD-14 amended) the leftover is kept in a `wip:`
+    commit rather than refused, and the reused branch is then brought to its origin head."""
+    git = FakeGit(base_exists=[True], status=[" M src/thing.py\n"])
     context = a_context(
         an_attach_row(),
-        git=FakeGit(base_exists=[True], status=[" M src/thing.py\n"]),
+        git=git,
         workspace=FakeWorkspace(files=dict(PRESENT)),
     )
 
     result = GitWorktreeExecutor().execute(context)
 
-    assert result.status == "error"
-    assert result.park is not None
-    assert result.park.reason == DIRTY.format(path=WORKTREE)
+    assert result.status == "done"
+    assert result.park is None
+    assert result.reason == f"{REUSED} · {LEFTOVER_COMMITTED.format(n=1)}"
+    assert git.called("commit") == [(Path(WORKTREE), LEFTOVER_MESSAGE)]
+    assert git.called("sync") == [(Path(WORKTREE), BRANCH)]
+    assert git.called("worktree_add") == []
 
 
 def test_a_clean_worktree_on_an_attach_branch_is_reused_and_recorded_once() -> None:
