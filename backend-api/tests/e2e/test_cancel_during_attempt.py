@@ -7,6 +7,14 @@ prices the attempt afterwards. Before the fix that write put the pre-attempt `ru
 over `cancelled`, so the Run read `running` forever and `/instance/activity` listed its row as
 working, which refused every hold.
 
+The case proves the spend write ran: the attempt's `attempt_end` gateway read is stored in the
+same commit as the Run's spend columns, and `GET /runs/{id}/metrics/gateway-reads` lists it. A
+cancel can also remove the worktree before the walker's tail reaches that write; the tail then
+raises, nothing overwrites the cancel, and the end state alone would pass without the fix. The
+test fails by name in that case rather than pass without exercising the write. Whether the
+write re-read the Run under its lock, rather than happening to run before the cancel, only the
+unit test `test_agent_tail_spend_keeps_cancel.py` pins.
+
 Runs on the `fake` harness (`ORCH_TEST_MODE=1`, set by `docker-compose.e2e.yml`). The template
 is a fresh name this module owns and the repository a fresh bare origin whose `.fake-harness/`
 scripts the attempt (hard rule 6).
@@ -53,9 +61,14 @@ from tests.e2e.test_run_creation import (
 
 ACTIVITY = "/api/v1/instance/activity"
 BUILD = "build"
-#: The attempt sleeps until the cancel kills its process group.
-HELD = "sleep_seconds: 90\n"
-#: The spend write lands within milliseconds of the attempt's end; this window covers it.
+#: Long enough for the cancel to land mid-attempt, short enough that an attempt the cancel
+#: could not kill (its process group not recorded yet) still ends well inside `wait_for`'s
+#: 120 s on a loaded runner.
+HELD = "sleep_seconds: 15\n"
+#: The spend write follows the attempt's end within milliseconds; this bounds the wait for
+#: its gateway read without spending `wait_for`'s 120 s when the tail never reached it.
+SPEND_WRITE_SECONDS = 20.0
+#: How long the Run must keep reading `cancelled` once the spend write has committed.
 OBSERVATION_SECONDS = 5.0
 POLL_INTERVAL_SECONDS = 0.5
 
@@ -117,8 +130,9 @@ def run_of(sessions: Any, run_id: str) -> Run:
     return run
 
 
-def attempt_status(sessions: Any, run_id: str) -> tuple[str | None, bool]:
-    """The build row's latest attempt: its status and whether it has ended."""
+def attempt_status(sessions: Any, run_id: str) -> tuple[str | None, bool, bool]:
+    """The build row's latest attempt: its status, whether its process group is recorded (a
+    cancel kills only a recorded one), and whether it has ended."""
     with sessions() as session:
         step = next(
             (
@@ -129,18 +143,31 @@ def attempt_status(sessions: Any, run_id: str) -> tuple[str | None, bool]:
             None,
         )
         if step is None:
-            return None, False
+            return None, False, False
         attempts = SQLAlchemyAttemptRepository(session).list_for_row(step.id)
     if not attempts:
-        return None, False
+        return None, False, False
     latest = attempts[-1]
-    return latest.status, latest.ended_at is not None
+    return latest.status, latest.pgid is not None, latest.ended_at is not None
 
 
 def working_for(api: httpx.Client, run_id: str) -> list[dict[str, Any]]:
     response = api.get(ACTIVITY)
     assert response.status_code == HTTP_OK, response.text
     return [step for step in response.json()["working"] if step["run_id"] == run_id]
+
+
+def attempt_end_reads(api: httpx.Client, run_id: str) -> list[dict[str, Any]]:
+    """The build attempts' gateway reads the walker's spend write stored (`attempt_end`)."""
+    response = api.get(f"{RUNS}/{run_id}/metrics/gateway-reads")
+    assert response.status_code == HTTP_OK, response.text
+    return [
+        read
+        for item in response.json()["items"]
+        if item["row_path"] == BUILD
+        for read in item["reads"]
+        if read["trigger"] == "attempt_end"
+    ]
 
 
 @pytest.fixture
@@ -167,8 +194,8 @@ def test_a_cancel_during_an_agent_attempt_survives_the_attempts_spend_write(
 ) -> None:
     wait_for(
         lambda: attempt_status(sessions, run_id),
-        lambda found: found == ("running", False),
-        f"run {run_id}'s build attempt running",
+        lambda found: found == ("running", True, False),
+        f"run {run_id}'s build attempt running with its process group recorded",
     )
 
     cancelled = api.post(
@@ -177,8 +204,16 @@ def test_a_cancel_during_an_agent_attempt_survives_the_attempts_spend_write(
     assert cancelled.status_code == HTTP_OK, cancelled.text
     wait_for(
         lambda: attempt_status(sessions, run_id),
-        lambda found: found[1],
+        lambda found: found[2],
         f"run {run_id}'s build attempt ending after the cancel",
+    )
+    spend_deadline = time.monotonic() + SPEND_WRITE_SECONDS
+    while not attempt_end_reads(api, run_id) and time.monotonic() < spend_deadline:
+        time.sleep(POLL_INTERVAL_SECONDS)
+    assert attempt_end_reads(api, run_id), (
+        f"run {run_id}: the walker never stored the build attempt's spend (no `attempt_end` "
+        "gateway read), so this run did not exercise the write issue #143 is about, for "
+        "example because the cancel's worktree removal ended the tail first"
     )
 
     deadline = time.monotonic() + OBSERVATION_SECONDS

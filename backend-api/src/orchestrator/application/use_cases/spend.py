@@ -87,10 +87,12 @@ def record_attempt_spend(
     `locked` re-reads the Run under its row lock inside this unit of work, for a writer
     whose copy may predate a `cancel` — the walker after a harness attempt included
     (AD-8 as amended for AD-23)."""
+    # Read before the row lock: the Gateway client can wait 10 s per page, and a `cancel`,
+    # a `pause` or a Run detail read would wait on the lock that long.
+    spend = ports.gateway.spend_for_attempt(run.id, attempt.id)
     with ports.uow:
         if locked:
             run = ports.runs.get_for_update(run.id) or run
-        spend = ports.gateway.spend_for_attempt(run.id, attempt.id)
         ports.gateway_reads.add(
             *gateway_read_for(attempt, spend, harness_usage, new_id(), ports.clock.now())
         )
