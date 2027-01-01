@@ -139,6 +139,7 @@ def preflight_and_plan(ports: PreflightPorts, req: PreflightRequest) -> Prefligh
         bmad_choice=(
             bmad_choice(ports.setup_record.read()) if ports.setup_record is not None else None
         ),
+        missing=_missing_fields(req, resolved),
     )
     lines = _lines(ctx)
     docker = docker_line(ctx, ports.verify_docker)
@@ -218,6 +219,18 @@ def _lines(ctx: Context) -> list[Line]:
         lines.append(globs_line)
     lines.append(checks.what_will_run_line(ctx))
     return lines
+
+
+def _missing_fields(req: PreflightRequest, resolved: _Resolved) -> tuple[str, ...]:
+    """Each plan-required field the request left out, or whose id resolved to nothing."""
+    present = {
+        "template_name": req.template_name is not None,
+        "template_version": req.template_version is not None,
+        "project_id": resolved.project is not None,
+        "repository_id": resolved.repository is not None,
+        "base_branch": req.base_branch is not None,
+    }
+    return tuple(name for name, ok in present.items() if not ok)
 
 
 def _resolve_tree(

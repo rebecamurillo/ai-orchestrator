@@ -75,6 +75,9 @@ class Context:
     #: The setup record's BMAD choice; `None` until it is read. Picks the fix text of a
     #: missing `bmad-` skill.
     bmad_choice: str | None = None
+    #: The plan-required request fields that were absent or did not resolve, in a fixed
+    #: order; what the `what will run` line names when there is no plan (issue #119).
+    missing: tuple[str, ...] = ()
 
     @property
     def reads_epics_list(self) -> bool:
@@ -350,6 +353,8 @@ def what_will_run_line(ctx: Context) -> Line:
         return Line(CHECK_WHAT_WILL_RUN, "ok", f"{len(ctx.plan.rows)} rows")
     if ctx.plan_error is not None:
         return finding_line(CHECK_WHAT_WILL_RUN, ctx.plan_error)
+    if ctx.missing:
+        return Line(CHECK_WHAT_WILL_RUN, "skip", "missing: " + ", ".join(ctx.missing))
     return Line(CHECK_WHAT_WILL_RUN, "skip", "missing required fields")
 
 
