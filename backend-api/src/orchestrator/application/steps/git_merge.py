@@ -15,7 +15,9 @@ Four outcomes, and each is a fact about the two branches rather than a degree of
   Story would otherwise park a conflict that is not one. The words are `git.sync`'s own.
 - **A conflict parks `merge_conflict`** with AD-13's own sentence, `merge conflict: {from}
   into {branch}`, and git's listing beside it. The conflicted merge stays in the worktree —
-  it is what the Operator opens — and the stop admits `retry` and `cancel` only.
+  it is what the Operator opens — and the stop admits `retry` and `cancel` only. A failure
+  with no unmerged path is not a conflict: it parks `misconfigured` with git's last line
+  (#135).
 
 `retry` re-runs this row **whole**; there is no half-done state to resume from and no
 `Git.sync` before it, which is `push_rejected`'s and `verify_failed`'s rule rather than this
@@ -52,6 +54,7 @@ from orchestrator.application.steps.context import (
     resolved_text,
 )
 from orchestrator.application.steps.git_sync import NO_UPSTREAM as NO_UPSTREAM_REASON
+from orchestrator.application.steps.git_sync import last_line
 from orchestrator.application.steps.registry import register
 from orchestrator.application.steps.step_log import (
     GitRecorder,
@@ -78,6 +81,8 @@ CONFLICT = "merge conflict: {from} into {branch}"
 #: The same stop when git was stopped for outliving its timeout rather than refused (issue
 #: #108); the park kind is unchanged (AD-13).
 TIMED_OUT = "merge timed out after {seconds} s: {from} into {branch}"
+#: A merge that failed with nothing unmerged, named by git's last line (issue #135).
+FAILED = "merge failed: {line}"
 
 #: The message of the commit that concludes a merge the agent resolved.
 RESOLVED_MESSAGE = "merge: {from} into {branch} (orchestrator)"
@@ -114,9 +119,7 @@ def _merge(ctx: StepContext, recorder: GitRecorder) -> StepResult:
     try:
         output = ctx.ports.git.merge(worktree, source)
     except GitError as error:
-        return _conflict(
-            ctx, source, recorded.branch, error.output, timeout_seconds=error.timeout_seconds
-        )
+        return _merge_failed(ctx, source, recorded.branch, error)
     branch = resolved_text(ctx.with_resolved, "branch") or recorded.branch
     moved = refs_line(before, head_or_none(ctx.ports.git, worktree), branch)
     if moved is not None:
@@ -148,6 +151,20 @@ def _conflict(
         output_ref=output,
         reason=reason,
         park=Park(kind="merge_conflict", reason=reason, path=ctx.row.path),
+    )
+
+
+def _merge_failed(ctx: StepContext, source: str, branch: str, error: GitError) -> StepResult:
+    """A conflict or a timeout parks `merge_conflict`; a failure with nothing unmerged does not."""
+    if error.timeout_seconds is not None or error.unmerged_paths:
+        return _conflict(ctx, source, branch, error.output, timeout_seconds=error.timeout_seconds)
+    reason = FAILED.format(line=last_line(error.output))
+    return StepResult(
+        status="error",
+        gate=ctx.row.gate,
+        output_ref=error.output,
+        reason=reason,
+        park=Park(kind="misconfigured", reason=reason, path=ctx.row.path),
     )
 
 
