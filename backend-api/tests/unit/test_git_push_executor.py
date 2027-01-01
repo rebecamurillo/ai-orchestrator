@@ -150,7 +150,11 @@ def test_a_first_attempt_does_not_sync() -> None:
 
 
 def test_a_retry_whose_sync_cannot_fast_forward_parks_on_the_syncs_own_sentence() -> None:
-    git = FakeGit(sync=[GitError(command="git pull", exit_code=1, output=REJECTION)])
+    # Issue #135, the lead's decision of 2027-01-01: `DIVERGED` only for an error the adapter
+    # marked diverged; a plain failure reads `sync failed: …` (test_git_failures_named_by_cause).
+    diverged = GitError(command="git pull", exit_code=1, output=REJECTION)
+    diverged.diverged = True
+    git = FakeGit(sync=[diverged])
     env = an_environment(worktrees=(a_worktree(),))
 
     result = GitPushExecutor().execute(a_context(a_push_row(), git=git, env=env, resume="retry"))

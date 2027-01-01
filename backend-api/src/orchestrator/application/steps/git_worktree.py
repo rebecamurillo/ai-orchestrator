@@ -136,6 +136,8 @@ HELD_BY = "branch held by {run}"
 #: unhandled `GitError` for the executor registry's own catch-all, which reports only the
 #: exception's class name.
 BASE_CLONE_FAILED = "base clone failed"
+#: The fetch of a base clone that is already there; a different failure from the clone (#135).
+BASE_FETCH_FAILED = "base fetch failed"
 #: What a failed `branch_exists`, `worktree_add` or dirty-check `status` parks with.
 WORKTREE_OPEN_FAILED = "worktree open failed"
 #: The same two stops when git was stopped for outliving its timeout rather than refused, as
@@ -146,6 +148,8 @@ WORKTREE_OPEN_TIMED_OUT = "worktree open timed out after {seconds} s"
 #: not name a cause: a diverged history and a failed fetch read the same here, and git's own
 #: output in `output_ref` tells them apart.
 LEFT_AS_IS = "not fast-forwarded to origin/{branch}, left as it is"
+#: `LEFT_AS_IS` when the catch-up was stopped for outliving its timeout (issue #135).
+CATCH_UP_TIMED_OUT = "timed out after {seconds} s"
 
 
 @dataclass(frozen=True)
@@ -165,6 +169,7 @@ class _CatchUp:
     #: What git printed: the fetch and fast-forward, or the reason it could not move the branch.
     output: str | None
     left_as_is: bool
+    timeout_seconds: int | None = None
 
 
 class GitWorktreeExecutor:
@@ -205,6 +210,9 @@ def _worktree(ctx: StepContext) -> StepResult:
         output = caught_up.output
         if caught_up.left_as_is:
             done_reason = LEFT_AS_IS.format(branch=branch)
+            if caught_up.timeout_seconds is not None:
+                timed_out = CATCH_UP_TIMED_OUT.format(seconds=caught_up.timeout_seconds)
+                done_reason = f"{done_reason} · {timed_out}"
             if opened.reason is not None:
                 done_reason = f"{opened.reason} · {done_reason}"
     return StepResult(
@@ -226,13 +234,15 @@ def _ensure_base(ctx: StepContext, env: RunEnvironment, branch: str) -> StepResu
     through: `None` back is "went fine", the same shape `_open_worktree` answers with.
     """
     git, base_dir = ctx.ports.git, env.base_dir(ctx.ports.work_dir)
+    exists = git.base_exists(base_dir)
     try:
-        if git.base_exists(base_dir):
+        if exists:
             git.fetch_base(base_dir, branch)
         else:
             git.clone_base(env.repository_url, base_dir)
     except GitError as error:
-        return _git_failed(ctx, _reason(error, BASE_CLONE_FAILED, BASE_CLONE_TIMED_OUT), error)
+        failed = BASE_FETCH_FAILED if exists else BASE_CLONE_FAILED
+        return _git_failed(ctx, _reason(error, failed, BASE_CLONE_TIMED_OUT), error)
     return None
 
 
@@ -350,7 +360,7 @@ def _catch_up(ctx: StepContext, worktree: Path, branch: str) -> _CatchUp:
         output = ctx.ports.git.sync(worktree, branch)
     except GitError as error:
         log.warning(LEFT_AS_IS.format(branch=branch), path=ctx.row.path, worktree=str(worktree))
-        return _CatchUp(output=error.output, left_as_is=True)
+        return _CatchUp(output=error.output, left_as_is=True, timeout_seconds=error.timeout_seconds)
     return _CatchUp(output=output or None, left_as_is=False)
 
 
