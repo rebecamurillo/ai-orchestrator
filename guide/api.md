@@ -103,7 +103,7 @@ Create body (`RunIn`): required `template_name`, `template_version` (int), `proj
 Signal kinds: `answer` (`{text}`, plus `standing: true` to keep the answer as a standing
 rule of the Run), `revoke_rule` (`{rule_id}`, removes one standing rule; listed in
 `admitted_signals` while the Run holds one), `continue` (`{files[]}` for protected-path accepts),
-`retry`, `skip_story`, `skip_epic`, `budget_raise` (`{budget_usd}` above current spend),
+`retry`, `skip_story`, `skip_epic`, `budget_raise` (`{budget_usd}` above the Run's `gate_spend_usd`),
 `cancel`, `pause` (a running Run: it parks `paused` when the current step ends, nothing
 killed; `pause_requested` is present on the Run while one is pending), `start` (a saved
 Run), `terminal_start` / `terminal_release` / `terminal_resume` (human-in-terminal flow). Admission depends on status and `park_kind`
