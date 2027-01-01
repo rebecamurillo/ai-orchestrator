@@ -33,7 +33,7 @@ def checked(changes: Sequence[Change], test_globs: Sequence[str]) -> tuple[Chang
         change
         for change in changes
         if PurePosixPath(change.path).name in DOCUMENTS
-        or (change.kind != "added" and _is_test(change.path, test_globs))
+        or (change.kind != "added" and is_test(change.path, test_globs))
     )
 
 
@@ -52,5 +52,6 @@ def hits(
     )
 
 
-def _is_test(path: str, globs: Sequence[str]) -> bool:
+def is_test(path: str, globs: Sequence[str]) -> bool:
+    """Whether a `repository.test_globs` pattern matches `path` — the freeze's own match."""
     return any(PurePosixPath(path).full_match(glob) for glob in globs)
