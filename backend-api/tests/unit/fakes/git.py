@@ -72,6 +72,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from orchestrator.domain.ports.git import Change, CloneResult, NoUpstream, RemoteRef
+from orchestrator.domain.ports.git_commit_blocker import CommitBlocker
 from tests.unit.fakes.clock import FakeClock
 from tests.unit.fakes.git_analysis import AnalysisScript, FakeAnalysisGit
 
@@ -116,6 +117,7 @@ class FakeGit(FakeAnalysisGit):
         sync: list[Any] | None = None,
         merge: list[Any] | None = None,
         merge_in_progress: list[Any] | None = None,
+        commit_blocker: list[Any] | None = None,
         status: list[Any] | None = None,
         status_ignoring_submodules: list[Any] | None = None,
         stage: list[Any] | None = None,
@@ -168,6 +170,9 @@ class FakeGit(FakeAnalysisGit):
             # is the answer that changes no branch (`already merged`, S4).
             "merge": merge if merge is not None else [None],
             "merge_in_progress": merge_in_progress or [False],
+            # `None`: a worktree on its branch with no rebase stopped, where a commit moves the
+            # branch — the state a test that never mentions it stands in (#142).
+            "commit_blocker": commit_blocker or [None],
             "status": status or [""],
             # Not a port method of its own: the answer `status(ignore_submodules=True)` gives
             # when a test scripted one. Unscripted, the flag changes nothing the fake says,
@@ -257,6 +262,10 @@ class FakeGit(FakeAnalysisGit):
     def merge_in_progress(self, worktree: Path) -> bool:
         answer: bool = self._answer("merge_in_progress", (worktree,))
         return answer and not self._concluded
+
+    def commit_blocker(self, worktree: Path) -> CommitBlocker | None:
+        answer: CommitBlocker | None = self._answer("commit_blocker", (worktree,))
+        return answer
 
     def status(self, worktree: Path, *, ignore_submodules: bool = False) -> str:
         """Porcelain, optionally with submodule state left out of it (H7, 2026-09-24).

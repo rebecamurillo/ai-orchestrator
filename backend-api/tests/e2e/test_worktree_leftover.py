@@ -70,6 +70,8 @@ TEMPLATE = (
 
 #: The subject of the newest commit on the worktree `$1`.
 LAST_SUBJECT = 'git -C "$1" log -1 --format=%s'
+#: The paths the newest commit on the worktree `$1` touched, one per line.
+LAST_FILES = 'git -C "$1" show --name-only --format= HEAD'
 
 
 @pytest.fixture(scope="module")
@@ -137,3 +139,4 @@ def test_a_leftover_an_ended_run_kept_is_committed_and_the_next_run_reuses_the_w
     assert second["run"]["status"] == DONE, second
     worktree = second["run"]["worktree_path"]
     assert in_stack(LAST_SUBJECT, worktree).strip().startswith(WIP_PREFIX), second
+    assert LEFTOVER in in_stack(LAST_FILES, worktree).splitlines(), second

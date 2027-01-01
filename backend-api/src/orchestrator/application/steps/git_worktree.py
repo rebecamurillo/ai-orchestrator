@@ -10,10 +10,22 @@ between a clone and a fetch without either one touching the filesystem itself (A
 **A worktree that is already there is reused; a leftover in it is kept, not refused** (AD-14,
 amended by the Operator on issue #142, 2027-01-01). A dirty worktree no running Run holds is
 staged at the root and committed as `LEFTOVER_MESSAGE`, then reused like a clean one. It is
-still refused `misconfigured` with `DIRTY` when a merge is in progress or the index holds
-unmerged paths, when a leftover path is a protected anchor, or when that commit fails (git's
-output in `output_ref`): those are states an Operator has to look at, and nothing here
-deletes a file or re-creates a worktree. **Submodule state is not part of the question**
+still refused `misconfigured` with `DIRTY` in five cases:
+
+- a merge is in progress or the index holds unmerged paths;
+- a rebase is in progress, or HEAD is detached (`BLOCKED`): the commit would succeed and
+  leave the branch where it was, and `git.push` pushes the branch by name, so the leftover
+  and everything after it would never reach the origin. A cherry-pick or a revert in
+  progress is not refused: the commit completes it on the branch;
+- a leftover path is a tracked test file `test_globs` matches, modified, deleted or renamed
+  (`CHANGED_TEST`): this row is in no frame, so its anchor set holds no frozen test, and no
+  later check reads an uncommitted edit swept into the commit (hard rule 1). A new test is
+  free;
+- a leftover path is a protected anchor;
+- that commit fails (git's output in `output_ref`).
+
+Those are states an Operator has to look at, and nothing here deletes a file or re-creates a
+worktree. **Submodule state is not part of the question**
 (AD-14, ratified 2026-09-24, H7): a hub Run advances each member onto the initiative branch
 and never commits the gitlink move, so an advanced submodule is a permanent, intended
 divergence rather than dirt, and the check asks `status(ignore_submodules=True)`.
@@ -68,6 +80,8 @@ import structlog
 
 from orchestrator.application.rules import porcelain
 from orchestrator.application.rules.merge_conflict import unmerged_paths
+from orchestrator.application.rules.protected_paths import ADDED, UNTRACKED
+from orchestrator.application.rules.push_anchors import is_test
 from orchestrator.application.steps import ATTACH_MODE, WORKTREE_MODE_KEY, records
 from orchestrator.application.steps.context import (
     RunEnvironment,
@@ -79,6 +93,11 @@ from orchestrator.application.steps.registry import register
 from orchestrator.application.steps.step_log import logged
 from orchestrator.domain.entities.run_records import ROOT_PATH
 from orchestrator.domain.ports.git import GitError
+from orchestrator.domain.ports.git_commit_blocker import (
+    DETACHED_HEAD,
+    REBASE_IN_PROGRESS,
+    CommitBlocker,
+)
 from orchestrator.domain.values import Park, RunUpdates, StepResult, Worktree
 
 log = structlog.get_logger(__name__)
@@ -102,6 +121,14 @@ DIRTY = "worktree dirty: {path}"
 LEFTOVER_MESSAGE = "wip: leftover of an earlier run (orchestrator)"
 #: Joined onto `REUSED` when a leftover was committed before the reuse.
 LEFTOVER_COMMITTED = "leftover committed ({n} files)"
+#: Joined onto `DIRTY` when a commit would not move the branch `git.push` pushes by name.
+BLOCKED: dict[CommitBlocker, str] = {
+    REBASE_IN_PROGRESS: "a rebase is in progress",
+    DETACHED_HEAD: "HEAD is detached",
+}
+#: Joined onto `DIRTY` when a leftover changes an existing test: the checkout row is in no
+#: frame, so no frozen test is in its anchor set and no later check would read the change.
+CHANGED_TEST = "existing test changed: {path}"
 #: AD-14 backstop: another Run holds the same (repository, branch) partition (story 5-1).
 HELD_BY = "branch held by {run}"
 #: What a failed clone or fetch of the base parks with. Git's own (redacted) output travels
@@ -249,15 +276,23 @@ def _keep_leftover(
     ctx: StepContext, env: RunEnvironment, worktree: Path, status: str
 ) -> int | StepResult:
     """Commit an ended Run's leftover at the root, answering how many paths it held, or the
-    `DIRTY` park when AD-14 still refuses it (merge open, protected anchor, commit failed).
+    `DIRTY` park when AD-14 still refuses it (merge open, rebase open or HEAD detached,
+    existing test changed, protected anchor, commit failed — see the module docstring).
 
     `Git.stage` at the root leaves gitlinks out, so nothing inside a submodule is committed."""
     git = ctx.ports.git
     lines = [line for line in status.splitlines() if line.strip()]
-    changed = tuple(path for line in lines for path in porcelain.entry(line)[1])
+    entries = [porcelain.entry(line) for line in lines]
+    changed = tuple(path for _code, paths in entries for path in paths)
     try:
         if unmerged_paths(status) or git.merge_in_progress(worktree):
             return _dirty(ctx, worktree, None)
+        blocker = git.commit_blocker(worktree)
+        if blocker is not None:
+            return _dirty(ctx, worktree, None, BLOCKED[blocker])
+        test = _changed_test(entries, env.test_globs)
+        if test is not None:
+            return _dirty(ctx, worktree, None, CHANGED_TEST.format(path=test))
         rule = ctx.ports.protected_paths
         if rule is not None and rule.check(
             changed=tuple(porcelain.StagedPath(path) for path in changed),
@@ -272,8 +307,29 @@ def _keep_leftover(
     return len(lines)
 
 
-def _dirty(ctx: StepContext, worktree: Path, output: str | None) -> StepResult:
+def _changed_test(entries: list[tuple[str, tuple[str, ...]]], globs: tuple[str, ...]) -> str | None:
+    """The first leftover path that is an existing test `test_globs` matches: a tracked file
+    modified, deleted, or renamed with either end matching. A new file — untracked, added to
+    the index, or the far end of a copy — is free, as hard rule 1 has it."""
+    for code, paths in entries:
+        if porcelain.RENAMED in code:
+            ends = paths
+        elif code == UNTRACKED or ADDED in code or porcelain.COPIED in code:
+            continue
+        else:
+            ends = paths[:1]
+        for path in ends:
+            if is_test(path, globs):
+                return path
+    return None
+
+
+def _dirty(
+    ctx: StepContext, worktree: Path, output: str | None, cause: str | None = None
+) -> StepResult:
     reason = DIRTY.format(path=worktree)
+    if cause is not None:
+        reason = f"{reason} · {cause}"
     return StepResult(
         status="error",
         gate=ctx.row.gate,

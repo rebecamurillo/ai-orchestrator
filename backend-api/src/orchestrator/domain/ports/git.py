@@ -27,8 +27,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Literal, Protocol, runtime_checkable
 
+from orchestrator.domain.ports import git_commit_blocker, git_ignored
 from orchestrator.domain.ports.git_analysis import AnalysisGit
-from orchestrator.domain.ports.git_ignored import IgnoredPaths
 
 #: How one path changed inside a commit range. A rename is neither: the adapter reports it
 #: as the pair it is (AD-17 — moving a protected file away is losing it).
@@ -97,7 +97,7 @@ class GitError(Exception):
 
 
 @runtime_checkable
-class Git(AnalysisGit, IgnoredPaths, Protocol):
+class Git(AnalysisGit, git_ignored.IgnoredPaths, git_commit_blocker.CommitBlockers, Protocol):
     """The git commands this system runs. Later stories extend it; none of them narrow it."""
 
     def ls_remote(self, url: str, ref: str | None = None) -> RemoteRef | None:
