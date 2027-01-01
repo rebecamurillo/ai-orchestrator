@@ -1,7 +1,7 @@
 """The signal POST answers with the `admitted_signals` a read of the Run lists (issue #107).
 
 On the scripted harness, a Run parks `budget` over story 1's own `blocked` build row (the
-gates fixture's first dispatch costs `$0.01`). A `budget_raise` above the spend leaves it
+gates fixture's first dispatch costs `$0.02`). A `budget_raise` above the spend leaves it
 `needs_you` on the Question (AD-13), so the POST body must offer `answer`, exactly as a
 `GET /runs/{id}` made right after it does — a client such as the MCP `send_signal` tool acts
 on that body.
@@ -35,10 +35,12 @@ SPEC_FOLDER = "specs/gates"
 QUALITY_GATE = "sh check.sh"
 DECLARED_BRANCH = "epics/gates"
 
-#: Under the first dispatch's `$0.01`, so story 1 routes `blocked` and parks `budget`.
-STARTING_BUDGET = "0.005"
-#: Over the spend after attempt 1; nothing is dispatched by the raise itself.
-RAISED_BUDGET = "0.02"
+#: At least one cent, so the first dispatch runs, and under its `$0.02`, so story 1 routes
+#: `blocked` and parks `budget`. Issue #97 (2026-12-31): a budget under one cent, the old
+#: `"0.005"`, parks `budget` before any dispatch, and a raise then re-queues the row.
+STARTING_BUDGET = "0.015"
+#: One cent over the spend after attempt 1; nothing is dispatched by the raise itself.
+RAISED_BUDGET = "0.03"
 
 
 @pytest.fixture(scope="module")
