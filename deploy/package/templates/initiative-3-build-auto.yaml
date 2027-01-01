@@ -426,6 +426,8 @@ steps:
           args: { folder: "{{spec_folder}}" }
           prompt_extra: >-
             Run the skill headless (-H): this dispatch has no one to answer its questions.
+            The epic's `e2e` row, just before this one, already ran the quality gate on this tree:
+            do not run the quality gate again.
             When RETROSPECTIVE.md is final, write the verdict last to {{spec_folder}}/stories/.auto/retro.md,
             overwriting whatever is there, and never in place of that document. Its frontmatter `status`
             is exactly one of `accepted`, `accepted-with-open-items` or `rejected`, as recorded in

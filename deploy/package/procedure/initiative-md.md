@@ -18,7 +18,6 @@ artifacts:
   prd: PRD.md
   ux: EXPERIENCE.md
   architecture: ARCHITECTURE.md
-  breakdown: breakdown/
   epics: epics.yaml
 open_questions: []
 decisions:
