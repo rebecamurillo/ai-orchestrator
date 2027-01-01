@@ -26,6 +26,16 @@ SKILLS_DIR="${AGENT_HOME}/.claude/skills"
 
 ASSET_DIRS=(.claude/skills .claude/agents .claude/commands)
 
+install_cli() {
+  require_plain_pin CLAUDE_CODE_VERSION "${CLAUDE_CODE_VERSION}"
+  npm_install_cli "${HARNESS_IMAGE_PREFIX}" "${CLAUDE_PACKAGE}" "${CLAUDE_CODE_VERSION}"
+}
+
+install_skills() {
+  install_operator_skills "${OPERATOR_SKILLS_SRC}" "${SKILLS_DIR}"
+}
+
+# Both halves, spelled out: the whole build-time contract in one verb.
 install() {
   require_plain_pin CLAUDE_CODE_VERSION "${CLAUDE_CODE_VERSION}"
   npm_install_cli "${HARNESS_IMAGE_PREFIX}" "${CLAUDE_PACKAGE}" "${CLAUDE_CODE_VERSION}"
@@ -184,6 +194,10 @@ probe() {
 
 case "${1:-}" in
   install)                install ;;
+  # the image runs the halves of `install` in separate layers: an edit below `ia-agents-skills/`
+  # or `backend-api/` must not re-run the npm install (issue #148)
+  install-cli)            install_cli ;;
+  install-skills)         install_skills ;;
   # `ensure` reads only the pin: no Gateway or Langfuse value, exactly as `install` does not
   ensure)                 ensure ;;
   # `skills` reads no Gateway or Langfuse value, exactly as `install` does not
@@ -193,5 +207,5 @@ case "${1:-}" in
   asset-dirs)             printf '%s\n' "${ASSET_DIRS[@]}" ;;
   configure|doctor)       require_harness_env; "$1" ;;
   probe)                  require_harness_env; probe ;;
-  *)                      echo "usage: $0 install|ensure|skills|catalog|asset-dirs|configure|doctor|probe" >&2; exit 2 ;;
+  *)                      echo "usage: $0 install|install-cli|install-skills|ensure|skills|catalog|asset-dirs|configure|doctor|probe" >&2; exit 2 ;;
 esac

@@ -805,7 +805,8 @@ On a compose-only platform the platform's own logs, restart and redeploy replace
 **Data.** Five named volumes: `pgdata` (the database: Runs, projects, templates, metrics),
 `work` (git worktrees and logs of Runs, pruned after `WORKTREE_RETENTION_DAYS`), `agent-home`
 (harness logins, settings and the BMAD skills), `harness-bin` (the CLIs at their pins,
-re-seeded from the image; not backed up) and, with Docker for Runs on, `docker-data`. The
+re-seeded from the image; not backed up) and, with Docker for Runs on, `docker-data` (the
+sidecar's images, unlimited, and its build cache, held under 20 GB). The
 volumes are named after the compose project (`COMPOSE_PROJECT_NAME` in `.env`, or the
 platform's project name): a renamed project starts an empty database.
 

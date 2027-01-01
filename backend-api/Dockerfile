@@ -11,9 +11,13 @@
 # credential is a build argument — `docker history` shows those — and `.dockerignore` keeps
 # a filled `.env` out of the build context entirely (hard rule 5, AD-5).
 #
-# The layer order is deliberate: system packages, then Node, then the locked Python
-# dependencies, then the source, then the harness installs. The harness installs are last
-# because they are the slow ones and they change only when a pinned version does.
+# The layer order is deliberate, because a changed layer re-runs every layer after it:
+# system packages, Node and the other pinned tools, the `agent` user; then
+# `scripts/harness/` and the two installs that read nothing else — the BMAD package and the
+# harness CLIs (about 4 GB, the slowest layer); then the locked Python dependencies, the
+# source, the templates, fixtures and operator skills, the cheap skills install, and the
+# deploy folder. A source or skill edit therefore reuses the CLI layer; only a changed pin
+# or a change under `scripts/harness/` re-runs it (issue #148).
 
 # syntax=docker/dockerfile:1
 
@@ -223,6 +227,39 @@ RUN set -eux; \
         /usr/local/bin /usr/local/lib/node_modules
 
 USER agent
+WORKDIR /app
+
+# The shared scripts live beside the component, exactly as the repository lays them out, so
+# `docker compose exec backend-api scripts/harness/claude.sh doctor` reads the same file a
+# reviewer reads. First of the trees, because the two installs below read nothing else.
+COPY --chown=agent:agent scripts/harness /app/scripts/harness
+
+# BMAD is carried as a package under /opt/bmad (never mounted), at `_common.sh`'s
+# BMAD_VERSION default; no BMAD skill reaches a harness home from the image — the setup runner
+# installs it. Before the harness ARGs, so a harness pin change does not re-run it.
+RUN bash -c 'source scripts/harness/_common.sh && install_bmad_package'
+
+# Each harness installs its CLI at its pinned version (AD-16), as `agent`. This layer reads
+# only `scripts/harness/` and the three pins: every source tree is copied after it, so an
+# edited module, template or skill reuses it.
+#
+# The pins are valueless ARGs: compose passes `.env`'s value, and unset, the script default
+# installs. Declared here, not with the others, because a changed ARG busts the cache of
+# every RUN after it: a pin change re-runs this layer and the cheaper ones below it, never
+# the layers above.
+ARG CLAUDE_CODE_VERSION
+ARG CODEX_VERSION
+ARG OPENCODE_VERSION
+#
+# `install-cli` writes the CLIs to /opt/harness-image, which is never mounted: each start's
+# `ensure` copies from it whenever it is at the pin, so a release's CLIs reach an existing
+# `harness-bin` volume without the registry. The copy into /opt/harness-cli seeds a volume
+# created from this image.
+RUN scripts/harness/claude.sh install-cli \
+ && scripts/harness/codex.sh install-cli \
+ && scripts/harness/opencode.sh install-cli \
+ && cp -a /opt/harness-image/. /opt/harness-cli/
+
 WORKDIR /app/backend-api
 
 # Dependencies before source, so editing a module does not re-resolve the environment.
@@ -232,10 +269,6 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY --chown=agent:agent backend-api/ ./
 RUN uv sync --locked --no-dev
 
-# The shared scripts live beside the component, exactly as the repository lays them out, so
-# `docker compose exec backend-api scripts/harness/claude.sh doctor` reads the same file a
-# reviewer reads.
-COPY --chown=agent:agent scripts/harness /app/scripts/harness
 COPY --chown=agent:agent scripts/readiness_fixture.sh /app/scripts/readiness_fixture.sh
 COPY --chown=agent:agent scripts/docker_context.sh /app/scripts/docker_context.sh
 COPY --chown=agent:agent scripts/setup /app/scripts/setup
@@ -255,29 +288,11 @@ COPY --chown=agent:agent ia-agents-skills /app/ia-agents-skills
 
 WORKDIR /app
 
-# BMAD is carried as a package under /opt/bmad (never mounted), at `_common.sh`'s
-# BMAD_VERSION default; no BMAD skill reaches a harness home from the image — the setup runner
-# installs it. Before the harness ARGs, so a harness pin change does not re-run it.
-RUN bash -c 'source scripts/harness/_common.sh && install_bmad_package'
-
-# Each harness installs its CLI at its pinned version and the operator skills into the global
-# skill directory it reads (AD-16). Run as `agent`.
-#
-# The pins are valueless ARGs: compose passes `.env`'s value, and unset, the script default
-# installs. Declared here, not with the others, because a changed ARG busts the cache of
-# every RUN after it, and only these installs read them.
-ARG CLAUDE_CODE_VERSION
-ARG CODEX_VERSION
-ARG OPENCODE_VERSION
-#
-# `install` writes the CLIs to /opt/harness-image, which is never mounted: each start's
-# `ensure` copies from it whenever it is at the pin, so a release's CLIs reach an existing
-# `harness-bin` volume without the registry. The copy into /opt/harness-cli seeds a volume
-# created from this image.
-RUN scripts/harness/claude.sh install \
- && scripts/harness/codex.sh install \
- && scripts/harness/opencode.sh install \
- && cp -a /opt/harness-image/. /opt/harness-cli/
+# The operator skills into the global skill directory each harness reads (AD-16), as
+# `agent`: a copy, so a skill edit re-runs seconds of work, not the CLI layer.
+RUN scripts/harness/claude.sh install-skills \
+ && scripts/harness/codex.sh install-skills \
+ && scripts/harness/opencode.sh install-skills
 
 # The client install, entire (agent-delivery-kit plan §1): `docker run --rm <image> kit
 # bootstrap | tar x` hands a machine `install.sh`, the compose file, the env contract,
@@ -288,7 +303,7 @@ RUN scripts/harness/claude.sh install \
 # every filled `.env` and `llm-platform/backups/` out of the context (hard rule 5). `VERSION`
 # sits at /app as it sits at the repository root: `/api/v1/version` reads it there, and the
 # bootstrap archive carries it so install.sh knows which tag it came from. Last, after the
-# harness installs above: a kit edit must not re-run three `npm install`s.
+# skills install above: a kit or guide edit re-runs only these layers.
 COPY --chown=agent:agent deploy /app/deploy
 COPY --chown=agent:agent VERSION /app/VERSION
 COPY --chown=agent:agent guide /app/guide
