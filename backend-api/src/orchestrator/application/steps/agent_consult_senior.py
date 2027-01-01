@@ -87,7 +87,9 @@ def _run(ctx: StepContext, senior: Senior, traceparent: str) -> tuple[HarnessRes
     if ctx.ports.spend_writes is None:
         return result, None
     with ctx.ports.spend_writes() as spend_ports:
-        return result, record_attempt_spend(spend_ports, require_run(ctx), finished, result.usage)
+        return result, record_attempt_spend(
+            spend_ports, require_run(ctx), finished, result.usage, locked=True
+        )
 
 
 def stall_min(ctx: StepContext) -> Any:

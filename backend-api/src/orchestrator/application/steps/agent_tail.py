@@ -217,7 +217,9 @@ def record_spend(ctx: StepContext, attempt: Attempt, result: HarnessResult) -> R
     if ctx.ports.spend_writes is None:
         return None
     with ctx.ports.spend_writes() as spend_ports:
-        return record_attempt_spend(spend_ports, require_run(ctx), attempt, result.usage)
+        return record_attempt_spend(
+            spend_ports, require_run(ctx), attempt, result.usage, locked=True
+        )
 
 
 def _spend_and_budget(
