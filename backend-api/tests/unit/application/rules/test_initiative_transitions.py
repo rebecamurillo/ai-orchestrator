@@ -148,9 +148,13 @@ def test_offered_inputs_keep_declared_non_null_names() -> None:
     assert rules.offered_inputs({"a", "b", "d"}, offered) == {"a": 1, "d": 0}
 
 
+# Issue #146, 2027-01-01: a message with no countable bullet gives `None`, no longer `0`;
+# the full rule is asserted in test_initiative_defect_count.py.
 @pytest.mark.parametrize(
     ("message", "count"),
-    [("- a\n- b\nplain\n  - nested", 2), ("", 0), ("no bullets", 0)],
+    [("- a\n- b\nplain\n  - nested", 2), ("", None), ("no bullets", None)],
 )
-def test_defects_are_the_lines_starting_with_a_dash_and_a_space(message: str, count: int) -> None:
+def test_defects_are_the_lines_starting_with_a_dash_and_a_space(
+    message: str, count: int | None
+) -> None:
     assert rules.defect_count(message) == count
