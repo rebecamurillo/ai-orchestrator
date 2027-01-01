@@ -33,11 +33,10 @@ optional.
   ARCHITECTURE.md              # step 4
   research/                    # step 1, when research or forging ran
   mockups/                     # step 3, files named by the story id they serve
-  breakdown/                   # step 5, BMAD's own shape
-  epics.yaml                   # step 6 — hub flavour, list order is execution order
+  epics.yaml                   # step 5, commands added in step 6 — hub flavour, list order is execution order
   <spec_folder>/               # one per epic; bare folder name, never a repeated path
     SPEC.md                    # step 6
-    stories.yaml               # step 6
+    stories.yaml               # step 5, checked in step 6
                                # stories/ is written by the dev loop — never pre-authored
   gate-result.md               # step 7
 ```
@@ -71,9 +70,9 @@ operator's one reply answers and closes (`procedure/chain.md` § One batch per c
 | 2 | `2-requirements` | `bmad-prd` | idea, `CONTEXT.md`, `research/` | `PRD.md` | users, business rules, scope and acceptance are signed off |
 | 3 | `3-ux` | `bmad-ux` | `PRD.md` | `DESIGN.md`, `EXPERIENCE.md`, `mockups/` | the mockups are accepted, or UI is declared out of scope |
 | 4 | `4-architecture` | `bmad-architecture` | `PRD.md`, `EXPERIENCE.md`, `CONTEXT.md` | `ARCHITECTURE.md` | the invariants and the trade-offs are accepted |
-| 5 | `5-breakdown` | `bmad-create-epics-and-stories` | `PRD.md`, `ARCHITECTURE.md` | `breakdown/` | the epic boundaries and the story list are accepted |
-| 6 | `6-projection` | `bmad-spec` per epic, then hand projection | everything above | `epics.yaml`, `<spec_folder>/SPEC.md`, `<spec_folder>/stories.yaml`, `commands_verified` | every command has run green in its own workdir |
-| 7 | `7-gate` | `bmad-review`, then preflight | the projected files | `gate-result.md`, `gate` | verdict PASS, or the named defects |
+| 5 | `5-breakdown` | `bmad-create-epics-and-stories` | `PRD.md`, `ARCHITECTURE.md` | `epics.yaml`, `<spec_folder>/stories.yaml` | the epic boundaries and the story list are accepted |
+| 6 | `6-projection` | `bmad-spec` per epic, then hand checks | everything above | `<spec_folder>/SPEC.md`, the commands in `epics.yaml`, `commands_verified` | every command has run green in its own workdir |
+| 7 | `7-gate` | `bmad-review`; the instance runs the preflight after a PASS | the projected files | `gate-result.md`, `gate` | verdict PASS, or the named defects |
 
 Run each BMAD skill in a **fresh context** where the harness allows it (a subagent).
 Planning skills are long; their working reasoning is not input to the next step. The
@@ -122,7 +121,9 @@ requirement is pinned replaces the requirement.
 
 ## Step 6 — the projection
 
-BMAD's epics and stories are not the hub format. This step converts them and proves them.
+Step 5 wrote `epics.yaml` and each `stories.yaml` in the hub format. This step adds each
+epic's `SPEC.md` and its verified commands, checks both files against the format, and proves
+them.
 
 ### `epics.yaml`
 

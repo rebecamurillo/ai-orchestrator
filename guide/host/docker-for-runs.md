@@ -31,6 +31,12 @@ end-to-end suite in compose) fails those rows with `Cannot connect to the Docker
 - **Bind mounts.** The sidecar mounts the `work` volume at `WORK_DIR`, the path backend-api
   uses, so a relative bind mount in a target's compose file (`./tests/fixtures:/fixtures`)
   resolves to the worktree.
+- **File ownership.** A container started through the sidecar without a `user:` writes as
+  root. When it bind-mounts the worktree, the files it writes there belong to root, and the
+  next row, which runs as `agent`, fails on them with `EACCES` (a build that writes `dist/`,
+  for instance). A target's service that writes into the repository runs as the agent's
+  user (`user: "${UID}:${GID}"` in its compose file, or `--user "$(id -u):$(id -g)"`), or
+  restores the ownership of what it wrote before it ends.
 - **Networks.** The daemon's bridge and its compose networks use `10.213.0.0/24` and
   `10.214.0.0/16`, away from `172.16.0.0/12`, where compose and Docker Desktop put theirs.
 - **Image cache.** Pulled images and build cache live on the `docker-data` volume and survive

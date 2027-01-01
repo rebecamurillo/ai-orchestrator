@@ -243,9 +243,10 @@ decisions with their trade-offs, and what is deliberately left open.
 
 **Reads:** `PRD.md`, `ARCHITECTURE.md`, `EXPERIENCE.md`.
 
-**Writes:** BMAD's epics and stories, in BMAD's own shape, under `breakdown/`. **This is not
-`epics.yaml`** — the conversion is step 6, and conflating them is how a planning artifact
-ends up dispatched as a contract.
+**Writes:** the epics and stories directly in the hub format of the guide page
+`spec-folder`: `epics.yaml` with `id`, `title`, `branch`, `spec_folder` and `workdir` per
+epic, and per epic `<spec_folder>/stories.yaml`. No intermediate folder in BMAD's own shape
+is written. The commands (`install`, `test`, `quality_gate`) and `SPEC.md` are step 6.
 
 **Checks:**
 
@@ -261,22 +262,24 @@ ends up dispatched as a contract.
 
 ## Step 6 — projection (`6-projection`)
 
-**Skills:** `bmad-spec` once per epic for the `SPEC.md` distillation; the `epics.yaml` and
-`stories.yaml` projection is a mechanical conversion you do by hand against the guide page
+**Skills:** `bmad-spec` once per epic for the `SPEC.md` distillation; the checks on
+step 5's `epics.yaml` and `stories.yaml` are done by hand against the guide page
 `spec-folder`.
 
 **Reads:** everything above.
 
-**Writes:** `epics.yaml`; per epic `<spec_folder>/SPEC.md` and `<spec_folder>/stories.yaml`;
-`commands_verified` in `INITIATIVE.md`.
+**Writes:** per epic `<spec_folder>/SPEC.md`; the `install`, `test` and `quality_gate`
+commands in `epics.yaml`; corrections to `epics.yaml` and `stories.yaml` the checks below
+call for; `commands_verified` in `INITIATIVE.md`.
 
 ### Order of work
 
-1. Choose the `spec_folder` name per epic — a bare folder name, no repeated path.
-2. Write `epics.yaml` with the core fields and the hub fields, list order = execution order.
-3. Per epic: `bmad-spec` over that epic's slice of `PRD.md` + `ARCHITECTURE.md`
-   (+ `EXPERIENCE.md`) → `SPEC.md`; then `stories.yaml` from step 5's stories.
-4. Execute every command. Record every run. Only then is the file final.
+1. Check that each `spec_folder` step 5 chose is a bare folder name, no repeated path.
+2. Per epic: `bmad-spec` over that epic's slice of `PRD.md` + `ARCHITECTURE.md`
+   (+ `EXPERIENCE.md`) → `SPEC.md`.
+3. Execute every command; record every run; only then add it to `epics.yaml`, which is
+   final after that.
+4. Check `epics.yaml`, `SPEC.md` and `stories.yaml` against the checks below.
 5. Delete any pre-authored file under `<spec_folder>/stories/`.
 
 ### Checks on `epics.yaml`
@@ -317,7 +320,7 @@ ends up dispatched as a contract.
   `pnpm test -- stats`, never `cd repos/<member> && pnpm test -- stats`. The
   `cd repos/<member> &&` prefix belongs only to `epics.yaml`, whose commands run from the hub
   root.
-- Walk every acceptance criterion and constraint of `breakdown/` and name where it landed
+- Walk every acceptance criterion and constraint of `PRD.md` and `ARCHITECTURE.md` and name where it landed
   (a story id and criterion number, or a `SPEC.md` capability). Each one dropped on purpose
   is a `decisions` row with its reason.
 - `spec_checkpoint: true` where a human reviews the planned story before implementation; on
