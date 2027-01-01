@@ -41,7 +41,12 @@ end-to-end suite in compose) fails those rows with `Cannot connect to the Docker
   `10.214.0.0/16`, away from `172.16.0.0/12`, where compose and Docker Desktop put theirs.
 - **Image cache.** Pulled images and build cache live on the `docker-data` volume and survive
   restarts; it is not backed up, and `docker volume rm <project>_docker-data` while the
-  sidecar is stopped empties it.
+  sidecar is stopped empties it. The daemon's garbage collection keeps the build cache under
+  20 GB, removing the least recently used entries first (`builder.gc.defaultMaxUsedSpace` in
+  the service's `daemon.json`, the `docker-daemon` config in `docker-compose.yml`; a different
+  value goes in `compose.override.yml`). Images are not covered: every image a Run builds or
+  pulls stays until it is removed, e.g. `docker image prune -a` run through backend-api's
+  context, which points at the sidecar (`docker compose exec backend-api docker image prune -a`).
 - **Concurrency.** One daemon serves every Run. A target whose compose file fixes its
   project name, container names or host ports collides with itself when two Runs on that
   repository verify at once (`MAX_ACTIVE_RUNS` above 1); the second `up` fails or stops the

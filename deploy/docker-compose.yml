@@ -170,7 +170,9 @@ services:
   #     (`./tests/fixtures:/fixtures`) resolves on this daemon's filesystem to the worktree
   #   - bridge and pools on 10.213/16 and 10.214/16, away from 172.16/12 where compose and
   #     Docker Desktop put their networks
-  #   - `docker-data` keeps pulled images and build cache across Runs and restarts
+  #   - `docker-data` keeps pulled images and build cache across Runs and restarts. The build
+  #     cache is held under 20 GB by the daemon's garbage collection (`configs: docker-daemon`
+  #     below; dockerd's own default lets it reach 80 % of the disk); images are not limited
   # A backend-api that is recreated or restarted leaves this container in a namespace
   # nobody else is in; `restart: true` recreates it with compose's own recreate, and
   # `./install.sh start` recreates it whenever backend-api cannot reach the daemon.
@@ -191,6 +193,9 @@ services:
     volumes:
       - work:${WORK_DIR:-/work}
       - docker-data:/var/lib/docker
+    configs:
+      - source: docker-daemon
+        target: /etc/docker/daemon.json
     depends_on:
       backend-api:
         condition: service_started
@@ -283,6 +288,16 @@ volumes:
   # /var/lib/docker of the optional `docker` service: images and build cache of the
   # target repositories' compose stacks. Not backed up; safe to remove while it is stopped.
   docker-data:
+
+# The `docker` service's daemon.json, inline so the folder needs no file beside this one.
+# `defaultMaxUsedSpace` caps BuildKit's cache: the least recently used records go first once
+# it passes 20 GB. It covers build cache only, never images. No `policy` list: one would
+# replace the default rules this value feeds. A key here must not also be a flag in the
+# service's `command` — dockerd refuses to start on a directive given twice.
+configs:
+  docker-daemon:
+    content: |
+      {"builder": {"gc": {"enabled": true, "defaultMaxUsedSpace": "20GB"}}}
 
 networks:
   setup: {}

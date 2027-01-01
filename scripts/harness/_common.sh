@@ -2,7 +2,9 @@
 # Shared helpers for scripts/harness/<name>.sh. Sourced, never executed.
 # Contract (AD-10, AD-20): each harness script implements
 #   install    — image build: install the CLI at the pinned version and copy the operator skills (BMAD is the
-#                package `install_bmad_package` puts in /opt/bmad, never a harness-home folder)
+#                package `install_bmad_package` puts in /opt/bmad, never a harness-home folder). Its two halves
+#                are also verbs, `install-cli` and `install-skills`, which the Dockerfile runs in separate
+#                layers: the CLI layer reads only scripts/harness/ and the pin, so no source edit re-runs it
 #   asset-dirs — print the folders (relative to AGENT_HOME) the harness reads skills, agents and commands from
 #   ensure     — container start, before configure: reinstall the CLI only when it is not at its pin
 #   configure  — container start: (re)generate the harness config from environment variables
