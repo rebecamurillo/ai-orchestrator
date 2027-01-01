@@ -35,6 +35,11 @@ SPEC_FILE_CHECKS = frozenset(
 )
 EPICS_FILE = "epics.yaml"
 DEFECT_PREFIX = "- "
+#: Gate-result sections that never fail a round, so their bullets are not defects (issue #146).
+NOT_DEFECT_SECTIONS = frozenset({"build carry-overs", "nits"})
+FENCE = "```"
+HEADING = "#"
+MAX_HEADING_LEVEL = 6
 INTERACTIVE = "interactive"
 AUTO = "auto"
 REOPEN_NO_REASON = "a reopen needs a reason"
@@ -113,8 +118,38 @@ def offered_inputs(declared: Collection[str], offered: Mapping[str, object]) -> 
     return {k: v for k, v in offered.items() if k in declared and v is not None}
 
 
-def defect_count(message: str) -> int:
-    return sum(1 for line in message.splitlines() if line.startswith(DEFECT_PREFIX))
+def heading_level(line: str) -> int:
+    """The ATX level of a heading line, else 0."""
+    hashes = len(line) - len(line.lstrip(HEADING))
+    closed = line[hashes : hashes + 1] in ("", " ")
+    return hashes if 0 < hashes <= MAX_HEADING_LEVEL and closed else 0
+
+
+def defect_count(message: str) -> int | None:
+    """The top-level bullets outside fences and outside the carry-over and nit sections.
+
+    `None` when there is none: a failing gate names at least one defect, so zero means the
+    defects are written in a form this count cannot read (issue #146).
+    """
+    count = 0
+    fenced = False
+    excluded_at = 0
+    for line in message.splitlines():
+        if line.startswith(FENCE):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        level = heading_level(line)
+        if level:
+            if excluded_at and level <= excluded_at:
+                excluded_at = 0
+            if not excluded_at and line[level:].strip().lower() in NOT_DEFECT_SECTIONS:
+                excluded_at = level
+            continue
+        if not excluded_at and line.startswith(DEFECT_PREFIX):
+            count += 1
+    return count or None
 
 
 def reopen_round_steps(
