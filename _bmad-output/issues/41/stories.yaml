@@ -1,0 +1,28 @@
+- id: "1"
+  title: "Run reads carry gate_spend_usd, the figure the budget check compares"
+  description: >-
+    RunSummaryOut gains a read-only gate_spend_usd field (MoneyStr, default zero, drop_default
+    so the generated type marks it optional). RunSummaryOut.of fills it from
+    rules/budget.figure(run). No input schema gains the field, and no existing field changes
+    meaning or value. Done observably means the following.
+    AC-1: GET /api/v1/runs/{id} on a Run whose attempt settled at $1.00 on the gateway with a
+    $3.00 harness figure answers spend_usd "1.000000" and gate_spend_usd equal to
+    budget.figure(run) ("3.000000"), two different values.
+    AC-2: the Run list item and the detail's run field carry the same gate_spend_usd.
+    AC-3: on a Run parked on budget, GET and POST /api/v1/runs/{id}/signals answer
+    gate_spend_usd equal to the figure named in the budget park reason.
+    AC-4: a Run with no attempts reads spend_usd and gate_spend_usd as the identical string
+    "0.000000".
+    AC-5: the field is serialised by the same MoneyStr serialiser as spend_usd
+    (Decimal("12.345") -> "12.345000"), and RunIn, RunLabelIn and SignalIn declare no
+    gate_spend_usd property.
+    AC-6: make openapi lists gate_spend_usd as a string property of RunSummaryOut in
+    contracts/openapi.json; web-client/src/api/schema.d.ts and dashboard/src/api/schema.d.ts
+    are regenerated in the same change and gen:api --check shows no drift.
+    AC-7: make lint (web-client tsc and astro check) and make test (web-client vitest) pass
+    with no existing web-client test file modified.
+    make lint, make test, make coverage, make e2e and make e2e-ui pass. The new tests live in
+    backend-api/tests/unit/test_run_gate_spend_router.py and
+    backend-api/tests/unit/test_run_gate_spend_read_model.py, and no existing test file is
+    edited.
+  size: S
