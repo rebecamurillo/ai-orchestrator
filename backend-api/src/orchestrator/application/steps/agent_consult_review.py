@@ -10,10 +10,12 @@ then copies the story file as it stood at the row's first agent start, read from
 than from the tree, because the live story file is one the agent asking for approval can
 write its own declaration into. No copy is written unless exactly one file matched then.
 
-**An approval** (`approval_error`) names only frozen test files of the frame's anchor set, in
-AD-17's run-worktree spelling: on a `workdir` row only paths under `{workdir}/`. A document
-is never approved, nor an approval that gives no reason: the acceptance record names it. One
-bad path fails the whole consult.
+**An approval** (`approval_error`) names existing files of the Run's working directory, in
+AD-17's run-worktree spelling: on a `workdir` row only paths under `{workdir}/`. A frozen
+test file of the frame's anchor set is approved as it is; any other path must be a regular
+file in the Run worktree now (issue #71, Operator decision 2027-01-01). A document or the
+architecture spine is never approved, nor an approval that gives no reason: the acceptance
+record names it. One bad path fails the whole consult.
 
 **At a `protected_path` stop** (story 1-8) a consult is offered only on a hit list with no
 document in it (`qualifies`). Once `prepare` has run, `write_diff` writes the stopped
@@ -48,7 +50,11 @@ from orchestrator.domain.values import Consult
 
 BLOCKED: ParkKind = "blocked"
 IS_ANCHOR = "approved file is an anchor: {path}"
-NOT_FROZEN = "approved file is not a frozen test file: {path}"
+OUTSIDE = "approved file is outside the working directory: {path}"
+MISSING = "approved file does not exist: {path}"
+#: Refused like an anchor although `protected_paths.DOCUMENTS` does not list it: adding it
+#: there would change `protected_path` stops and `push_anchors`.
+SPINE = "ARCHITECTURE-SPINE.md"
 NO_REASON = "approval names no reason"
 DIFFERS = "approved files differ from the hits"
 UNDER_LINK = "diff file is under a link"
@@ -116,12 +122,16 @@ def approval_error(ctx: StepContext, files: Sequence[str]) -> str | None:
     """Why `files` cannot be approved, naming the first bad path, or `None`."""
     anchors = require_env(ctx).anchors
     workdir = agent_workdir.declared(ctx)
+    workspace = require_workspace(ctx, str(require_cwd(ctx)))
     for path in files:
-        if is_document(path):
+        pure = PurePosixPath(path)
+        if is_document(path) or pure.name == SPINE:
             return IS_ANCHOR.format(path=path)
-        outside = bool(workdir) and not path.startswith(f"{workdir}/")
-        if outside or path not in anchors:
-            return NOT_FROZEN.format(path=path)
+        escapes = pure.is_absolute() or ".." in pure.parts
+        if escapes or (workdir and not path.startswith(f"{workdir}/")):
+            return OUTSIDE.format(path=path)
+        if path not in anchors and workspace.read_lenient(path) is None:
+            return MISSING.format(path=path)
     return None
 
 

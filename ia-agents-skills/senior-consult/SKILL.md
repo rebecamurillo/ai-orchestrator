@@ -112,8 +112,9 @@ approved_files: [tests/test_example.py]
 - Escalate a deletion, a skip, a relaxed assertion, an unrelated test, or anything unsure.
 - Name the files in the answer body too, so the agent knows what it may change.
 
-A file that is not a frozen test, or any anchor, fails the whole consult and nothing is
-approved. A file you do not name stays frozen.
+Name only files that exist in the row's working directory. A missing file, a path outside
+the working directory, or any anchor fails the whole consult and nothing is approved. A file
+you do not name stays frozen.
 
 ## Reviewing a protected-path diff
 
