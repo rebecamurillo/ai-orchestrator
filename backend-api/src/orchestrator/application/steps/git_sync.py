@@ -14,7 +14,8 @@ of failure:
   does is take what the remote already has.
 - **A history that will not fast-forward parks `push_rejected`** (AD-13 names that park for
   exactly this: "`push_rejected` also carries `sync: branch diverged`"). Someone else moved
-  the branch, and resolving that is a person's decision, not this system's.
+  the branch, and resolving that is a person's decision, not this system's. Only a failure
+  the adapter marked `diverged` says so; any other quotes the line git names the cause on (#135).
 
 `retry` re-runs the row whole; there is no half-done state to resume from, which is why this
 executor reads nothing off `ctx.resume_signal`.
@@ -53,6 +54,10 @@ DIVERGED = "sync: branch diverged"
 #: The same stop when git was stopped for outliving its timeout rather than refused (issue
 #: #108); the park kind is unchanged (AD-13).
 TIMED_OUT = "sync timed out after {seconds} s"
+#: Any other failure, named by what git reported (issue #135); the park kind is unchanged.
+FAILED = "sync failed: {line}"
+#: How much of git's line a reason quotes; the whole output stays in `output_ref`.
+MAX_LINE = 300
 
 #: What a Run whose worktree the environment does not know is reported as. `git.worktree`
 #: records every worktree it opens, so this is a bug in that record rather than in the branch.
@@ -94,10 +99,28 @@ def _sync(ctx: StepContext, recorder: GitRecorder) -> StepResult:
 
 
 def sync_failed(error: GitError) -> str:
-    """`DIVERGED`, or `TIMED_OUT` when git outlived its timeout rather than refused."""
+    """`TIMED_OUT`, `DIVERGED` for a refused fast-forward, else the line git names the cause on."""
     if error.timeout_seconds is not None:
         return TIMED_OUT.format(seconds=error.timeout_seconds)
-    return DIVERGED
+    if error.diverged:
+        return DIVERGED
+    return FAILED.format(line=last_line(error.output))
+
+
+def last_line(output: str) -> str:
+    """The line of git's (redacted) output that names the cause, cut at `MAX_LINE` characters.
+
+    Git prints the cause first and ends on boilerplate ("Could not read from remote
+    repository.", "failed to push some refs to ..."), so the last line is the wrong one to
+    quote: the first `fatal:` line, else the first `error:` line, else the last non-empty line.
+    Leading whitespace is ignored; an empty output quotes nothing.
+    """
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    causes = [line for line in lines if line.startswith("fatal:")] or [
+        line for line in lines if line.startswith("error:")
+    ]
+    line = causes[0] if causes else (lines[-1] if lines else "")
+    return line if len(line) <= MAX_LINE else line[: MAX_LINE - 1] + "…"
 
 
 register(KIND, GitSyncExecutor())

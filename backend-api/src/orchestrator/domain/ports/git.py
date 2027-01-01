@@ -28,7 +28,19 @@ from pathlib import Path
 from typing import Literal, Protocol, runtime_checkable
 
 from orchestrator.domain.ports.git_analysis import AnalysisGit
+from orchestrator.domain.ports.git_error import GitError
 from orchestrator.domain.ports.git_ignored import IgnoredPaths
+
+__all__ = [
+    "NO_UPSTREAM",
+    "Change",
+    "ChangeKind",
+    "CloneResult",
+    "Git",
+    "GitError",
+    "NoUpstream",
+    "RemoteRef",
+]
 
 #: How one path changed inside a commit range. A rename is neither: the adapter reports it
 #: as the pair it is (AD-17 — moving a protected file away is losing it).
@@ -77,23 +89,6 @@ class CloneResult:
 
     seconds: float
     bytes: int
-
-
-class GitError(Exception):
-    """A git command that failed, as the rules above are allowed to see it.
-
-    `output` is already redacted by the adapter (AD-5): a credential that appeared in git's
-    own message is `***` by the time it reaches this object, so a caller storing it verbatim
-    — which is exactly what the clone check does — cannot leak one.
-    """
-
-    timeout_seconds: int | None = None
-
-    def __init__(self, *, command: str, exit_code: int, output: str) -> None:
-        super().__init__(f"{command} exited {exit_code}: {output}")
-        self.command = command
-        self.exit_code = exit_code
-        self.output = output
 
 
 @runtime_checkable

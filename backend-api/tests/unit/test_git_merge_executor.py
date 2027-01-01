@@ -54,7 +54,11 @@ def an_env() -> object:
 
 
 def a_conflict() -> GitError:
-    return GitError(command="git merge --no-ff", exit_code=1, output=LISTING)
+    """Issue #135, the lead's decision of 2027-01-01: only a failure that carries unmerged
+    paths is a conflict, so the conflict the adapter reports carries `src/app.py`."""
+    conflict = GitError(command="git merge --no-ff", exit_code=1, output=LISTING)
+    conflict.unmerged_paths = ("src/app.py",)
+    return conflict
 
 
 def test_the_executor_satisfies_the_protocol_and_is_the_registered_one() -> None:

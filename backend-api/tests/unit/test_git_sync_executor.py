@@ -71,7 +71,11 @@ def test_a_fast_forward_is_done_with_gits_own_output() -> None:
 
 
 def test_a_diverged_branch_parks_push_rejected_with_the_output_beside_it() -> None:
-    git = FakeGit(sync=[GitError(command="git pull", exit_code=1, output=REJECTION)])
+    # Issue #135, the lead's decision of 2027-01-01: `DIVERGED` only for an error the adapter
+    # marked diverged; a plain failure reads `sync failed: …` (test_git_failures_named_by_cause).
+    diverged = GitError(command="git pull", exit_code=1, output=REJECTION)
+    diverged.diverged = True
+    git = FakeGit(sync=[diverged])
 
     result = GitSyncExecutor().execute(a_context(a_sync_row(), git=git, env=an_env()))
 

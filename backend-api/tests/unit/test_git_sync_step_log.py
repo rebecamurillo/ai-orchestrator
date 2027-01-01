@@ -35,7 +35,11 @@ def test_a_done_sync_logs_each_git_call_in_order_and_names_the_path() -> None:
 
 
 def test_a_diverged_sync_still_parks_and_its_log_ends_with_the_error() -> None:
-    git = FakeGit(sync=[GitError(command="git pull", exit_code=1, output="rejected")])
+    # Issue #135, the lead's decision of 2027-01-01: `DIVERGED` only for an error the adapter
+    # marked diverged; a plain failure reads `sync failed: …` (test_git_failures_named_by_cause).
+    diverged = GitError(command="git pull", exit_code=1, output="rejected")
+    diverged.diverged = True
+    git = FakeGit(sync=[diverged])
     ctx = a_sync_context(git)
 
     result = GitSyncExecutor().execute(ctx)

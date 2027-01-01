@@ -32,7 +32,7 @@ from typing import Protocol
 
 from orchestrator.application.rules.merge_conflicts import CONFLICTED_HEADING
 from orchestrator.domain.ports.git import NO_UPSTREAM, Change, ChangeKind, GitError, NoUpstream
-from orchestrator.infrastructure.git.catch_up import catch_up
+from orchestrator.infrastructure.git.catch_up import catch_up, origin_holds
 
 #: Where a base clone's origin refs live. The same word `subprocess_git.py` uses.
 ORIGIN = "origin"
@@ -91,15 +91,8 @@ MERGE_MESSAGE = "merge {branch} (orchestrator)"
 UNMERGED = "U"
 
 
-#: `SubprocessGit._attempt`, as `_with_conflicts` below needs to see it: a command whose
-#: non-zero exit means "nothing there" rather than "broken".
+#: `SubprocessGit._attempt`, as `_with_conflicts` below needs to see it.
 _Attempt = Callable[..., "str | None"]
-
-
-def _origin_holds(attempt: _Attempt, worktree: Path, branch: str) -> bool:
-    """Whether the origin has a head named `branch`."""
-    held = attempt("-C", str(worktree), "ls-remote", "--heads", ORIGIN, END_OF_OPTIONS, branch)
-    return bool((held or "").strip())
 
 
 class _Runner(Protocol):
@@ -166,17 +159,22 @@ class WorktreeCommands:
         add -b {branch} … origin/{base}` sets the new branch's upstream to `origin/{base}`, so
         `@{upstream}` answers happily for exactly the branch that was never pushed, and the
         fetch after it would then fail on a ref the remote does not hold. `ls-remote --heads`
-        asks what the rule is actually about, and answers it for both cases.
+        asks what the rule is actually about, and answers it for both cases (`origin_holds`).
 
         `merge --ff-only FETCH_HEAD` rather than `pull --ff-only`, for the same reason: a pull
         needs the tracking configuration this branch may not have, and what the row does is
         take what the remote already has. A history that will not fast-forward raises the
-        `GitError` the caller parks the Run on.
+        `GitError` the caller parks the Run on, `diverged` when `HEAD` is not an ancestor.
         """
-        if not _origin_holds(self._attempt, worktree, branch):
+        if not origin_holds(self._run, worktree, branch):
             return None
         fetched = self._run("-C", str(worktree), "fetch", ORIGIN, END_OF_OPTIONS, branch)
-        merged = self._run("-C", str(worktree), *NO_HOOKS, "merge", "--ff-only", "FETCH_HEAD")
+        try:
+            merged = self._run("-C", str(worktree), *NO_HOOKS, "merge", "--ff-only", "FETCH_HEAD")
+        except GitError as error:
+            ancestor = ("-C", str(worktree), "merge-base", "--is-ancestor", "HEAD", "FETCH_HEAD")
+            error.diverged = error.timeout_seconds is None and self._attempt(*ancestor) is None
+            raise
         return fetched + merged
 
     def merge(self: _Runner, worktree: Path, branch: str) -> str | NoUpstream | None:
@@ -208,7 +206,7 @@ class WorktreeCommands:
         if self.merge_in_progress(worktree):
             self._run("-C", str(worktree), *NO_HOOKS, "merge", "--abort")
         catch_up(self._run, self._attempt, worktree)
-        if not _origin_holds(self._attempt, worktree, branch):
+        if not origin_holds(self._run, worktree, branch):
             return NO_UPSTREAM
         self._run("-C", str(worktree), "fetch", ORIGIN, END_OF_OPTIONS, branch)
         remote = f"{ORIGIN}/{branch}"
@@ -392,8 +390,11 @@ def _with_conflicts(attempt: _Attempt, worktree: Path, error: GitError) -> GitEr
     if not paths:
         return error
     joined = "\n".join(paths)
-    return GitError(
+    conflicted = GitError(
         command=error.command,
         exit_code=error.exit_code,
         output=f"{error.output}\n{CONFLICTED_HEADING}\n{joined}",
     )
+    conflicted.timeout_seconds = error.timeout_seconds
+    conflicted.unmerged_paths = tuple(paths)
+    return conflicted

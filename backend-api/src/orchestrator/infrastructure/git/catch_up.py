@@ -20,6 +20,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+from orchestrator.domain.ports.git import GitError
+
 #: Where a base clone's origin refs live; the same word `worktrees.py` uses.
 ORIGIN = "origin"
 #: Ends git's option parsing before a branch name.
@@ -30,6 +32,26 @@ NO_HOOKS = ("-c", "core.hooksPath=/dev/null")
 #: `SubprocessGit._run` and `_attempt`, as this function sees them.
 Run = Callable[..., str]
 Attempt = Callable[..., "str | None"]
+
+#: What `ls-remote --exit-code` exits with when the remote answered and holds no such ref.
+REF_ABSENT_EXIT_CODE = 2
+
+
+def origin_holds(run: Run, worktree: Path, branch: str) -> bool:
+    """Whether the origin has a head named `branch`; a remote that did not answer raises.
+
+    `--exit-code` is what tells the two apart (#135): without it git exits 0 with empty
+    output for an absent ref, and a revoked token or a vanished remote read as "absent".
+    Here in `catch_up.py` rather than in `worktrees.py` only for that module's size cap.
+    """
+    ref = f"refs/heads/{branch}"
+    try:
+        run("-C", str(worktree), "ls-remote", "--exit-code", "--heads", ORIGIN, END_OF_OPTIONS, ref)
+    except GitError as error:
+        if error.exit_code != REF_ABSENT_EXIT_CODE:
+            raise
+        return False
+    return True
 
 
 def catch_up(run: Run, attempt: Attempt, worktree: Path) -> str | None:
@@ -43,8 +65,7 @@ def catch_up(run: Run, attempt: Attempt, worktree: Path) -> str | None:
     if current is None:
         return None
     branch = current.strip()
-    held = attempt("-C", tree, "ls-remote", "--heads", ORIGIN, END_OF_OPTIONS, branch)
-    if not (held or "").strip():
+    if not origin_holds(run, worktree, branch):
         return None
     fetched = run("-C", tree, "fetch", ORIGIN, END_OF_OPTIONS, branch)
     remote = f"{ORIGIN}/{branch}"
