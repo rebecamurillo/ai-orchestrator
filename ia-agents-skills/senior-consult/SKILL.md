@@ -107,14 +107,16 @@ approved_files: [tests/test_example.py]
 - A declaration that only the live story file carries counts as the agent's own claim, not
   the story's, so escalate.
 - On a row that works in a `workdir`, spell each path `{workdir}/…`, as the run worktree
-  names it. Never name an anchor: `SPEC.md`, `stories.yaml`, `epics.yaml` or any
-  `AGENTS.md`.
+  names it. Never name an anchor: `SPEC.md`, `stories.yaml`, `epics.yaml`, any
+  `AGENTS.md`, or the architecture spine (`ARCHITECTURE-SPINE.md`).
 - Escalate a deletion, a skip, a relaxed assertion, an unrelated test, or anything unsure.
 - Name the files in the answer body too, so the agent knows what it may change.
 
-Name only files that exist in the row's working directory. A missing file, a path outside
-the working directory, or any anchor fails the whole consult and nothing is approved. A file
-you do not name stays frozen.
+Name only regular files that exist in the row's working directory. A missing file, a link, a
+path outside the working directory, any anchor, or the architecture spine fails the whole
+consult and nothing is approved. A file you do not name stays frozen. An approved
+file outside the frozen set reaches the agent with your answer but is exempted from nothing: a
+later check that protects every existing test still stops the Run on an edit to it.
 
 ## Reviewing a protected-path diff
 

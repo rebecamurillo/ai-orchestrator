@@ -13,7 +13,10 @@ write its own declaration into. No copy is written unless exactly one file match
 **An approval** (`approval_error`) names existing files of the Run's working directory, in
 AD-17's run-worktree spelling: on a `workdir` row only paths under `{workdir}/`. A frozen
 test file of the frame's anchor set is approved as it is; any other path must be a regular
-file in the Run worktree now (issue #71, Operator decision 2027-01-01). A document or the
+file at the Run worktree root now, neither a link nor under one, checked without reading it
+(issue #71, Operator decision 2027-01-01). Such a file is carried to the agent and the
+acceptance record as a frozen one is, but named in `unfrozen_files`, so that nothing is
+exempted for it: `apply_consult` keeps it out of `run.frame_accepts`. A document or the
 architecture spine is never approved, nor an approval that gives no reason: the acceptance
 record names it. One bad path fails the whole consult.
 
@@ -52,6 +55,7 @@ BLOCKED: ParkKind = "blocked"
 IS_ANCHOR = "approved file is an anchor: {path}"
 OUTSIDE = "approved file is outside the working directory: {path}"
 MISSING = "approved file does not exist: {path}"
+IS_LINK = "approved file is a link: {path}"
 #: Refused like an anchor although `protected_paths.DOCUMENTS` does not list it: adding it
 #: there would change `protected_path` stops and `push_anchors`.
 SPINE = "ARCHITECTURE-SPINE.md"
@@ -108,12 +112,15 @@ def answered(
         return refused
     if files and not decision.reason.strip():
         return NO_REASON
+    approved = tuple(dict.fromkeys(files))
+    anchors = require_env(ctx).anchors
     return Consult(
         kind=kind,
         question=question,
         outcome="answer",
         answer=decision.body,
-        approved_files=tuple(dict.fromkeys(files)),
+        approved_files=approved,
+        unfrozen_files=tuple(path for path in approved if path not in anchors),
         reason=decision.reason,
     )
 
@@ -130,7 +137,11 @@ def approval_error(ctx: StepContext, files: Sequence[str]) -> str | None:
         escapes = pure.is_absolute() or ".." in pure.parts
         if escapes or (workdir and not path.startswith(f"{workdir}/")):
             return OUTSIDE.format(path=path)
-        if path not in anchors and workspace.read_lenient(path) is None:
+        if path in anchors:
+            continue
+        if workspace.is_link(path):
+            return IS_LINK.format(path=path)
+        if not workspace.is_file(path):
             return MISSING.format(path=path)
     return None
 

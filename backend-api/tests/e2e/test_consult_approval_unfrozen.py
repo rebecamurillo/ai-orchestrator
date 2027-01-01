@@ -6,7 +6,8 @@ holds no test file at all. Story 1's agent blocks, the row's `consult {on: [bloc
 the stop to a scripted senior, and the senior's decision approves `tests/test_notify.py`, an
 existing file, with a reason. The defect failed that consult closed (`approved file is not a
 frozen test file`) and parked the Run `needs_you`; the approval must instead be recorded as
-`senior_accept`, and the answer must resume the agent, which finishes the story.
+`senior_accept`, and the answer must resume the agent, which finishes the story. Nothing is
+exempted for the file: the Run's accepted paths never list it.
 
 **Fixtures this module owns.** The origin is the gates fixture with two files laid over it
 before the seed commit, the existing test file and the senior's scenario; nothing else of the
@@ -233,9 +234,11 @@ def test_the_approval_is_recorded_as_the_seniors(consulted: dict[str, Any]) -> N
     assert "consult failed" not in " ".join(entry["text"] for entry in consulted["gate_record"])
 
 
-def test_the_run_lists_the_approved_file_among_its_accepted_paths(
+def test_the_run_never_lists_the_unfrozen_approved_file_among_its_accepted_paths(
     api: httpx.Client, consulted: dict[str, Any]
 ) -> None:
+    """Review of PR #149, 2027-01-01 (issue #71 decision: nothing is exempted for it): an
+    accepted path is subtracted by the merge-edit and push checks, so an unfrozen one is not."""
     detail = detail_of(api, consulted["run"]["id"])
 
-    assert APPROVED in detail["run"]["accepted_paths"]
+    assert APPROVED not in detail["run"]["accepted_paths"]

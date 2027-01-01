@@ -13,7 +13,8 @@ any other routing reads it.
 - **An answer approving test files** (AD-17's 2026-11-02 amendment) first extends
   `run.frame_accepts` under the row's own scope, without duplicates, and records
   `senior_accept` (actor `senior`), so the stop records show who accepted. Scoped to the
-  row's frame, as the Operator's `continue` is (issue #2).
+  row's frame, as the Operator's `continue` is (issue #2). An approved file outside the
+  frozen set (`unfrozen_files`, issue #71) is named in the record but never accepted.
 - **An acceptance of a `protected_path` hit** (story 1-8) records the same `senior_accept`
   and no `senior_answer`, reads `accept` with `answered_by`, and requeues the row: the next
   `agent` attempt re-checks the stopped one with that record (`agent_recheck.py`). The
@@ -115,8 +116,11 @@ def _accept(
     ports: WriterPorts, run: Run, row: StepRun, found: Consult, attempt_n: int | None
 ) -> Run:
     files = list(dict.fromkeys(found.approved_files))
-    frame_accepts = protected_paths.with_accepts(run.frame_accepts, row.frame, files)
-    updated = set_run(ports, run, frame_accepts=frame_accepts)
+    exempt = [path for path in files if path not in found.unfrozen_files]
+    updated = run
+    if exempt:
+        frame_accepts = protected_paths.with_accepts(run.frame_accepts, row.frame, exempt)
+        updated = set_run(ports, run, frame_accepts=frame_accepts)
     text = ACCEPTED.format(files=", ".join(files))
     record(
         ports,
