@@ -105,6 +105,7 @@ class StripFact:
     previous_id: str | None
     previous_is_gate: bool
     follows_current: bool
+    closed_round: int | None = None
 
 
 @dataclass(frozen=True)
@@ -157,6 +158,8 @@ def _strip_done(fact: StripFact) -> str | None:
     if fact.ended_at is None:
         return word
     line = f"{word} {fact.ended_at:%Y-%m-%d}"
+    if fact.closed_round is not None:
+        line = f"{line} · round {fact.closed_round}"
     if fact.is_merge or not fact.file_names:
         return line
     return f"{line} · {', '.join(fact.file_names)}"

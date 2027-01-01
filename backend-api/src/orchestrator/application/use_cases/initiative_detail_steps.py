@@ -7,11 +7,12 @@ Run of the initiative, oldest Run first.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
 
+from orchestrator.application.rules.conversation import round_skips
 from orchestrator.application.rules.initiative_lines import (
     files_state,
 )
@@ -227,21 +228,29 @@ def _row_status(
     return _ROW_STATUS.get(row.status, "planned")
 
 
-def _holders(loaded: Loaded, index: int, match: object) -> tuple[Run | None, StepRun | None]:
-    """The latest Run at `index` holding a row `match` accepts, and that row."""
+Match = Callable[[Run, StepRun, StepRun | None], bool]
+
+
+def _holders(loaded: Loaded, index: int, match: Match) -> tuple[Run | None, StepRun | None]:
+    """The latest Run at `index` holding a row `match` accepts, and that row; `match` also
+    sees the row found so far in earlier Runs."""
     found: tuple[Run | None, StepRun | None] = (None, None)
     for run in sorted(
         (r for r in loaded.runs if r.initiative_position == index), key=lambda r: r.created_at
     ):
-        row = next((r for r in loaded.rows[run.id] if match(r)), None)  # type: ignore[operator]
+        row = next((r for r in loaded.rows[run.id] if match(run, r, found[1])), None)
         if row is not None:
             found = (run, row)
     return found
 
 
+def _closed(row: StepRun | None) -> bool:
+    return row is not None and (row.status == "done" or forced(row))
+
+
 def _gate(ctx: StepContext, at: At, decl: StepDecl) -> DetailStep:
     loaded = ctx.loaded
-    run, row = _holders(loaded, at.index, lambda r: r.role == GATE_ROLE)
+    run, row = _holders(loaded, at.index, lambda _run, r, _found: r.role == GATE_ROLE)
     status = _row_status(row, run, loaded, mapped=False)
     line = strip_of(ctx, at, status=status, kind="automatic", run=run, row=row, turns=[], files=[])
     return DetailStep(
@@ -266,7 +275,13 @@ def _conversation(ctx: StepContext, at: At, decl: StepDecl) -> DetailStep:
     run, row = _holders(
         loaded,
         at.index,
-        lambda r: r.kind == CONVERSATION_KIND and conversation_step(r) == decl.id,
+        lambda run_, r, found: (
+            r.kind == CONVERSATION_KIND
+            and conversation_step(r) == decl.id
+            # A round's skip row is the round's, not the step's (AD-15 "The round"): an
+            # earlier Run's close stands over it (issue #109).
+            and not (round_skips(r, run_.inputs) and _closed(found))
+        ),
     )
     status = _row_status(row, run, loaded, mapped=True)
     by_run = _turns_by_run(loaded, decl.id)
