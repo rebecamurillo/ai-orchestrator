@@ -17,18 +17,18 @@ command that never got to decide anything is not the case it describes.
 `ProcessRunner` was told to write to, not its contents; a shell command that failed is
 reported by its exit code and that path, the same way a real Operator would open the log.
 
-**Project environment variables are not wired in yet.** AD-5's `HARNESS_ENV_CONTRACT` names
-them for the `agent` kind (Epic 5); nothing in this epic decrypts a Project's own vars for a
-`shell` row, and `StepContext` carries no field that could without storing the plaintext in
-`step_run.with_resolved` — a stored, API-read column (AD-5 forbids that). `env={}` is the
-honest value until that plumbing exists; `ProcessRunner` still adds `PATH`/`HOME`/`LANG`/
-`TERM`/`GIT_TERMINAL_PROMPT` underneath it.
+**The command gets the Project's variables, filtered by `command_env`.** No credential of the
+orchestrator reaches it (`GITHUB_TOKEN`, `DATABASE_URL`, `LITELLM_*`, `LANGFUSE_*`,
+`ORCHESTRATOR_*`, `OTEL_LOG_*`), and `ProcessRunner` sets `PATH`/`HOME`/`LANG`/`TERM`/
+`GIT_TERMINAL_PROMPT` over them. The harness contract (`ORCH_*`, `TRACEPARENT`, …) is an
+`agent` row's, never a shell row's.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from orchestrator.application.analysis.tier2 import command_env
 from orchestrator.application.steps import remote_refs
 from orchestrator.application.steps.context import StepContext, log_path
 from orchestrator.application.steps.registry import register
@@ -76,7 +76,9 @@ class ShellExecutor:
         if refused is not None:
             return refused
         cwd = Path(ctx.cwd) if ctx.cwd is not None else None
-        handle = process.start(command, cwd=cwd, env={}, timeout_min=timeout_min, log_path=log)
+        run_env = ctx.ports.run_env
+        env = command_env(run_env.project.env_vars) if run_env is not None else {}
+        handle = process.start(command, cwd=cwd, env=env, timeout_min=timeout_min, log_path=log)
         outcome = process.wait(handle)
         if outcome.timed_out:
             reason = TIMED_OUT.format(path=ctx.row.path, n=timeout_min)
