@@ -24,8 +24,8 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from sqlalchemy import text as sql
 import yaml
+from sqlalchemy import text as sql
 
 from orchestrator.domain.entities.attempt import Attempt
 from orchestrator.infrastructure.db import (
