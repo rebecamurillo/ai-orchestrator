@@ -4,7 +4,10 @@
 setting for a repository whose base branch deploys on push.
 
 Otherwise the row finds the open pull request `branch → base` and refuses it unless its head is
-the commit at this worktree's HEAD, the commit this Run pushed. None open, but one merged at
+the commit at this worktree's HEAD, the commit this Run pushed. GitHub moves a pull request's
+head a moment after a push, so a head that differs is read again every `HEAD_POLL_SECONDS`
+for at most `HEAD_WAIT_SECONDS` before the refusal: a wait for a state GitHub has not reached,
+not a retry, and no head but HEAD is ever checked or merged. None open, but one merged at
 that same commit: `done · already merged`, so a `retry` after a merge is harmless; a merged
 pull request of the same branch name at another commit is someone else's and is ignored. It
 then waits for the checks of that commit (`pr_checks.wait`): the `required` names plus the
@@ -12,8 +15,9 @@ status checks the base branch's rules require must all report green. It merges w
 passing the head sha it checked, so GitHub merges nothing the checks did not see, and deletes
 the head branch when `delete_branch` is on (a failed delete is a log line).
 
-A cancel kills no process here, so the row reads the Run's status before every poll and once
-more just before the merge call: a Run that is no longer `running` is never merged.
+A cancel kills no process here, so the row reads the Run's status before every poll (of the
+head or of the checks) and once more just before the merge call: a Run that is no longer
+`running` is never merged.
 
 Every stop is an existing park, and `retry` re-runs the row from the top:
 
@@ -21,14 +25,16 @@ Every stop is an existing park, and `retry` re-runs the row from the top:
   `timeout`, naming them;
 - a failing check, or no check at all under `require_checks` → `verify_failed`, naming each
   failing check with its URL (a person re-runs a flaky job on GitHub, then retries);
-- a pull request whose head is not this Run's commit, or GitHub refusing the merge →
-  `push_rejected`, quoting GitHub;
+- a pull request whose head is still not this Run's commit at the end of the head wait, or
+  GitHub refusing the merge → `push_rejected`, quoting GitHub;
 - five unreadable polls in a row, or anything GitHub refuses before the merge →
   `misconfigured`. `dependency` was the other candidate and does not fit: it is a Run waiting
   on another Run, with no row to retry.
 """
 
 from __future__ import annotations
+
+from datetime import timedelta
 
 from orchestrator.application.steps import github_step, pr_checks
 from orchestrator.application.steps.context import (
@@ -50,6 +56,8 @@ KIND = "pr.merge"
 MODE_KEY = "mode"
 AUTO, MANUAL = "auto", "manual"
 SHORT_SHA = 7
+HEAD_WAIT_SECONDS = 120
+HEAD_POLL_SECONDS = 5
 
 LEFT = "merge left to a person"
 ALREADY = "already merged"
@@ -59,6 +67,10 @@ NO_HEAD = "pr.merge: the worktree has no commit at HEAD"
 FINDING = "finding the pull request {branch} → {base}"
 NO_PR = "no open pull request {branch} → {base} in {slug}"
 NOT_OURS = "the pull request head {theirs} is not the commit this Run pushed ({ours})"
+WAITING_HEAD = "> waiting for GitHub to show pull request #{n} at {sha}, at most {s} s"
+HEAD_STOPPED = (
+    "the Run is {status}: the wait for the pull request's head stopped and nothing was merged"
+)
 RULES = "> GET rules of {base}"
 RULES_UNREADABLE = "{indent}rules unreadable, only the row's required checks apply: {message}"
 FAILED = "checks failed on {sha}: {checks}"
@@ -112,7 +124,7 @@ class PrMergeExecutor:
         if not head:
             return github_step.park(ctx, "misconfigured", NO_HEAD, [])
         log = Log(ctx)
-        pr = _find(ctx, found, options, head, log)
+        pr = _find(ctx, found, options, head, reader=reader, log=log)
         if not isinstance(pr, PullRequest):
             return pr
         stopped = _checks(ctx, found, pr, options, reader=reader, log=log)
@@ -121,22 +133,27 @@ class PrMergeExecutor:
         return _merge(ctx, found, pr, options, reader=reader, log=log)
 
 
-def _find(
-    ctx: StepContext, target: Target, options: Options, head: str, log: Log
+def _find(  # noqa: PLR0913 — the row, its target, its options, HEAD, the status, the log
+    ctx: StepContext,
+    target: Target,
+    options: Options,
+    head: str,
+    *,
+    reader: RunStatusReader,
+    log: Log,
 ) -> PullRequest | StepResult:
     """The open pull request `branch → base` at this Run's commit, or how the row ends."""
     github, branch, base = target.github, options.branch, options.base
     log(f"> GET open pulls {target.slug} {branch} → {base}; HEAD is {head}")
     try:
-        found = [
-            p for p in github.pulls(target.owner, target.repo, branch, "open") if p.base == base
-        ]
-        if found:
-            log(f"{INDENT}#{found[0].number} at {found[0].head_sha}")
-            if found[0].head_sha != head:
-                reason = NOT_OURS.format(theirs=found[0].head_sha, ours=head)
-                return github_step.park(ctx, "push_rejected", reason, log.lines)
-            return found[0]
+        found = _open(target, options)
+        if found is not None:
+            log(f"{INDENT}#{found.number} at {found.head_sha}")
+            if found.head_sha == head:
+                return found
+            awaited = _await_head(ctx, target, options, head, found, reader=reader, log=log)
+            if awaited is not None:
+                return awaited
         log(f"{INDENT}none open; > GET closed pulls {target.slug} head {branch}")
         closed = github.pulls(target.owner, target.repo, branch, "closed")
     except GitHubError as error:
@@ -147,6 +164,83 @@ def _find(
     if ours:
         return github_step.done(ctx, ALREADY, log.lines, output_ref=ours[0].url)
     reason = NO_PR.format(branch=branch, base=base, slug=target.slug)
+    return github_step.park(ctx, "misconfigured", reason, log.lines)
+
+
+def _open(target: Target, options: Options) -> PullRequest | None:
+    """The first open pull request `branch → base`; a `GitHubError` is the caller's."""
+    pulls = target.github.pulls(target.owner, target.repo, options.branch, "open")
+    return next((p for p in pulls if p.base == options.base), None)
+
+
+def _await_head(  # noqa: PLR0913 — the row, its target, its options, HEAD, the status, the log
+    ctx: StepContext,
+    target: Target,
+    options: Options,
+    head: str,
+    seen: PullRequest,
+    *,
+    reader: RunStatusReader,
+    log: Log,
+) -> PullRequest | StepResult | None:
+    """Read the pull request again until GitHub shows it at HEAD; the park when it never does
+    within the wait, `None` when it is no longer open. The wait is capped by sleeps as well as
+    by time, so a clock that does not move cannot spin. An unreadable poll is tolerated as in
+    `pr_checks.wait`; a `GitHubError` that ends the wait is the caller's."""
+    clock = ctx.ports.clock
+    log(WAITING_HEAD.format(n=seen.number, sha=head[:SHORT_SHA], s=HEAD_WAIT_SECONDS))
+    deadline = clock.now() + timedelta(seconds=HEAD_WAIT_SECONDS)
+    unreadable = 0
+    for _ in range(HEAD_WAIT_SECONDS // HEAD_POLL_SECONDS):
+        if clock.now() >= deadline:
+            break
+        clock.sleep(HEAD_POLL_SECONDS)
+        try:
+            now = _head_poll(ctx, target, options, reader, log)
+        except (GitHubError, RunStatusUnreadable) as error:
+            unreadable += 1
+            ended = _unreadable_poll(ctx, error, unreadable, log)
+            if ended is not None:
+                return ended
+            continue
+        unreadable = 0
+        if not isinstance(now, PullRequest):
+            return now
+        if (now.number, now.head_sha) != (seen.number, seen.head_sha):
+            log(f"{INDENT}#{now.number} at {now.head_sha}")
+        if now.head_sha == head:
+            return now
+        seen = now
+    reason = NOT_OURS.format(theirs=seen.head_sha, ours=head)
+    return github_step.park(ctx, "push_rejected", reason, log.lines)
+
+
+def _head_poll(
+    ctx: StepContext, target: Target, options: Options, reader: RunStatusReader, log: Log
+) -> PullRequest | StepResult | None:
+    """One poll of the head wait: the Run's status first, then the open pull request (`None`
+    when there is none); the park when the Run is no longer `running`."""
+    status = reader.status(ctx.attempt.run_id)
+    if status != pr_checks.RUNNING:
+        return github_step.park(ctx, "misconfigured", HEAD_STOPPED.format(status=status), log.lines)
+    return _open(target, options)
+
+
+def _unreadable_poll(
+    ctx: StepContext, error: GitHubError | RunStatusUnreadable, count: int, log: Log
+) -> StepResult | None:
+    """Count one unreadable poll; `None` to wait on. A GitHub refusal that is not unreadable,
+    or the last of `MAX_UNREADABLE` unreadable answers in a row, is raised to `_find`; the
+    last of as many unreadable statuses parks."""
+    if isinstance(error, GitHubError) and not error.unreadable:
+        raise error
+    k = pr_checks.MAX_UNREADABLE
+    log(pr_checks.UNREADABLE_POLL.format(k=count, max=k, what=pr_checks.described(error)))
+    if count < k:
+        return None
+    if isinstance(error, GitHubError):
+        raise error
+    reason = STATUS_UNREADABLE.format(k=k, error=error)
     return github_step.park(ctx, "misconfigured", reason, log.lines)
 
 

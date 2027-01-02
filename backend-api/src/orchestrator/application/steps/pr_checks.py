@@ -49,6 +49,7 @@ ACTIONS_APP = "github-actions"
 RUNNING = "running"
 NOT_REPORTED = "{name} (not reported)"
 STATUS_UNREADABLE = "the Run's status could not be read"
+UNREADABLE_POLL = "poll unreadable ({k}/{max}): {what}"
 SUITE = "suite {app}"
 
 Outcome = Literal["green", "none", "failing", "pending", "unreadable", "refused", "stopped"]
@@ -181,7 +182,7 @@ def wait(watch: Watch, wait_min: int, clock: Clock, log: Callable[[str], None]) 
             if isinstance(error, GitHubError) and not error.unreadable:
                 return Verdict("refused", last, error)
             unreadable += 1
-            log(f"poll unreadable ({unreadable}/{MAX_UNREADABLE}): {_described(error)}")
+            log(UNREADABLE_POLL.format(k=unreadable, max=MAX_UNREADABLE, what=described(error)))
             if unreadable == MAX_UNREADABLE:
                 return _unreadable(last, error)
         else:
@@ -198,7 +199,8 @@ def wait(watch: Watch, wait_min: int, clock: Clock, log: Callable[[str], None]) 
         clock.sleep(POLL_SECONDS)
 
 
-def _described(error: GitHubError | RunStatusUnreadable) -> str:
+def described(error: GitHubError | RunStatusUnreadable) -> str:
+    """An unreadable poll's cause for its step-log line."""
     if isinstance(error, GitHubError):
         return error.exchange
     return f"{STATUS_UNREADABLE}: {error}"
