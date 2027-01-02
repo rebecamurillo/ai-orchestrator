@@ -164,10 +164,13 @@ def walker_deps(
     )
 
     notifier = build_notifier(settings)
+    run_values = project_log_values(session_factory, settings)
 
     def open_ports() -> AbstractContextManager[object]:
         engine = engine_ref[0] if engine_ref else None
-        return open_writer_ports(session_factory, git=git, engine=engine, notifier=notifier)
+        return open_writer_ports(
+            session_factory, git=git, engine=engine, notifier=notifier, run_values=run_values
+        )
 
     return WalkerDeps(
         open_ports=open_ports,

@@ -12,7 +12,9 @@ could match a value inside a marker it had already written.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from typing import Any
+from uuid import UUID
 
 #: What a secret looks like once it has been removed. It says nothing about the value:
 #: not its length, not its prefix, not which secret it was.
@@ -20,6 +22,10 @@ REDACTION = "***"
 
 #: The shortest line of a multi-line value that is redacted on its own.
 MIN_LINE = 8
+
+#: `(run_id, text) → text` without the Run's Project values and the instance credentials.
+#: The composition root builds it, so the application layer never holds the credentials.
+TextRedactor = Callable[[UUID, str], str]
 
 
 def redact(text: str, token: str) -> str:
@@ -58,6 +64,17 @@ def _replaced[S: (str, bytes)](haystack: S, needles: Iterable[S], marker: S) -> 
 def redact_all(text: str, values: Iterable[str]) -> str:
     """`text` with every non-blank value replaced, one marker per merged span."""
     return _replaced(text, values, REDACTION)
+
+
+def redact_tree(value: Any, values: Iterable[str]) -> Any:
+    """A JSON-safe value with every string leaf in it redacted. Mapping keys are kept as they
+    are: a reader looks a field up by its key, and a short value would rename it."""
+    values = tuple(values)
+    if isinstance(value, dict):
+        return {k: redact_tree(v, values) for k, v in value.items()}
+    if isinstance(value, list):
+        return [redact_tree(item, values) for item in value]
+    return redact_all(value, values) if isinstance(value, str) else value
 
 
 def redact_all_bytes(data: bytes, values: Iterable[str]) -> bytes:

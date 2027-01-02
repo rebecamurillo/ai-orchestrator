@@ -16,7 +16,12 @@ from typing import Annotated
 
 from fastapi import Query, Request
 
-from orchestrator.api.providers_base import SESSION_FACTORY, from_state, required_git
+from orchestrator.api.providers_base import (
+    SESSION_FACTORY,
+    from_state,
+    required_git,
+    text_redactor,
+)
 from orchestrator.application.use_cases.run_files import (
     RunFilesDiffPorts,
     RunFilesPorts,
@@ -104,4 +109,5 @@ def run_files_by_epic_ports(request: Request) -> Iterator[FilesByEpicPorts]:
             git=required_git(request, "run_files_by_epic"),
             history=SubprocessGitHistory(),
             workspace=FsWorkspace,
+            redact=text_redactor(request),
         )

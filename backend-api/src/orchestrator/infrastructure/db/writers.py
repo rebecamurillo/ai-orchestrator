@@ -100,6 +100,7 @@ def open_writer_ports(
     git: Git | None = None,
     engine: WorkflowEngine | None = None,
     notifier: Notifier | None = None,
+    run_values: Callable[[UUID], Sequence[str]] | None = None,
 ) -> Iterator[WriterPorts]:
     """One session's worth of `WriterPorts`, closed on every path.
 
@@ -143,6 +144,7 @@ def open_writer_ports(
             calculations=SQLAlchemyMetricCalculationRepository(session),
             versions=SQLAlchemyResultVersionRepository(session),
             advances=SQLAlchemyInitiativeAdvanceRepository(session),
+            run_values=run_values,
         )
     finally:
         session.close()

@@ -12,6 +12,7 @@ from functools import cache
 from orchestrator.domain.ports.notifier import Notifier
 from orchestrator.infrastructure.notify.null import NullNotifier
 from orchestrator.infrastructure.notify.webhook import WebhookNotifier
+from orchestrator.infrastructure.process.logs import stored_secrets
 from orchestrator.infrastructure.settings import NotifyFormat, Settings
 
 
@@ -28,12 +29,15 @@ def build_notifier(settings: Settings) -> Notifier:
         settings.notify_webhook_secret.get_secret_value(),
         settings.notify_webhook_format,
         settings.public_base_url,
+        stored_secrets(settings),
     )
 
 
 @cache
-def _webhook(url: str, secret: str, fmt: NotifyFormat, base_url: str) -> WebhookNotifier:
-    return WebhookNotifier(url=url, secret=secret, fmt=fmt, base_url=base_url)
+def _webhook(
+    url: str, secret: str, fmt: NotifyFormat, base_url: str, redacted: tuple[str, ...]
+) -> WebhookNotifier:
+    return WebhookNotifier(url=url, secret=secret, fmt=fmt, base_url=base_url, redacted=redacted)
 
 
 __all__ = ["NullNotifier", "WebhookNotifier", "build_notifier"]

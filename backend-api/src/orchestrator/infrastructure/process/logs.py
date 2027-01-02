@@ -56,6 +56,14 @@ def log_secrets(settings: Settings) -> tuple[str, ...]:
     return tuple(values)
 
 
+def stored_secrets(settings: Settings) -> tuple[str, ...]:
+    """The instance's secrets removed from agent-written text that is stored, served or sent:
+    `log_secrets` and `LANGFUSE_PUBLIC_KEY`, which the settings keep as a plain string but
+    the harness process holds like the others (issue #170)."""
+    public = settings.langfuse_public_key
+    return (*log_secrets(settings), public) if public else log_secrets(settings)
+
+
 class RealLogReader:
     """Reads `Attempt.log_path` back for the Run detail's `StepRow.latest.log_tail`.
 
@@ -96,7 +104,17 @@ class RealLogReader:
             run_id = UUID(file.parent.name)
         except ValueError:
             return self._secrets
+        return self._run_secrets(run_id)
+
+    def _run_secrets(self, run_id: UUID) -> tuple[str, ...]:
+        if self._run_values is None:
+            return self._secrets
         return (*self._secrets, *redaction_forms(self._run_values(run_id)))
+
+    def redact(self, run_id: UUID, text: str) -> str:
+        """`text`, an agent-written file read for the Run `run_id`, redacted as its logs are
+        (a `domain/redaction.TextRedactor`; issue #170)."""
+        return redact_all(text, self._run_secrets(run_id))
 
     def tail(self, path: str | None, n: int) -> list[str]:
         """The last `n` lines of the file at `path`; `[]` when there is nothing to read.

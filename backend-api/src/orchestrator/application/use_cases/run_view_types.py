@@ -38,6 +38,7 @@ from orchestrator.domain.ports.repositories import (
 )
 from orchestrator.domain.ports.templates import TemplateVersionRepository
 from orchestrator.domain.ports.tracer import Tracer
+from orchestrator.domain.redaction import TextRedactor
 from orchestrator.domain.statuses import ParkKind, RunStatus, SignalKind
 
 
@@ -75,6 +76,8 @@ class RunViewPorts:
     initiatives: InitiativeRepository | None = None
     templates: TemplateVersionRepository | None = None
     workspace: WorkspaceFactory | None = None
+    #: `None` serves agent-written text as it is read (the step detail's `result`).
+    redact: TextRedactor | None = None
 
 
 @dataclass(frozen=True)

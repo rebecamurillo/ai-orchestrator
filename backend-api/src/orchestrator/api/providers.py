@@ -37,6 +37,7 @@ from orchestrator.api.providers_base import (
     from_state,
     git_adapter,
     required_git,
+    text_redactor,
 )
 from orchestrator.api.providers_harness_models import harness_models
 from orchestrator.api.providers_run_files import (
@@ -291,6 +292,7 @@ def run_view_ports(request: Request) -> Iterator[RunViewPorts]:
             initiatives=SQLAlchemyInitiativeRepository(uow.session),
             templates=SQLAlchemyTemplateVersionRepository(uow.session),
             workspace=FsWorkspace,
+            redact=text_redactor(request),
         )
 
 

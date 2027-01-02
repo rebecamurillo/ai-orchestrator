@@ -18,7 +18,7 @@ and `application/steps/` helpers, but never `fastapi`, `sqlalchemy`, or any I/O 
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -61,14 +61,19 @@ def _retry_prompt(with_resolved: Mapping[str, Any]) -> str | None:
     return str(prompt) if prompt else None
 
 
-def _extract_result(
+def _extract_result(  # noqa: PLR0913 — five lookup keys and the redactor the text leaves through
     git: Git | None,
     worktree: Path | None,
     end_sha: str | None,
     spec_folder: str | None,
     story_id: str | None,
+    *,
+    redact: Callable[[str], str] | None = None,
 ) -> str | None:
     """The `## Auto Run Result` section from the spec file at `end_sha`, or `None`.
+
+    The section is the agent's text, so it is passed through `redact` when one is given
+    (the Run's Project values and the instance credentials; issue #170).
 
     Returns `None` when:
     - `git` is `None` (port not wired)
@@ -110,7 +115,8 @@ def _extract_result(
             break
         result_lines.append(line)
 
-    return "\n".join(result_lines).strip() or None
+    section = "\n".join(result_lines).strip() or None
+    return redact(section) if section is not None and redact is not None else section
 
 
 def step_detail(

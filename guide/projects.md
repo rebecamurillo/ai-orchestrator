@@ -138,11 +138,22 @@ only) → `update_project` (set variables) → `preflight_run` → `create_run`.
   short settings that are not secret out of project variables when that gets in the way.
 - For logs, the redaction uses the project's current values. A value you changed or removed
   is no longer hidden in the logs of older Runs. The log file on disk is not redacted.
-- Three other texts are redacted once, when they are stored, with the values the project
-  holds at that moment: the reason of a stop that an agent or the senior reviewer wrote, a
-  session reply, and the files and commands in a step's activity. A value added later is not
+- Other texts are redacted once, when they are stored, with the values the project holds at
+  that moment: the reason of a stop that an agent or the senior reviewer wrote (and its copy
+  in the Run's `gate_record`), a session reply, the files and commands in a step's activity,
+  a spec gate's verdict and the Story file a trajectory keeps. A value added later is not
   hidden in what is already stored, and a value changed or removed stays `***` there. Text
   stored before this version is not redacted.
+- In a spec gate's verdict, the body is redacted. In its frontmatter, the field names and the
+  top-level lists (such as the owners list) are kept as written, so a short value never
+  changes which steps a failed gate reopens. The other frontmatter values are redacted.
+- The instance's own credentials are removed from these stored texts too: every secret
+  setting, such as the gateway keys, `GITHUB_TOKEN` and the Langfuse secret key.
+  `LANGFUSE_PUBLIC_KEY` is removed from all of them except a step's activity. The secrets and
+  `LANGFUSE_PUBLIC_KEY` are also removed from the stop reason the notification webhook sends.
+- The step detail's result, a Story's diff in the files view and the trajectory export are
+  redacted when they are read, like the logs. The file editor shows and saves a worktree file
+  as it is.
 - A short value changes what a Run's metrics read: with `test` as a value, the path
   `tests/test_api.py` is stored as `***s/***_api.py`, and a metric that classes files by
   their path no longer sees a test file.

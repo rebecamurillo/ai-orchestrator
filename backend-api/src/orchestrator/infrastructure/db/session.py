@@ -7,10 +7,17 @@ just wrote; with expiry on, every attribute read after the commit would issue a 
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from orchestrator.infrastructure.db.secret_scrub import scrub_instance_secrets
 
-def create_session_factory(engine: Engine) -> sessionmaker[Session]:
-    """Build the process-wide session factory bound to `engine`."""
-    return sessionmaker(bind=engine, expire_on_commit=False)
+
+def create_session_factory(engine: Engine, secrets: Sequence[str] = ()) -> sessionmaker[Session]:
+    """Build the process-wide session factory bound to `engine`, whose sessions remove
+    `secrets` from agent-written columns on flush (`secret_scrub`)."""
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    scrub_instance_secrets(factory, secrets)
+    return factory
