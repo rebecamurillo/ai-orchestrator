@@ -16,6 +16,7 @@ from collections.abc import Iterator
 from fastapi import Request
 
 from orchestrator.api.providers import SESSION_FACTORY, from_state
+from orchestrator.api.providers_base import text_redactor
 from orchestrator.application.use_cases.trajectory_export import TrajectoryExportPorts
 from orchestrator.domain.ports.trajectories import TrajectoryRepository
 from orchestrator.infrastructure.clock import SystemClock
@@ -55,4 +56,5 @@ def trajectory_export_ports(request: Request) -> Iterator[TrajectoryExportPorts]
             projects=SQLAlchemyProjectRepository(uow.session),
             trajectories=SQLAlchemyTrajectoryRepository(uow.session),
             clock=SystemClock(),
+            redact=text_redactor(request),
         )

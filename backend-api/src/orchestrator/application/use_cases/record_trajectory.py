@@ -21,7 +21,7 @@ here updates or deletes — the repository port exposes `add` and `list_for_proj
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from decimal import Decimal
 from pathlib import Path
 from uuid import UUID
@@ -53,6 +53,7 @@ from orchestrator.domain.ports.repositories import (
     StepRunRepository,
 )
 from orchestrator.domain.ports.trajectories import TrajectoryRepository
+from orchestrator.domain.redaction import redact_all, redaction_forms
 from orchestrator.domain.statuses import PARK_KINDS, SIGNAL_KINDS
 
 #: The one `StepStatus` value every "is this row finished, successfully" check below wants.
@@ -86,8 +87,13 @@ def record_trajectory(  # noqa: PLR0913 — the seven ports the brief names, ver
     git: Git | None,
     trajectories: TrajectoryRepository | None,
     clock: Clock,
+    run_values: Callable[[UUID], Sequence[str]] | None = None,
 ) -> None:
     """Write one trajectory row for `frame`, or do nothing (AD-19, AD-6's replay safety).
+
+    The Story file is the agent's text, and the row is append-only and exported, so it is
+    stored with every form of the Run's Project values from `run_values` redacted (AD-34,
+    issue #170); the instance credentials are removed by the infrastructure writer.
 
     `trajectories is None` degrades like `tracer`/`spend_writes`: every fixture predating
     this story keeps working unchanged. A frame missing one of its three gated rows, or one
@@ -129,7 +135,10 @@ def record_trajectory(  # noqa: PLR0913 — the seven ports the brief names, ver
             tokens_in=_sum_tokens(build_attempts, "tokens_in"),
             tokens_out=_sum_tokens(build_attempts, "tokens_out"),
             wall_clock_seconds=_wall_clock(build_attempts),
-            story_file=_story_file(git, run, build_row, end_sha),
+            story_file=redact_all(
+                _story_file(git, run, build_row, end_sha),
+                redaction_forms(run_values(run_id) if run_values is not None else ()),
+            ),
             start_sha=_latest(a.start_sha for a in agent_only),
             end_sha=end_sha,
             human_actions=_human_actions(records, frame),

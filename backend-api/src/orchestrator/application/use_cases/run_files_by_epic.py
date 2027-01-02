@@ -36,6 +36,7 @@ from orchestrator.domain.ports.repositories import (
     StepRunRepository,
 )
 from orchestrator.domain.ports.workspace import Workspace, WorkspaceError
+from orchestrator.domain.redaction import TextRedactor
 
 EPIC_FILES = ("SPEC.md", "stories.yaml", "spec-gate-result.md", "RETROSPECTIVE.md")
 NOT_FOUND = "No such Run, epic, story or changed path."
@@ -51,6 +52,8 @@ class FilesByEpicPorts:
     git: Git
     history: GitHistory
     workspace: Callable[[str | None], Workspace]
+    #: `None` serves a Story diff as git returns it; the agent wrote its lines (issue #170).
+    redact: TextRedactor | None = None
 
 
 @dataclass(frozen=True)
@@ -227,5 +230,7 @@ def story_diff(
             )
         except GitError as error:
             raise NotFound(NOT_FOUND) from error
+        if ports.redact is not None:
+            text = ports.redact(run_id, text)
         return StoryDiff(path, span.from_sha, span.to_sha, text)
     raise NotFound(NOT_FOUND)

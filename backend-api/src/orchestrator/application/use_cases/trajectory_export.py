@@ -25,6 +25,7 @@ from orchestrator.domain.errors import NotFound
 from orchestrator.domain.ports.clock import Clock
 from orchestrator.domain.ports.repositories import ProjectRepository
 from orchestrator.domain.ports.trajectories import TrajectoryRepository
+from orchestrator.domain.redaction import TextRedactor
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,9 @@ class TrajectoryExportPorts:
     projects: ProjectRepository
     trajectories: TrajectoryRepository
     clock: Clock
+    #: `None` exports each `story_file` as stored. A row written before issue #170 holds the
+    #: Story file unredacted, so the export redacts at read too.
+    redact: TextRedactor | None = None
 
 
 def trajectory_count(trajectories: TrajectoryRepository | None, project_id: UUID) -> int:
@@ -68,5 +72,11 @@ def prepare_export(ports: TrajectoryExportPorts, project_id: UUID) -> tuple[str,
     if project is None:
         raise NotFound(f"no project with id {project_id}")
     trajectories = ports.trajectories.list_for_project(project_id)
+    redact = ports.redact
+    if redact is not None:
+        trajectories = [
+            row.model_copy(update={"story_file": redact(row.run_id, row.story_file)})
+            for row in trajectories
+        ]
     filename = export_filename(project.slug, ports.clock.now().date())
     return filename, trajectories

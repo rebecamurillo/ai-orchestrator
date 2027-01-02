@@ -12,6 +12,7 @@ rules that call them live in the use cases.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -101,6 +102,9 @@ class WriterPorts:
     calculations: MetricCalculationRepository | None = None
     versions: ResultVersionRepository | None = None
     advances: InitiativeAdvanceRepository | None = None
+    #: `run_id → its Project's values`, redacted from the trajectory's Story file at write
+    #: (issue #170); `None` redacts nothing.
+    run_values: Callable[[UUID], Sequence[str]] | None = None
 
 
 def require_run(ports: WriterPorts, run_id: UUID, *, lock: bool = False) -> Run:

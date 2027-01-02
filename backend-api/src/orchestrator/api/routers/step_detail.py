@@ -13,6 +13,7 @@ writes no status (AD-8) and adds no new dependency function — it reuses `run_v
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
@@ -95,6 +96,7 @@ def get_step_detail(
 
     project = ports.projects.get(run.project_id)
     project_slug = project.slug if project else ""
+    redact = partial(ports.redact, run.id) if ports.redact is not None else None
 
     attempt_details = []
     for attempt in attempts:
@@ -133,6 +135,7 @@ def get_step_detail(
                     attempt.end_sha,
                     str(spec_folder) if spec_folder else None,
                     str(story_id) if story_id else None,
+                    redact=redact,
                 ),
                 command=str(command) if command is not None else None,
                 resume_command=t.command if t else None,

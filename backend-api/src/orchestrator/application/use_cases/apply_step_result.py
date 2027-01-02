@@ -381,6 +381,7 @@ def _maybe_record_trajectory(ports: WriterPorts, row: StepRun) -> None:
         git=ports.git,
         trajectories=ports.trajectories,
         clock=ports.clock,
+        run_values=ports.run_values,
     )
 
 

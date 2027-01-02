@@ -19,7 +19,7 @@ from __future__ import annotations
 from orchestrator.application.rules import harness_failure, provider_failure
 from orchestrator.application.steps.context import StepContext
 from orchestrator.domain.ports.harness import HarnessResult
-from orchestrator.domain.redaction import redact_all, redaction_forms
+from orchestrator.domain.redaction import redact_all, redact_tree, redaction_forms
 from orchestrator.domain.values import StepResult
 
 
@@ -59,14 +59,25 @@ def failure_reason(ctx: StepContext, result: HarnessResult) -> str | None:
 
 
 def redacted(result: StepResult, values: tuple[str, ...]) -> StepResult:
-    """`result` with its reason and its park's reason carrying none of `values`: a Story
-    file's text is the agent's, and it becomes the stored park reason (AD-34, issue #163)."""
+    """`result` with its reason, its park's reason and its verdict carrying none of `values`:
+    a Story file's text is the agent's, and it becomes the stored park reason (AD-34, issue
+    #163) or the stored and forwarded `spec-gate` verdict (issue #170)."""
     if not values:
         return result
     park = result.park
     if park is not None:
         park = park.model_copy(update={"reason": redact_all(park.reason, values)})
-    return result.model_copy(update={"reason": redact_text(result.reason, values), "park": park})
+    verdict = result.verdict
+    if verdict is not None:
+        verdict = verdict.model_copy(
+            update={
+                "text": redact_all(verdict.text, values),
+                "fields": redact_tree(verdict.fields, values),
+            }
+        )
+    return result.model_copy(
+        update={"reason": redact_text(result.reason, values), "park": park, "verdict": verdict}
+    )
 
 
 def redact_text(text: str | None, values: tuple[str, ...]) -> str | None:
