@@ -67,6 +67,7 @@ from orchestrator.infrastructure.clock import SystemClock
 from orchestrator.infrastructure.crypto import FernetCrypto
 from orchestrator.infrastructure.db.environment import read_run_environment
 from orchestrator.infrastructure.db.harness_readiness import readiness_evaluate_hook
+from orchestrator.infrastructure.db.project_values import project_log_values
 from orchestrator.infrastructure.db.repositories import SQLAlchemyInstanceHoldRepository
 from orchestrator.infrastructure.db.run_finished import run_finished_hook
 from orchestrator.infrastructure.db.run_status import DbRunStatus
@@ -180,7 +181,9 @@ def walker_deps(
             harnesses=build_harnesses(settings, runner),
             harness_env=build_harness_env(settings),
             attempt_writes=partial(open_writer_ports, session_factory),
-            logs=RealLogReader(log_secrets(settings)),
+            logs=RealLogReader(log_secrets(settings)).for_runs(
+                project_log_values(session_factory, settings)
+            ),
             step_log=FsStepLog(str(settings.work_dir), log_secrets(settings)),
             spend_writes=partial(open_spend_ports, session_factory, gateway),
             facts_writes=partial(
