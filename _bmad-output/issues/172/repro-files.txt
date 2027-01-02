@@ -1,0 +1,2 @@
+backend-api/tests/unit/application/test_terminal_poll_end_sha_under_lock.py
+backend-api/tests/unit/application/test_spend_read_time_after_call.py
