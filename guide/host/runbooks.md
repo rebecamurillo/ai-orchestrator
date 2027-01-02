@@ -253,7 +253,8 @@ is `workflows/customize`.
 A Run does not need one. The orchestrator fetches every branch of the origin into the base
 clone (`/work/<project>/<repository>/base`) before each `run:` and agent row, so a `retry`
 after a fix on the remote reads the fix, and `git.merge` fast-forwards a branch that is only
-behind its origin before merging.
+behind its origin before merging. A branch that has diverged from its origin is not moved:
+the `git.merge` row's log says so in a line starting `diverged:`.
 
 To inspect a base clone by hand, run git inside the container with the instance's token from
 its own environment. `askpass.sh` in the backend package is not a command to call: it is not

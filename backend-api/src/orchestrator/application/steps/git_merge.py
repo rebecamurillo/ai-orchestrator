@@ -55,6 +55,7 @@ from orchestrator.application.steps.context import (
 )
 from orchestrator.application.steps.git_sync import NO_UPSTREAM as NO_UPSTREAM_REASON
 from orchestrator.application.steps.git_sync import last_line
+from orchestrator.application.steps.git_worktree import LEFT_AS_IS
 from orchestrator.application.steps.registry import register
 from orchestrator.application.steps.step_log import (
     GitRecorder,
@@ -63,7 +64,7 @@ from orchestrator.application.steps.step_log import (
     refs_line,
 )
 from orchestrator.domain.entities.run_records import ROOT_PATH
-from orchestrator.domain.ports.git import NO_UPSTREAM, GitError
+from orchestrator.domain.ports.git import NO_UPSTREAM, Git, GitError
 from orchestrator.domain.values import Park, StepResult
 
 #: The kind this module implements (AD-9: named here, beside the executor, or nowhere).
@@ -86,6 +87,10 @@ FAILED = "merge failed: {line}"
 
 #: The message of the commit that concludes a merge the agent resolved.
 RESOLVED_MESSAGE = "merge: {from} into {branch} (orchestrator)"
+
+#: The line a merge on a branch still diverged from its origin head after the catch-up adds to
+#: the step log (#126, Operator decision 2027-01-01): a fact for the Operator, never a park.
+DIVERGED = "diverged: " + LEFT_AS_IS
 
 #: What a Run whose worktree the environment does not know is reported as. `git.worktree`
 #: records every worktree it opens, so this is a bug in that record rather than in a branch.
@@ -124,12 +129,23 @@ def _merge(ctx: StepContext, recorder: GitRecorder) -> StepResult:
     moved = refs_line(before, head_or_none(ctx.ports.git, worktree), branch)
     if moved is not None:
         recorder.lines.append(moved)
+    divergent = _divergent_or_none(ctx.ports.git, worktree)
+    if divergent is not None:
+        recorder.lines.append(DIVERGED.format(branch=divergent))
     if output is NO_UPSTREAM:
         return StepResult(status="done", gate=ctx.row.gate, reason=NO_UPSTREAM_REASON)
     if output is None:
         return StepResult(status="done", gate=ctx.row.gate, reason=ALREADY_MERGED)
     records.note_head_commit(ctx, ROOT_PATH, worktree, "git.merge")
     return StepResult(status="done", gate=ctx.row.gate, output_ref=output)
+
+
+def _divergent_or_none(git: Git, worktree: Path) -> str | None:
+    """`Git.divergent_branch`, a failure read as `None`: the line never changes the outcome."""
+    try:
+        return git.divergent_branch(worktree)
+    except GitError:
+        return None
 
 
 def _conflict(
