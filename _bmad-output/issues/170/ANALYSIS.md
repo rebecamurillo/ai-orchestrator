@@ -4,8 +4,9 @@ e2e: yes
 
 # Issue #170 — agent-written text still stored or served as it is
 
-Status of this analysis: **blocked** on a product decision (see "Blocking decision" at the end).
-Everything the analysis could settle from the code is recorded below so the next Run picks it up.
+Status of this analysis: **done**. The product decision it was blocked on (the Run files
+editor route) was answered by the lead for the Operator, 2027-01-02: option (c). See
+"Decision on the editor route" at the end.
 
 ## Symptom
 
@@ -28,11 +29,13 @@ or served as they are:
 
 ## Expected and actual
 
-Expected (Operator decision on the issue, 2027-01-02): agent-written text that is stored or
-served carries none of the Run's Project values (AD-34) and none of the instance credentials
-(AD-5, hard rule 5). Instance credentials are removed in the infrastructure writers so the
-application layer never holds them; the verdict is redacted where stored and forwarded; the
-Story file is redacted at write into `trajectory.story_file` and on the routes that serve it;
+Expected (Operator decision on the issue, 2027-01-02, as clarified by the lead the same day):
+agent-written text that is stored or served carries none of the Run's Project values (AD-34)
+and none of the instance credentials (AD-5, hard rule 5). Instance credentials are removed in
+the infrastructure writers so the application layer never holds them; the verdict is redacted
+where stored and forwarded; the Story file is redacted at write into `trajectory.story_file`;
+the read-only readers of worktree files redact at read, as the log readers do since #162; the
+editor route (`GET`/`PUT /runs/{id}/files`) serves and saves the file as it is in the worktree;
 the `senior_answer` payload keeps its text in storage and the API redacts `text` when serving.
 
 Actual: each path below stores/serves the agent's text verbatim, or redacts it for Project
@@ -91,10 +94,21 @@ with no instance-secret pass.
 append-only row (`infrastructure/db/repositories/trajectories.py:85`) that
 `application/use_cases/trajectory_export.py` returns.
 
-**Item 3 — the Run files route.** `application/use_cases/run_files.py:296-309` (`_read`) returns
-`workspace.read(resolved)` as `RunFile.content`, served by `GET /runs/{id}/files`
-(`api/routers/run_files.py:121`). Also `application/use_cases/step_detail.py:96` serves the spec
-file read at `end_sha`.
+**Item 3 — the read-only readers.**
+- `application/use_cases/step_detail.py:96` reads the Story file at `end_sha`
+  (`content = git.read_file(worktree, end_sha, spec_path)`) and serves its `## Auto Run Result`
+  section as it is.
+- `application/use_cases/run_files_by_epic.py:225-230` (`story_diff`, served by
+  `GET /runs/{id}/files-by-epic/diff`) returns `ports.history.diff_path(…)` — the unified diff of
+  any changed path, agent-written lines included — as it is.
+- `application/use_cases/trajectory_export.py:59` (`prepare_export`) returns the stored rows;
+  rows written before the fix hold the raw `story_file`.
+- The by-epic listing (`files_by_epic`) and the initiative detail (`auto_files`,
+  `initiative_facts.step_word`) serve paths and a parsed status word only, no file text.
+
+**The editor route** (`application/use_cases/run_files.py:296-309`, `_read`, served by
+`GET /runs/{id}/files`, saved back by `PUT`) serves the worktree file as it is. By decision it
+stays that way (see the end).
 
 **Comment — `senior_answer` payload.** The record's display text is redacted since #169
 (`domain/values.py:93-94`), the payload's `text` is kept for the resume
@@ -106,8 +120,8 @@ file read at `end_sha`.
   analysis output; the analysis output is already redacted since #162, so the line is derived
   from redacted text (to be confirmed by a test in the fix, not a leak found here).
 - Pull request notes, the Run summary and the retro file are files the agent writes in the
-  worktree; they reach the API through the same `GET /runs/{id}/files` read as the Story file,
-  so they fall under the same blocking decision below.
+  worktree. They reach the API through the editor route (unchanged by decision) and through
+  the by-epic diff (`story_diff`), which the fix redacts at read.
 
 ## Reproduction
 
@@ -128,6 +142,11 @@ Lowest level: unit (no Postgres, no network), in new test files (hard rule 1: ne
 4. `backend-api/tests/unit/test_run_detail_senior_answer_payload.py` — a `senior_answer`
    record whose `payload.text` holds a Project value; the Run detail response's record payload
    must not contain it (fails today).
+5. `backend-api/tests/unit/application/test_read_only_readers_redaction.py` — with a
+   `run_values` answering a Project value: `step_detail._extract_result` over a Story file whose
+   `## Auto Run Result` holds it, `story_diff` over a fake history whose diff holds it, and
+   `prepare_export` over a stored trajectory row whose `story_file` holds it (a row written
+   before the fix): `assert value not in …` for each (fails today).
 
 ## Fix
 
@@ -141,13 +160,30 @@ Lowest level: unit (no Postgres, no network), in new test files (hard rule 1: ne
   `step_run.reason`, `attempt.output_ref`/`reply` (or one wrapper the composition root builds
   from `log_secrets(settings)` around those repositories, the way `advance_ports.scrub` does for
   the advance reason). The application layer never sees the secrets (Operator decision).
-- **Item 3, trajectory:** redact `_story_file`'s result in `record_trajectory.py` with the Run's
-  Project values (a `run_values` callable injected by the composition root, as
-  `infrastructure/db/project_values.project_log_values` already provides to facts and logs) plus
-  instance secrets; document in the guide that `trajectory.story_file` is stored redacted.
+- **Item 3, trajectory (at write):** redact `_story_file`'s result in `record_trajectory.py:132`
+  with the Run's Project values (a `run_values` callable injected by the composition root, as
+  `infrastructure/db/project_values.project_log_values` already provides to facts and logs);
+  instance secrets are removed by the trajectory writer
+  (`infrastructure/db/repositories/trajectories.py:85`), in line with item 1.
+- **Item 3 / item 5, read-only readers (at read, like the log readers since #162):** redact the
+  text served by `step_detail._extract_result` (`application/use_cases/step_detail.py:96`),
+  `story_diff` (`application/use_cases/run_files_by_epic.py:225`) and `prepare_export`
+  (`application/use_cases/trajectory_export.py:59`, which also covers rows written before the
+  fix) with the Run's current Project values plus the instance secrets, through a redactor port
+  the composition root builds (the application layer never holds the instance secrets). The
+  by-epic listing and the initiative detail serve no file text and are unchanged.
+- **Editor route, unchanged by decision:** `GET`/`PUT /runs/{id}/files` (`run_files.py`)
+  serves and saves the worktree file as it is. No refusal, no merge rule, no read-only view,
+  no web-client change. The pull request's "Not verified" section names this route as a place
+  that still serves agent-written text as it is, by decision.
 - **Comment:** redact `payload.text` of `senior_answer` records in the Run detail mapping
   (the API schema layer), leaving the stored payload intact.
-- **Item 3, Run files route / item 5 files:** **not decidable here** — see the blocking decision.
+- **Guide:** in `guide/projects.md:141-145` (the paragraph on texts redacted once, when
+  stored), add the spec-gate verdict and the trajectory's Story file to the texts redacted at
+  write, and one or two sentences: the file editor shows a worktree file as it is; the
+  trajectory and the read-only reads (step detail, Story diff, trajectory export) are redacted.
+
+All of it lands in one pull request (lead's decision, 2027-01-02).
 
 ## Blast radius
 
@@ -164,7 +200,9 @@ Callers (by search):
 - `record_trajectory._story_file`: `application/use_cases/record_trajectory.py:132`.
 - `read_run_file` / `write_run_file`: `api/routers/run_files.py:121`, `:134`; web-client
   `src/components/files/useFileRead.ts:29` (GET) and `:61` (PUT of the whole content).
-- `step_detail` spec read: `application/use_cases/step_detail.py:96`.
+- `step_detail`: `api/routers/step_detail.py:83` (its spec read at `application/use_cases/step_detail.py:96`).
+- `story_diff`: `api/routers/run_files_by_epic.py:74`.
+- `prepare_export`: `api/routers/trajectories.py:80`.
 - `log_secrets`: `infrastructure/dbos/advance_ports.py:100`, `infrastructure/dbos/startup.py:184`, `:187`.
 - Writers of the affected columns: `infrastructure/db/repositories/runs.py:160`,
   `infrastructure/db/repositories/step_runs.py:65`, `infrastructure/db/repositories/attempts.py:148`,
@@ -205,44 +243,52 @@ Tests that pin the behaviour (and the declared change):
 - `tests/unit/application/test_run_files.py` (12 tests, e.g.
   `test_a_literal_path_inside_the_spec_folder_is_read`), `test_run_files_tree.py`,
   `test_run_files_diff.py`; web-client `tests/unit/file-reader.test.tsx`,
-  `file-reader-errors.test.tsx`, `file-view.test.tsx`, `files-tree.test.tsx` — **depend on the
-  blocking decision**.
+  `file-reader-errors.test.tsx`, `file-view.test.tsx`, `files-tree.test.tsx` — unchanged: the
+  editor route keeps serving and saving the file as it is (decision, 2027-01-02).
+- `tests/unit/test_step_detail_resume.py`, `tests/unit/test_step_detail_role.py`,
+  `tests/unit/test_step_detail_router.py`, `tests/e2e/test_retry_prompt_detail.py`,
+  `tests/unit/application/test_run_files_by_epic.py`,
+  `tests/unit/application/test_trajectory_export.py` — behaviour change declared (lead for the
+  Operator, 2027-01-02): old, the Auto Run Result section, the Story diff and the exported
+  `story_file` are served as written; new, with the Run's Project values and instance secrets
+  redacted at read. Fixtures holding no value pass unchanged; a test that builds the use case
+  without the new redactor keeps its behaviour if the redactor defaults to identity.
 
-Search: backend-api `tests/unit`, `tests/e2e` (pytest), web-client `tests/unit` (vitest) and `e2e` (playwright), plus `backend-api/src` and `web-client/src` for routed_with_verdict, agent_failure.redacted, project_values, verdict_text, story_file, record_trajectory, read_run_file, write_run_file, /runs/{run_id}/files, reply, senior_answer, log_secrets, open_advance_ports; 27 callers, 35 test files
+Search: backend-api `tests/unit`, `tests/e2e` (pytest), web-client `tests/unit` (vitest) and `e2e` (playwright), plus `backend-api/src` and `web-client/src` for routed_with_verdict, agent_failure.redacted, project_values, verdict_text, story_file, record_trajectory, read_run_file, write_run_file, /runs/{run_id}/files, step_detail, story_diff, prepare_export, reply, senior_answer, log_secrets, open_advance_ports; 30 callers, 41 test files
 
 ## End to end
 
 `e2e: yes`. Every leak is reachable through the API (`GET /runs/{id}/detail` for park reasons,
-replies, verdicts and the `senior_answer` payload; the trajectory export; `GET /runs/{id}/files`),
+replies, verdicts and the `senior_answer` payload; the trajectory export; the step detail; the
+by-epic Story diff),
 and the repository has the `make e2e-api` suite (`backend-api/tests/e2e`, httpx scenarios against
 the disposable `aio-e2e` stack, with the fake harness whose scenario can write a Story file
 — `infrastructure/harness/fake/scenario.py` `story_file`). A scenario whose Project holds a value
 and whose fake agent writes it into the Story file can assert the value is absent from the
 detail and the trajectory export.
 
-## Blocking decision
+## Decision on the editor route
 
-The Operator's ruling says the Story file is redacted "on the routes that serve it". The main
-route that serves it, `GET /runs/{id}/files`, is also the source of the Operator's file editor:
-`web-client/src/components/files/useFileRead.ts:29` loads `content` from that GET, and
-`saveFile` (`useFileRead.ts:61`) sends the whole edited content back through
-`PUT /runs/{id}/files`, which writes, stages and commits it
-(`application/use_cases/run_files.py:220-236`). Redacting the GET means any save of a Story file
-(or PR notes, summary, retro file — item 5) that holds a Project value commits the redaction
-marker over the value into the worktree. The ruling, the code and the docs do not settle which
-behaviour is wanted:
+The analysis first stopped blocked: the Operator's file editor loads `GET /runs/{id}/files`
+(`web-client/src/components/files/useFileRead.ts:29`) and saves the whole content back through
+`PUT` (`useFileRead.ts:61`, `application/use_cases/run_files.py:220-236`), so redacting that
+read would make a save commit the redaction marker over a Project value.
 
-- (a) redact the GET and refuse a PUT whose content still carries the redaction marker where the
-  file holds a value (new refusal, new UI copy);
-- (b) redact the GET and restore values on PUT (a merge rule);
-- (c) redact only the read-only readers (trajectory export, step detail, files-by-epic, initiative
-  detail) and leave the editor route as it is, since only the `ORCHESTRATOR_TOKEN` holder reaches
-  it;
-- (d) serve the editor a redacted, read-only view when a file holds a value.
+Answer (orchestrator-lead, for the Operator, 2027-01-02): option (c). The Operator's accepted
+proposal is "redact at write, like the facts, and say so in the guide"; "and on the routes that
+serve it" was the lead's wording. So:
 
-This is a product decision for the Operator. The rest of the fix (items 1, 2, the trajectory
-write, the `senior_answer` payload) is settled above and could land as one pull request once the
-editor question is answered; splitting it off would need the Operator's word too.
+1. The Story file is redacted at write into `trajectory.story_file`.
+2. The read-only readers (trajectory export, step detail, initiative and by-epic reads) redact at
+   read, as the log readers do since #162.
+3. The editor route, `GET` and `PUT /runs/{id}/files`, stays as it is. Reason: the file sits in
+   clear in the worktree and on the pushed branch anyway, the route is the Operator's own, and a
+   redacted read would make a save commit the marker over the value.
+4. The guide says so in one or two sentences.
+
+Everything lands in one pull request, items 1 and 2 and the `senior_answer` payload included.
+The pull request's "Not verified" section names the editor route as a place that still serves
+agent-written text as it is, by decision.
 
 ## Ignored from the issue
 
