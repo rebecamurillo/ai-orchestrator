@@ -45,6 +45,7 @@ from orchestrator.application.steps import (
     agent_consult_review,
     agent_consult_senior,
     agent_consult_tree,
+    agent_failure,
     agent_tail,
     agent_workdir,
 )
@@ -65,6 +66,7 @@ from orchestrator.domain.entities.attempt import Attempt
 from orchestrator.domain.entities.run import Run
 from orchestrator.domain.ports.git import GitError
 from orchestrator.domain.ports.harness import HarnessResult
+from orchestrator.domain.redaction import redact_all
 from orchestrator.domain.statuses import AttemptRole, ParkKind, StepStatus
 from orchestrator.domain.values import Consult, ConsultOutcome, Park, StepResult
 
@@ -125,7 +127,10 @@ def offer(
     try:
         snapshot = agent_consult_tree.sweep_and_snapshot(ctx, attempt.n)
     except GitError as error:
-        reason = FAILED.format(question=park.reason, why=_git_words(error))
+        reason = redact_all(
+            FAILED.format(question=park.reason, why=_git_words(error)),
+            agent_failure.project_values(ctx),
+        )
         return final.model_copy(
             update={"reason": reason, "park": park.model_copy(update={"reason": reason})}
         )
@@ -356,7 +361,10 @@ def _parked(  # noqa: PLR0913 — the stop, the sentence, its one value, and wha
     A `verify_failed` stop parks on the verify row the offer named, and the target row it
     consulted on goes back to `done`: its work was finished before the gate failed. A
     `protected_path` stop parks `error` with the offer's hits payload, as the hit did."""
-    reason = template.format(question=stop.question, why=value, reason=value, line=value)
+    reason = redact_all(
+        template.format(question=stop.question, why=value, reason=value, line=value),
+        agent_failure.project_values(ctx),
+    )
     review = stop.kind == PROTECTED_PATH
     status: StepStatus = "done" if stop.kind == consult.VERIFY_FAILED else "blocked"
     path = str(stop.entry.get(consult.PARK_PATH_KEY) or ctx.row.path)

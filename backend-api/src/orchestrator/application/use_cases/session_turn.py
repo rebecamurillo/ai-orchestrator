@@ -31,6 +31,7 @@ from orchestrator.application.rules import budget, session
 from orchestrator.application.rules.signals import row_at
 from orchestrator.application.rules.signals_conversation import CONVERSATION
 from orchestrator.application.steps import agent_tail, agent_workdir, records
+from orchestrator.application.steps.agent_failure import project_values
 from orchestrator.application.steps.context import (
     RunEnvironment,
     StepPorts,
@@ -56,6 +57,7 @@ from orchestrator.domain.errors import Conflict, Invalid, NotFound
 from orchestrator.domain.ids import new_id
 from orchestrator.domain.ports.engine import WorkflowEngine
 from orchestrator.domain.ports.git import GitError
+from orchestrator.domain.redaction import redact_all
 from orchestrator.domain.statuses import TERMINAL_RUN
 
 log = structlog.get_logger(__name__)
@@ -290,9 +292,13 @@ def _commit_trees(turn: Turn) -> dict[str, Any]:
 
 
 def _reply(turn: Turn) -> dict[str, Any]:
-    """The reply file, decoded whatever bytes the senior wrote; a link is not followed."""
+    """The reply file, decoded whatever bytes the senior wrote; a link is not followed.
+    The Project's values are redacted before the cap, so the cap never leaves part of one
+    (AD-34, issue #163)."""
     workspace = require_workspace(turn.ctx, str(agent_workdir.tree(turn.ctx)))
     text = None if workspace.is_link(REPLY) else workspace.read_lenient(REPLY)
+    if text is not None:
+        text = redact_all(text, project_values(turn.ctx))
     return {"reply": session.capped(text)}
 
 
