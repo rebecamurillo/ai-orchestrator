@@ -71,10 +71,6 @@ WAITING_HEAD = "> waiting for GitHub to show pull request #{n} at {sha}, at most
 HEAD_STOPPED = (
     "the Run is {status}: the wait for the pull request's head stopped and nothing was merged"
 )
-HEAD_STATUS_UNREADABLE = (
-    "the Run's status could not be read while waiting for the pull request's head ({error}): "
-    "nothing was merged"
-)
 RULES = "> GET rules of {base}"
 RULES_UNREADABLE = "{indent}rules unreadable, only the row's required checks apply: {message}"
 FAILED = "checks failed on {sha}: {checks}"
@@ -188,18 +184,28 @@ def _await_head(  # noqa: PLR0913 — the row, its target, its options, HEAD, th
     log: Log,
 ) -> PullRequest | StepResult | None:
     """Read the pull request again until GitHub shows it at HEAD; the park when it never does
-    within the wait, `None` when it is no longer open. A `GitHubError` is the caller's."""
+    within the wait, `None` when it is no longer open. The wait is capped by sleeps as well as
+    by time, so a clock that does not move cannot spin. An unreadable poll is tolerated as in
+    `pr_checks.wait`; a `GitHubError` that ends the wait is the caller's."""
     clock = ctx.ports.clock
     log(WAITING_HEAD.format(n=seen.number, sha=head[:SHORT_SHA], s=HEAD_WAIT_SECONDS))
     deadline = clock.now() + timedelta(seconds=HEAD_WAIT_SECONDS)
-    while clock.now() < deadline:
+    unreadable = 0
+    for _ in range(HEAD_WAIT_SECONDS // HEAD_POLL_SECONDS):
+        if clock.now() >= deadline:
+            break
         clock.sleep(HEAD_POLL_SECONDS)
-        stopped = _stopped(ctx, reader, log)
-        if stopped is not None:
-            return stopped
-        now = _open(target, options)
-        if now is None:
-            return None
+        try:
+            now = _head_poll(ctx, target, options, reader, log)
+        except (GitHubError, RunStatusUnreadable) as error:
+            unreadable += 1
+            ended = _unreadable_poll(ctx, error, unreadable, log)
+            if ended is not None:
+                return ended
+            continue
+        unreadable = 0
+        if not isinstance(now, PullRequest):
+            return now
         if (now.number, now.head_sha) != (seen.number, seen.head_sha):
             log(f"{INDENT}#{now.number} at {now.head_sha}")
         if now.head_sha == head:
@@ -209,17 +215,33 @@ def _await_head(  # noqa: PLR0913 — the row, its target, its options, HEAD, th
     return github_step.park(ctx, "push_rejected", reason, log.lines)
 
 
-def _stopped(ctx: StepContext, reader: RunStatusReader, log: Log) -> StepResult | None:
-    """The park when the Run is no longer `running`, or its status cannot be read."""
-    try:
-        status = reader.status(ctx.attempt.run_id)
-    except RunStatusUnreadable as error:
-        reason = HEAD_STATUS_UNREADABLE.format(error=error)
-        return github_step.park(ctx, "misconfigured", reason, log.lines)
+def _head_poll(
+    ctx: StepContext, target: Target, options: Options, reader: RunStatusReader, log: Log
+) -> PullRequest | StepResult | None:
+    """One poll of the head wait: the Run's status first, then the open pull request (`None`
+    when there is none); the park when the Run is no longer `running`."""
+    status = reader.status(ctx.attempt.run_id)
     if status != pr_checks.RUNNING:
-        reason = HEAD_STOPPED.format(status=status)
-        return github_step.park(ctx, "misconfigured", reason, log.lines)
-    return None
+        return github_step.park(ctx, "misconfigured", HEAD_STOPPED.format(status=status), log.lines)
+    return _open(target, options)
+
+
+def _unreadable_poll(
+    ctx: StepContext, error: GitHubError | RunStatusUnreadable, count: int, log: Log
+) -> StepResult | None:
+    """Count one unreadable poll; `None` to wait on. A GitHub refusal that is not unreadable,
+    or the last of `MAX_UNREADABLE` unreadable answers in a row, is raised to `_find`; the
+    last of as many unreadable statuses parks."""
+    if isinstance(error, GitHubError) and not error.unreadable:
+        raise error
+    k = pr_checks.MAX_UNREADABLE
+    log(pr_checks.UNREADABLE_POLL.format(k=count, max=k, what=pr_checks.described(error)))
+    if count < k:
+        return None
+    if isinstance(error, GitHubError):
+        raise error
+    reason = STATUS_UNREADABLE.format(k=k, error=error)
+    return github_step.park(ctx, "misconfigured", reason, log.lines)
 
 
 def _required(target: Target, options: Options, log: Log) -> tuple[str, ...]:

@@ -8,6 +8,8 @@ are covered by the invariants of `test_shipped_smoke.py`.
 
 from __future__ import annotations
 
+import yaml
+
 from orchestrator.application.templates.plan import plan_run
 from orchestrator.application.templates.plan_model import ResolvedTree
 from orchestrator.application.templates.validate import validate
@@ -17,19 +19,6 @@ from tests.unit.fakes.templates import FakeTemplateVersionRepository
 ISSUE = 128
 FOLDER = "_bmad-output/issues/128"
 BRANCH = "fix/issue-128"
-#: The `remove-folder` command once planned: the folded `run:` is one line, the inputs are
-#: substituted as text, and the guard refuses before `rm` (review of #128, 2027-01-02).
-GUARDED_REMOVAL = (
-    "f='{folder}'; while :; do case \"$f\" in */) f=${{f%/}};; *) break;; esac; done; "
-    'case "/$f/" in *//*|*/./*|*/../*) echo "remove-folder: issue_folder is \'{folder}\', '
-    'which is not a relative path of plain folder names; nothing removed" >&2; exit 1;; esac; '
-    "git rev-parse --verify --quiet 'origin/{base}^{{commit}}' >/dev/null "
-    '|| {{ echo "remove-folder: origin/{base} is unknown in this worktree; nothing removed" '
-    ">&2; exit 1; }}; "
-    'if git cat-file -e "origin/{base}:$f" 2>/dev/null; then echo "remove-folder: {folder} '
-    'exists on {base}; it is not the working folder of this Run, nothing removed" >&2; exit 1; '
-    'fi; rm -rf -- "$f"'
-)
 
 TEMPLATE = """name: issue-folder-removal-plan
 version: 1
@@ -69,20 +58,27 @@ steps:
   # the merged tree never holds it; the earlier commits of the branch still do. A path the
   # base branch already holds is never this Run's working folder: a slip in `issue_folder`
   # (`docs`, `_bmad-output`) stops here rather than deleting a directory that the next rows
-  # would commit, push and merge.
+  # would commit, push and merge. The base is compared without regard to letter case: on a
+  # case-insensitive disk `rm -rf docs` deletes `Docs/`. A `.git` part or a symbolic link on
+  # the way is refused too.
   - id: remove-folder
     role: deterministic
     run: >-
-      f='{{issue_folder}}'; while :; do case "$f" in */) f=${f%/};; *) break;; esac; done;
-      case "/$f/" in *//*|*/./*|*/../*) echo "remove-folder: issue_folder is
-      '{{issue_folder}}', which is not a relative path of plain folder names; nothing removed"
-      >&2; exit 1;; esac;
-      git rev-parse --verify --quiet 'origin/{{base_branch}}^{commit}' >/dev/null
-      || { echo "remove-folder: origin/{{base_branch}} is unknown in this worktree; nothing
-      removed" >&2; exit 1; };
-      if git cat-file -e "origin/{{base_branch}}:$f" 2>/dev/null; then echo "remove-folder:
-      {{issue_folder}} exists on {{base_branch}}; it is not the working folder of this Run,
-      nothing removed" >&2; exit 1; fi;
+      v='{{issue_folder}}'; b='origin/{{base_branch}}'; f=$v;
+      while :; do case "$f" in */) f=${f%/};; *) break;; esac; done;
+      case "/$f/" in *//*|*/./*|*/../*|*/.git/*) printf 'remove-folder: issue_folder is "%s",
+      which is not a relative path of plain folder names; nothing removed\\n' "$v" >&2; exit 1;;
+      esac;
+      p=; rest=$f/; while [ -n "$rest" ]; do p=$p${rest%%/*}; rest=${rest#*/};
+      if [ -L "$p" ]; then printf 'remove-folder: %s passes through a symbolic link; nothing
+      removed\\n' "$v" >&2; exit 1; fi; p=$p/; done;
+      git rev-parse --verify --quiet "$b^{commit}" >/dev/null || { printf 'remove-folder: %s is
+      unknown in this worktree; nothing removed\\n' "$b" >&2; exit 1; };
+      if git cat-file -e "$b:$f" 2>/dev/null || git ls-tree -r --name-only "$b" | F=$f awk
+      'BEGIN { f = tolower(ENVIRON["F"]); n = length(f) } { p = tolower($0); if (p == f
+      || substr(p, 1, n + 1) == f "/") { found = 1; exit } } END { exit !found }'; then
+      printf 'remove-folder: %s exists on %s; it is not the working folder of this Run, nothing
+      removed\\n' "$v" "${b#origin/}" >&2; exit 1; fi;
       rm -rf -- "$f"
     timeout_min: 5
     gate: deterministic
@@ -112,6 +108,15 @@ steps:
 """
 
 
+def planned_removal(folder: str, base: str) -> str:
+    """The `remove-folder` command this fixture plans: its folded `run:` as one line, the
+    inputs substituted as text. `test_issue_folder_removal_commit.py` runs it in a real shell
+    (review of #128, 2027-01-02)."""
+    steps = yaml.safe_load(TEMPLATE)["steps"]
+    run = next(str(step["run"]) for step in steps if step["id"] == "remove-folder")
+    return run.replace("{{issue_folder}}", folder).replace("{{base_branch}}", base)
+
+
 def test_the_removal_rows_validate_and_plan_with_no_new_input() -> None:
     result = validate(TEMPLATE, templates=FakeTemplateVersionRepository([]))
 
@@ -128,8 +133,8 @@ def test_the_removal_rows_validate_and_plan_with_no_new_input() -> None:
     rows = {row.path: row for row in plan.rows}
 
     assert rows["remove-folder"].kind == "shell"
-    assert rows["remove-folder"].with_resolved["command"] == GUARDED_REMOVAL.format(
-        folder=FOLDER, base=plan_fixtures.BASE_BRANCH
+    assert rows["remove-folder"].with_resolved["command"] == planned_removal(
+        FOLDER, plan_fixtures.BASE_BRANCH
     )
     assert rows["commit-removal"].kind == "git.commit"
     assert rows["commit-removal"].with_resolved["message"] == (

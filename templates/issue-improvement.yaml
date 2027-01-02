@@ -734,20 +734,27 @@ steps:
   # the merged tree never holds it; the earlier commits of the branch still do. A path the
   # base branch already holds is never this Run's working folder: a slip in `issue_folder`
   # (`docs`, `_bmad-output`) stops here rather than deleting a directory that the next rows
-  # would commit, push and merge.
+  # would commit, push and merge. The base is compared without regard to letter case: on a
+  # case-insensitive disk `rm -rf docs` deletes `Docs/`. A `.git` part or a symbolic link on
+  # the way is refused too.
   - id: remove-folder
     role: deterministic
     run: >-
-      f='{{issue_folder}}'; while :; do case "$f" in */) f=${f%/};; *) break;; esac; done;
-      case "/$f/" in *//*|*/./*|*/../*) echo "remove-folder: issue_folder is
-      '{{issue_folder}}', which is not a relative path of plain folder names; nothing removed"
-      >&2; exit 1;; esac;
-      git rev-parse --verify --quiet 'origin/{{base_branch}}^{commit}' >/dev/null
-      || { echo "remove-folder: origin/{{base_branch}} is unknown in this worktree; nothing
-      removed" >&2; exit 1; };
-      if git cat-file -e "origin/{{base_branch}}:$f" 2>/dev/null; then echo "remove-folder:
-      {{issue_folder}} exists on {{base_branch}}; it is not the working folder of this Run,
-      nothing removed" >&2; exit 1; fi;
+      v='{{issue_folder}}'; b='origin/{{base_branch}}'; f=$v;
+      while :; do case "$f" in */) f=${f%/};; *) break;; esac; done;
+      case "/$f/" in *//*|*/./*|*/../*|*/.git/*) printf 'remove-folder: issue_folder is "%s",
+      which is not a relative path of plain folder names; nothing removed\n' "$v" >&2; exit 1;;
+      esac;
+      p=; rest=$f/; while [ -n "$rest" ]; do p=$p${rest%%/*}; rest=${rest#*/};
+      if [ -L "$p" ]; then printf 'remove-folder: %s passes through a symbolic link; nothing
+      removed\n' "$v" >&2; exit 1; fi; p=$p/; done;
+      git rev-parse --verify --quiet "$b^{commit}" >/dev/null || { printf 'remove-folder: %s is
+      unknown in this worktree; nothing removed\n' "$b" >&2; exit 1; };
+      if git cat-file -e "$b:$f" 2>/dev/null || git ls-tree -r --name-only "$b" | F=$f awk
+      'BEGIN { f = tolower(ENVIRON["F"]); n = length(f) } { p = tolower($0); if (p == f
+      || substr(p, 1, n + 1) == f "/") { found = 1; exit } } END { exit !found }'; then
+      printf 'remove-folder: %s exists on %s; it is not the working folder of this Run, nothing
+      removed\n' "$v" "${b#origin/}" >&2; exit 1; fi;
       rm -rf -- "$f"
     timeout_min: 5
     gate: deterministic

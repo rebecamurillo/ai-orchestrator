@@ -25,7 +25,7 @@ from orchestrator.application.steps.shell import ShellExecutor
 from orchestrator.domain.values import StepResult
 from orchestrator.infrastructure.git.subprocess_git import SubprocessGit
 from orchestrator.infrastructure.process.runner import RealProcessRunner
-from tests.unit.application.templates.test_issue_folder_removal_plan import GUARDED_REMOVAL
+from tests.unit.application.templates.test_issue_folder_removal_plan import planned_removal
 from tests.unit.step_fixtures import a_context, a_row, a_worktree, an_environment, without
 
 TOKEN = "ghp_0123456789abcdefghijklmnopqrstuvwxyz"
@@ -104,7 +104,7 @@ def remove_folder(worktree: Path, work_dir: Path, folder: str, base: str = MAIN)
     """The `remove-folder` row, planned with `folder` and `base`, run by the real shell."""
     git = SubprocessGit(TOKEN)
     env = an_environment(worktrees=(a_worktree(branch=BRANCH, path=str(worktree)),))
-    command = GUARDED_REMOVAL.format(folder=folder, base=base)
+    command = planned_removal(folder, base)
     remove = a_row(
         kind="shell", with_resolved={"command": command, "timeout_min": 5}, path="remove-folder"
     )
@@ -199,7 +199,12 @@ def test_a_path_the_base_holds_is_refused_and_nothing_is_removed(
 
 
 @pytest.mark.parametrize(
-    "folder", ["", ".", "./", "/", "..", "../notes", "./notes", "notes/.", "a//b"], ids=repr
+    "folder",
+    [
+        *("", ".", "./", "/", "..", "../notes", "./notes", "notes/.", "a//b"),
+        *(".git", ".git/", ".git/hooks", "notes/.git", "a/.git/b"),
+    ],
+    ids=repr,
 )
 def test_a_path_that_is_not_a_plain_relative_folder_is_refused(
     worktree: Path, work_dir: Path, folder: str
@@ -207,12 +212,71 @@ def test_a_path_that_is_not_a_plain_relative_folder_is_refused(
     result = remove_folder(worktree, work_dir, folder)
 
     assert (
-        f"remove-folder: issue_folder is '{folder}', which is not a relative path of plain "
+        f'remove-folder: issue_folder is "{folder}", which is not a relative path of plain '
         "folder names; nothing removed"
     ) in refused_with(result)
     assert set(FILES) <= {
         str(path.relative_to(worktree)) for path in worktree.rglob("*") if path.is_file()
     }
+    assert (worktree / ".git").exists()
+
+
+@pytest.mark.parametrize("folder", ["link", "link/", "link/new", "link/new/deeper"], ids=repr)
+def test_a_path_through_a_symbolic_link_is_refused_and_the_target_survives(
+    tmp_path: Path, worktree: Path, work_dir: Path, folder: str
+) -> None:
+    outside = tmp_path / "outside"
+    (outside / "new" / "deeper").mkdir(parents=True)
+    (outside / "new" / "deeper" / "keep.txt").write_text("keep\n")
+    (worktree / "link").symlink_to(outside, target_is_directory=True)
+
+    result = remove_folder(worktree, work_dir, folder)
+
+    assert (
+        f"remove-folder: {folder} passes through a symbolic link; nothing removed"
+    ) in refused_with(result)
+    assert (outside / "new" / "deeper" / "keep.txt").is_file()
+    assert (worktree / "link").is_symlink()
+
+
+@pytest.mark.parametrize("folder", ["upper", "upper/", "UPPER/page.md", "uPpEr"], ids=repr)
+def test_a_path_the_base_holds_under_another_letter_case_is_refused(
+    tmp_path: Path, work_dir: Path, folder: str
+) -> None:
+    """`git cat-file` looks paths up case-sensitively; on a case-insensitive file system
+    `rm -rf upper` deletes `Upper/`. The row refuses before `rm` on any file system: the
+    lower-case folder written here survives whether or not it is `Upper/` itself."""
+    worktree = a_run_worktree(tmp_path, work_dir, seeded=("Upper/page.md",))
+    (worktree / "upper").mkdir(exist_ok=True)
+    (worktree / "upper" / "mine.md").write_text("mine\n")
+
+    result = remove_folder(worktree, work_dir, folder)
+
+    assert (
+        f"remove-folder: {folder} exists on {MAIN}; it is not the working folder of this Run, "
+        "nothing removed"
+    ) in refused_with(result)
+    assert (worktree / "Upper" / "page.md").is_file()
+    assert (worktree / "upper" / "mine.md").is_file()
+
+
+@pytest.mark.parametrize(
+    "folder", ["x$(touch PWNED)", "x`touch PWNED`", "docs/$(touch PWNED)/.."], ids=repr
+)
+def test_a_command_in_the_value_never_runs(worktree: Path, work_dir: Path, folder: str) -> None:
+    remove_folder(worktree, work_dir, folder)
+
+    assert not (worktree / "PWNED").exists()
+    assert (worktree / FOLDER).is_dir()
+
+
+def test_a_command_in_the_base_never_runs(worktree: Path, work_dir: Path) -> None:
+    result = remove_folder(worktree, work_dir, FOLDER, base="m$(touch PWNED)")
+
+    assert "remove-folder: origin/m$(touch PWNED) is unknown in this worktree" in refused_with(
+        result
+    )
+    assert not (worktree / "PWNED").exists()
 
 
 def test_a_base_this_worktree_does_not_know_is_refused(worktree: Path, work_dir: Path) -> None:

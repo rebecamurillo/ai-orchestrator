@@ -10,6 +10,7 @@ GitHub on through its `on_sleep` hook, so no test sleeps for real.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
@@ -37,6 +38,7 @@ STEP = pr_merge.HEAD_POLL_SECONDS
 REREADS = WAIT // STEP
 WAITING = "> waiting for GitHub to show pull request #40 at bbbbbbb, at most 120 s"
 NOT_OURS = f"the pull request head {FIRST} is not the commit this Run pushed ({OURS})"
+DOWN = GitHubError(status=502, message="Bad Gateway", exchange="GET → 502")
 
 
 def pull(head: str, *, state: str = "open", merged: bool = False) -> PullRequest:
@@ -59,6 +61,8 @@ def run(
     github: FakeGitHub,
     *moves: tuple[int, PullRequest],
     status: FakeRunStatus | None = None,
+    also_on_sleep: Callable[[FakeClock], None] | None = None,
+    clock_setup: Callable[[FakeClock], None] | None = None,
     **with_resolved: Any,
 ) -> tuple[StepContext, StepResult, FakeClock]:
     hooks = [GitHubMoves(github, after, becomes) for after, becomes in moves]
@@ -66,6 +70,8 @@ def run(
     def on_sleep() -> None:
         for hook in hooks:
             hook()
+        if also_on_sleep is not None:
+            also_on_sleep(clock)
 
     row = a_row(kind=pr_merge.KIND, with_resolved={"branch": BRANCH, **with_resolved})
     ctx = a_context(
@@ -74,6 +80,8 @@ def run(
         git=FakeGit(heads={WORKTREE: [OURS]}),
     )
     clock = FakeClock(on_sleep=on_sleep)
+    if clock_setup is not None:
+        clock_setup(clock)
     ctx = without(ctx, github=github, run_status=status or FakeRunStatus(), clock=clock)
     return ctx, PrMergeExecutor().execute(ctx), clock
 
@@ -175,18 +183,111 @@ def test_a_run_cancelled_during_the_wait_stops_it_and_merges_nothing() -> None:
     assert github.called("merge_pull") == []
 
 
-def test_an_unreadable_run_status_during_the_wait_parks_and_merges_nothing() -> None:
+def test_an_unreadable_github_answer_is_one_log_line_and_the_wait_goes_on() -> None:
+    """Review of #128 (2027-01-02): a 5xx, timeout or rate limit during the wait is an
+    unreadable poll, as in the checks wait, not the end of the row."""
+    github = github_at(FIRST, fail={"pulls": [None, DOWN]})
+
+    ctx, result, clock = run(github, (2, pull(OURS)))
+
+    assert result.status == "done", result.reason
+    assert github.called("merge_pull") == [("acme", "widgets", 40, OURS, "merge")]
+    assert open_reads(github) == 1 + 2
+    assert clock.slept[:2] == [STEP, STEP]
+    log = log_of(ctx)
+    start = log.index(WAITING)
+    assert log[start + 1 : start + 3] == ("poll unreadable (1/5): GET → 502", f"  #40 at {OURS}")
+
+
+def test_five_unreadable_github_answers_in_a_row_park_misconfigured_as_a_failed_lookup() -> None:
+    k = pr_checks.MAX_UNREADABLE
+    github = github_at(FIRST, fail={"pulls": [None, *([DOWN] * k)]})
+
+    ctx, result, clock = run(github)
+
+    assert parked(result, "misconfigured") == (
+        'finding the pull request fix/issue-128 → main: GitHub answered 502: "Bad Gateway"'
+    )
+    assert open_reads(github) == 1 + k
+    assert clock.slept == [STEP] * k
+    log = log_of(ctx)
+    assert [line for line in log if line.startswith("poll unreadable")] == [
+        f"poll unreadable ({n}/{k}): GET → 502" for n in range(1, k + 1)
+    ]
+    assert github.called("merge_pull") == []
+
+
+def test_a_readable_answer_between_unreadable_ones_resets_the_count() -> None:
+    k = pr_checks.MAX_UNREADABLE
+    github = github_at(
+        FIRST, fail={"pulls": [None, *([DOWN] * (k - 1)), None, *([DOWN] * (k - 1))]}
+    )
+
+    _, result, clock = run(github)
+
+    assert parked(result, "push_rejected") == NOT_OURS
+    assert clock.slept == [STEP] * REREADS
+
+
+def test_a_rate_limited_answer_counts_as_unreadable() -> None:
+    limited = GitHubError(status=403, message="rate", exchange="GET → 403", rate_limited=True)
+    github = github_at(FIRST, fail={"pulls": [None, limited]})
+
+    ctx, result, _ = run(github, (2, pull(OURS)))
+
+    assert result.status == "done", result.reason
+    assert "poll unreadable (1/5): GET → 403" in log_of(ctx)
+
+
+def test_an_unreadable_run_status_once_is_one_log_line_and_the_wait_goes_on() -> None:
+    down = RunStatusUnreadable("OperationalError")
+    status = FakeRunStatus([down, "running"])
+    github = github_at(FIRST)
+
+    ctx, result, _ = run(github, (2, pull(OURS)), status=status)
+
+    assert result.status == "done", result.reason
+    assert "poll unreadable (1/5): the Run's status could not be read: OperationalError" in (
+        log_of(ctx)
+    )
+
+
+def test_five_unreadable_run_statuses_in_a_row_park_misconfigured() -> None:
     status = FakeRunStatus([RunStatusUnreadable("OperationalError")])
     github = github_at(FIRST)
 
-    _, result, _ = run(github, status=status)
+    _, result, clock = run(github, status=status)
 
     assert parked(result, "misconfigured") == (
-        "the Run's status could not be read while waiting for the pull request's head "
-        "(OperationalError): nothing was merged"
+        "the Run's status could not be read for 5 polls in a row (OperationalError): "
+        "nothing was merged"
     )
+    assert clock.slept == [STEP] * pr_checks.MAX_UNREADABLE
     assert open_reads(github) == 1
     assert github.called("merge_pull") == []
+
+
+def test_a_clock_that_does_not_move_ends_the_wait_after_the_capped_number_of_sleeps() -> None:
+    def stuck(clock: FakeClock) -> None:
+        clock.advance = lambda seconds: clock.now()  # type: ignore[method-assign]
+
+    github = github_at(FIRST)
+
+    _, result, clock = run(github, clock_setup=stuck)
+
+    assert parked(result, "push_rejected") == NOT_OURS
+    assert clock.slept == [STEP] * REREADS
+    assert open_reads(github) == 1 + REREADS
+
+
+def test_a_clock_that_jumps_ends_the_wait_at_its_time_limit_before_the_count() -> None:
+    github = github_at(FIRST)
+
+    _, result, clock = run(github, also_on_sleep=lambda clock: clock.advance(WAIT / 2))
+
+    assert parked(result, "push_rejected") == NOT_OURS
+    assert clock.slept == [STEP, STEP]
+    assert open_reads(github) == 1 + 2
 
 
 def test_a_pull_request_merged_at_this_runs_commit_during_the_wait_is_already_merged() -> None:

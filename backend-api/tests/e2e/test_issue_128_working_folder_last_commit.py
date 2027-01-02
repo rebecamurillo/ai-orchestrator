@@ -80,16 +80,23 @@ TEMPLATE = (
     "    gate: deterministic\n"
     "  - id: remove-folder\n"
     "    run: >-\n"
-    "      f='work/issues/128'; while :; do case \"$f\" in */) f=${{f%/}};; *) break;; esac;\n"
-    '      done; case "/$f/" in *//*|*/./*|*/../*) echo "remove-folder: issue_folder is\n'
-    "      'work/issues/128', which is not a relative path of plain folder names; nothing\n"
-    '      removed" >&2; exit 1;; esac;\n'
-    "      git rev-parse --verify --quiet 'origin/{{{{base_branch}}}}^{{commit}}' >/dev/null\n"
-    '      || {{ echo "remove-folder: origin/{{{{base_branch}}}} is unknown in this worktree;\n'
-    '      nothing removed" >&2; exit 1; }};\n'
-    '      if git cat-file -e "origin/{{{{base_branch}}}}:$f" 2>/dev/null; then\n'
-    '      echo "remove-folder: work/issues/128 exists on {{{{base_branch}}}}; it is not the\n'
-    '      working folder of this Run, nothing removed" >&2; exit 1; fi;\n'
+    "      v='work/issues/128'; b='origin/{{{{base_branch}}}}'; f=$v;\n"
+    '      while :; do case "$f" in */) f=${{f%/}};; *) break;; esac; done;\n'
+    '      case "/$f/" in *//*|*/./*|*/../*|*/.git/*) printf \'remove-folder:\n'
+    '      issue_folder is "%s", which is not a relative path of plain folder names;\n'
+    '      nothing removed\\n\' "$v" >&2; exit 1;; esac;\n'
+    '      p=; rest=$f/; while [ -n "$rest" ]; do p=$p${{rest%%/*}}; rest=${{rest#*/}};\n'
+    '      if [ -L "$p" ]; then printf \'remove-folder: %s passes through a symbolic\n'
+    '      link; nothing removed\\n\' "$v" >&2; exit 1; fi; p=$p/; done;\n'
+    '      git rev-parse --verify --quiet "$b^{{commit}}" >/dev/null || {{ printf\n'
+    "      'remove-folder: %s is unknown in this worktree; nothing removed\\n' \"$b\" >&2;\n"
+    "      exit 1; }};\n"
+    '      if git cat-file -e "$b:$f" 2>/dev/null || git ls-tree -r --name-only "$b"\n'
+    '      | F=$f awk \'BEGIN {{ f = tolower(ENVIRON["F"]); n = length(f) }}\n'
+    '      {{ p = tolower($0); if (p == f || substr(p, 1, n + 1) == f "/")\n'
+    "      {{ found = 1; exit }} }} END {{ exit !found }}'; then\n"
+    "      printf 'remove-folder: %s exists on %s; it is not the working folder of this\n"
+    '      Run, nothing removed\\n\' "$v" "${{b#origin/}}" >&2; exit 1; fi;\n'
     '      rm -rf -- "$f"\n'
     "    timeout_min: 5\n"
     "    gate: deterministic\n"
