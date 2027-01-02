@@ -23,7 +23,7 @@ Nothing here asserts. `python -O` strips `assert`.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from functools import partial
+from functools import cache, partial
 from typing import Annotated
 
 from fastapi import Depends, Query, Request
@@ -80,6 +80,7 @@ from orchestrator.infrastructure.db import (
     open_writer_ports,
 )
 from orchestrator.infrastructure.db.environment import read_run_environment
+from orchestrator.infrastructure.db.project_values import project_log_values
 from orchestrator.infrastructure.db.repositories.run_records import SQLAlchemyRunRepositoryRecords
 from orchestrator.infrastructure.harness.registry import build_harnesses, build_terminal_env
 from orchestrator.infrastructure.notify import build_notifier
@@ -273,7 +274,10 @@ def run_view_ports(request: Request) -> Iterator[RunViewPorts]:
             gate_records=SQLAlchemyGateRecordRepository(uow.session),
             projects=SQLAlchemyProjectRepository(uow.session),
             repositories=SQLAlchemyRepositoryRepository(uow.session),
-            logs=RealLogReader(log_secrets(settings)),
+            logs=RealLogReader(
+                log_secrets(settings),
+                run_values=cache(project_log_values(session_factory, settings)),
+            ),
             clock=SystemClock(),
             tracer=build_tracer(settings),
             terminal=TerminalPorts(
