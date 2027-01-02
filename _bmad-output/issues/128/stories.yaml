@@ -1,0 +1,24 @@
+- id: "1"
+  title: "Issue templates remove the working folder in a last commit after the pull request opens"
+  description: >-
+    Both shipped issue templates (templates/issue-bugfix.yaml, templates/issue-improvement.yaml)
+    carry three new rows between `pr` and `merge` — `remove-folder` (run: rm -rf -- '{{issue_folder}}'),
+    `commit-removal` (git.commit, message "chore: remove the working folder of issue #{{issue}} (orchestrator)")
+    and `push-removal` (git.push of {{branch}}, retry {max: 1, sync_first: true}) — with no
+    other change to either file and no new input, so the pull request's final head has no
+    issue_folder while its earlier commits still do (R-1, R-3, R-4, reviewed on the diff).
+    No engine module changes. New tests pass: a deletion-only git.commit makes a commit over
+    the real git adapter (AC-1); over a test-owned fixture template driven through the real
+    executors with a file:// origin and the shared GitHub fake, the second push after pr.open
+    lands the new head (AC-2), pr.merge merges at the removal commit and parks push_rejected
+    with the existing reason when GitHub still reports the first push (AC-3), the pull
+    request body is PR.md and the removal runs after pr.open (AC-5), the commit before pr.open
+    holds the folder (AC-6), and manual mode ends with the pushed head free of the folder and
+    no merge call (AC-7); an e2e module with its own inline template shows, on the disposable
+    stack's origin, a branch head without the folder, the fixed removal message and a parent
+    that holds it (AC-4); a test-owned template with the three rows validates and plans with
+    no new input while the shipped-template smoke invariants stay green unchanged (AC-8).
+    guide/workflows/issues.md no longer says the folder is "committed with the change" and
+    states that it is removed in the fix branch's last commit before the merge (AC-9).
+    make lint, make test and make e2e pass.
+  size: M
