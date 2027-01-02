@@ -15,8 +15,9 @@ must survive a backend restart — AD-14's own standard for every scheduled swee
 
 **What this job does not write.** Not a Run status and not a row status: `signal_run` is the
 one writer of an Operator transition (AD-8), and this job's whole output is the
-`terminal_resume` signal it sends. The two writes it does make are the counter and the
-attempt's `end_sha`, neither of which is a status.
+`terminal_resume` signal it sends. The writes it does make are the counter and, at the
+threshold, the attempt's `end_sha` in the same locked commit (issue #172), neither of which is
+a status.
 
 **`end_sha`, and why the terminal is a path *through* AD-17 rather than around it.** The
 work the Operator did by hand is the parked attempt's work — it happened in that attempt's
@@ -47,6 +48,7 @@ from orchestrator.application.rules.signals import TERMINAL_RESUMED
 from orchestrator.application.steps.agent_tail import STORY_FILE_GLOB, route_contract_of
 from orchestrator.application.templates.agent_row import SPEC_FOLDER_KEY, STORY_ID_KEY
 from orchestrator.application.use_cases.signal_run import SignalPorts, signal_run
+from orchestrator.domain.entities.attempt import Attempt
 from orchestrator.domain.entities.run import Run
 from orchestrator.domain.entities.step_run import StepRun
 from orchestrator.domain.errors import DomainError
@@ -81,8 +83,8 @@ class TerminalPollPorts:
     """What one poll reads and writes through.
 
     One `SignalPorts` and no unit of work of its own: `signal_run` opens `writers.uow` for
-    itself, so this job opens and closes the same scope around each of its own two writes and
-    never holds one across the signal. A nested entry would orphan the outer session
+    itself, so this job opens and closes the same scope around its own write and never holds
+    one across the signal. A nested entry would orphan the outer session
     (`infrastructure/db/writers.py::SessionUnitOfWork`, and the fake refuses it outright).
     """
 
@@ -130,25 +132,28 @@ def _poll_one(ports: TerminalPollPorts, run: Run) -> bool:
         return False
     # spent, not kept: the flag is about to be cleared, and a later session on this Run has
     # to start counting from nothing rather than resume on its very first clean poll
-    if not _store(ports, run, 0):
-        return False
     assert park_row is not None  # a clean poll read the park row's own Story file
-    _record_end_sha(ports, run, park_row)
+    # read before the lock: no git I/O while the Run's row is held
+    if not _store(ports, run, 0, _closed_attempt(ports, run, park_row)):
+        return False
     signal_run(ports.signal, run.id, Signal(kind=TERMINAL_RESUME, payload={}))
     log.info("terminal poll resumed", run_id=str(run.id), path=park_row.path)
     return True
 
 
-def _store(ports: TerminalPollPorts, run: Run, count: int) -> bool:
-    """Write the counter over the locked row. False when that row is no longer polled."""
+def _store(ports: TerminalPollPorts, run: Run, count: int, attempt: Attempt | None = None) -> bool:
+    """Write the counter, and `attempt` when given, over the locked row, in one commit. False
+    when that row is no longer polled, and then nothing is written."""
     writers = ports.signal.writers
     with writers.uow:
-        # the fire's copy may predate a `cancel` or a `terminal_release`: write only the
-        # counter, over the row read under its lock, and only while it is still polled
+        # the fire's copy may predate a `cancel` or a `terminal_release`: write only over the
+        # row read under its lock, and only while it is still polled
         current = writers.runs.get_for_update(run.id)
         if current is None or current.status != "needs_you" or not current.terminal_session:
             return False
         writers.runs.update(current.model_copy(update={"terminal_clean_polls": count}))
+        if attempt is not None:
+            writers.attempts.update(attempt)
         writers.uow.commit()
         return True
 
@@ -194,20 +199,19 @@ def _story_is_done(workspace: Workspace, park_row: StepRun) -> bool:
     return parsed is not None and parsed.status in route_contract_of(resolved).success
 
 
-def _record_end_sha(ports: TerminalPollPorts, run: Run, park_row: StepRun) -> None:
-    """Close the parked attempt's own diff range at what the worktree now holds (AD-17).
+def _closed_attempt(ports: TerminalPollPorts, run: Run, park_row: StepRun) -> Attempt | None:
+    """The parked attempt with its diff range closed at what the worktree now holds (AD-17),
+    or `None` when there is nothing to write.
 
-    Silent when the row has no attempt or git reports no HEAD: neither is reachable from a
+    `None` when the row has no attempt or git reports no HEAD: neither is reachable from a
     park this poll can reach — a `blocked` park is written by a dispatch that ran — and
-    neither is worth failing a resume over if it ever became so.
+    neither is worth failing a resume over if it ever became so. `None` too when `end_sha`
+    already is HEAD.
     """
-    writers = ports.signal.writers
-    attempt = writers.attempts.get_latest_agent(park_row.id)
+    attempt = ports.signal.writers.attempts.get_latest_agent(park_row.id)
     if attempt is None or run.worktree_path is None:
-        return
+        return None
     head = ports.git.head_sha(Path(run.worktree_path))
     if head is None or head == attempt.end_sha:
-        return
-    with writers.uow:
-        writers.attempts.update(attempt.model_copy(update={"end_sha": head}))
-        writers.uow.commit()
+        return None
+    return attempt.model_copy(update={"end_sha": head})
