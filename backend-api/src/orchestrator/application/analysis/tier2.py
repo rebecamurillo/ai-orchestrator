@@ -8,7 +8,8 @@ recorded with its output and the signals it feeds read `not run`, never a retry.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+import json
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import UUID
@@ -39,6 +40,7 @@ from orchestrator.domain.ports.git import Git, GitError
 from orchestrator.domain.ports.git_analysis import NameStatus
 from orchestrator.domain.ports.process import Outcome, ProcessRunner
 from orchestrator.domain.ports.workspace import Workspace, WorkspaceError
+from orchestrator.domain.redaction import redact_all, redaction_forms
 
 LINT = "code.linter_warnings_new"
 TYPECHECK = "code.typecheck_errors_new"
@@ -122,13 +124,14 @@ def _run_command(ctx: _Context, side: _Side, kind: str, command: str) -> Outcome
     # never allowed to fail the whole analysis.
     text = ctx.scratch_root.read_lenient(f"{ctx.relative}.tier2-logs/{log}") or ""
     side.logs[kind] = text
+    redacted = redact_all(text, redaction_forms(ctx.ports.project_env.values()))
     ctx.artifacts.append(
         AnalysisArtifact(
             id=ctx.new_id(),
             analysis_id=ctx.prepared.analysis.id,
             tool=f"tier2:{side.name}:{kind}",
             media_type="text/plain",
-            body=text[-OUTPUT_TAIL_CHARS:].encode(),
+            body=redacted[-OUTPUT_TAIL_CHARS:].encode(),
         )
     )
     return outcome
@@ -223,6 +226,21 @@ def _cases(ctx: _Context, side: _Side) -> list[Case] | str:
         return not_run(f"report unreadable: {path}")
 
 
+def _redacted_listing(body: bytes, values: Iterable[str]) -> bytes:
+    """The `fail_to_pass` listing with the Project's values removed from the repository's own
+    text (AD-34, issue #157). Redacted per field rather than on the JSON text, so a short value
+    cannot rewrite a key or the `outcome` word this module writes itself."""
+    values = redaction_forms(values)
+    rows = [
+        {
+            key: redact_all(value, values) if key != "outcome" and isinstance(value, str) else value
+            for key, value in row.items()
+        }
+        for row in json.loads(body)
+    ]
+    return json.dumps(rows).encode()
+
+
 def _fail_to_pass(ctx: _Context, f2p: _Side, new: Sequence[Case]) -> Tier2Result:
     if (word := _failure("test_report", f2p)) is not None:
         return Tier2Result(words={FAIL_TO_PASS: word})
@@ -235,7 +253,7 @@ def _fail_to_pass(ctx: _Context, f2p: _Side, new: Sequence[Case]) -> Tier2Result
         analysis_id=ctx.prepared.analysis.id,
         tool="fail_to_pass",
         media_type="application/json",
-        body=body,
+        body=_redacted_listing(body, ctx.ports.project_env.values()),
     )
     return Tier2Result(counts, artifacts=(artifact,))
 
