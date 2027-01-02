@@ -18,8 +18,8 @@ spend for the fake harness. That case is pinned in
 `tests/unit/test_run_gate_spend_router.py`. AC-7 (web-client tsc and vitest) is a unit gate.
 
 Needs `ORCH_TEST_MODE=1` on the stack (`docker-compose.e2e.yml` sets it, `make e2e` uses it).
-Each Run is cancelled at the end so it holds neither a global slot nor its Repository's
-partition (AD-12).
+The first Run is cancelled before the second starts, and the second at the end, so the module
+holds one global slot at a time and leaves none held (AD-12).
 """
 
 from __future__ import annotations
@@ -169,28 +169,45 @@ def reason_figure(reason: str) -> Decimal:
 
 
 @pytest.fixture(scope="module")
-def over_budget(
-    api: httpx.Client, gates: GatesFixture, test_mode: None
-) -> Iterator[dict[str, Any]]:
-    """A Run parked `budget` after one dispatch, with every read of it at the park."""
+def over_budget(api: httpx.Client, gates: GatesFixture, test_mode: None) -> dict[str, Any]:
+    """A Run parked `budget` after one dispatch: every read of it at the park, then the
+    answer to a `budget_raise`.
+
+    The Run is cancelled, and seen cancelled, before this fixture yields. A parked Run holds
+    one of `MAX_ACTIVE_RUNS`'s slots (AD-12), and `spent_nothing` starts a second Run: held
+    together they left the second one queued in CI, so this module holds one slot at a time.
+    """
     project_id, run_id, _ = start_run(api, gates, OVER_BUDGET, {})
     try:
         detail = wait_for_budget_park(api, run_id)
-        yield {
-            "id": run_id,
-            "reason": detail["alert"]["reason"],
-            "reads": reads_of(api, project_id, run_id),
-        }
+        reads = reads_of(api, project_id, run_id)
+        raised = api.post(
+            f"{RUNS}/{run_id}/signals",
+            json={"kind": "budget_raise", "payload": {"budget_usd": RAISED_BUDGET}},
+        )
     finally:
         api.post(f"{RUNS}/{run_id}/signals", json={"kind": "cancel"})
+    poll_until(
+        api,
+        run_id,
+        lambda detail: detail["run"]["status"] == "cancelled",
+        "the cancelled Run giving its slot back",
+    )
+    return {
+        "id": run_id,
+        "reason": detail["alert"]["reason"],
+        "reads": reads,
+        "raised": raised,
+    }
 
 
 @pytest.fixture(scope="module")
 def spent_nothing(
-    api: httpx.Client, gates: GatesFixture, test_mode: None
+    api: httpx.Client, gates: GatesFixture, test_mode: None, over_budget: dict[str, Any]
 ) -> Iterator[dict[str, Any]]:
     """A Run parked `budget` before any dispatch. Its body also sends `gate_spend_usd`,
-    which no request schema declares (R-3)."""
+    which no request schema declares (R-3). It asks for `over_budget` only so that Run is
+    cancelled before this one starts."""
     project_id, run_id, created = start_run(api, gates, SUB_CENT_BUDGET, {"gate_spend_usd": "99"})
     try:
         wait_for_budget_park(api, run_id)
@@ -239,14 +256,12 @@ def test_ac3_the_signals_read_of_a_budget_park_carries_the_figure_in_the_reason(
 
 
 def test_ac3_the_budget_raise_response_carries_the_figure_in_the_reason(
-    api: httpx.Client, over_budget: dict[str, Any]
+    over_budget: dict[str, Any],
 ) -> None:
     """AC-3 (R-1): the Run a `POST /runs/{id}/signals` returns carries it too. The raise
-    changes the budget, not the spend, so the figure is still the one the park named."""
-    response = api.post(
-        f"{RUNS}/{over_budget['id']}/signals",
-        json={"kind": "budget_raise", "payload": {"budget_usd": RAISED_BUDGET}},
-    )
+    changes the budget, not the spend, so the figure is still the one the park named. The
+    fixture sent the raise, while the Run was still parked."""
+    response = over_budget["raised"]
     assert response.status_code == HTTP_OK, response.text
     body = response.json()
 
