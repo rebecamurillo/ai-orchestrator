@@ -122,7 +122,7 @@ def lines_of(ctx: StepContext) -> tuple[str, ...]:
 
 
 def diverged_lines(ctx: StepContext) -> list[str]:
-    return [line for line in lines_of(ctx) if line.startswith("diverged:")]
+    return [line for line in lines_of(ctx) if "diverged" in line]
 
 
 def test_a_merge_on_a_diverged_branch_logs_one_diverged_line_and_stays_done(

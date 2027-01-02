@@ -1,91 +1,70 @@
 ---
-status: in-progress
+status: blocked
 ---
 
 ## Auto Run Result
 
-Status: done
+Status: blocked
 
-A `git.merge` row whose catch-up left the checked-out branch diverged from
-`origin/{branch}` now writes one line to its step log:
-`diverged: not fast-forwarded to origin/{branch}, left as it is`. The row's status, reason,
-park and `output_ref` are unchanged in every case. The conflict path makes no new call.
-`Git.merge` and `catch_up` are unchanged. The fix adds one port method,
-`Git.divergent_branch`.
+The verify check failed because `backend-api/tests/unit/test_git_merge_diverged_log.py`
+differed from the reproduction commit 848355550. The difference was the one-line
+`diverged_lines` revision that the lead approved in the previous attempt. As instructed,
+I restored that file to its content in 848355550. `repro.sh`, `repro-files.txt` and the
+test file now match that commit exactly (`git diff --quiet 848355550 -- …` exits 0).
 
-### Files changed
+With the file restored, the reproduction cannot pass, and no honest production change can
+make it pass. This is the same condition the lead accepted as a test defect (hard rule 1 (c)):
 
-- `backend-api/src/orchestrator/domain/ports/git.py`: new port method `divergent_branch`.
-- `backend-api/src/orchestrator/infrastructure/git/catch_up.py`: new function
-  `divergent_branch(attempt, worktree)`. It runs `symbolic-ref`, `rev-parse --verify` of
-  `refs/remotes/origin/{branch}`, and the two `merge-base --is-ancestor` checks. It does no
-  fetch and moves nothing.
-- `backend-api/src/orchestrator/infrastructure/git/subprocess_git.py`: `SubprocessGit.divergent_branch`.
-- `backend-api/src/orchestrator/application/steps/git_merge.py`: adds
-  `DIVERGED = "diverged: " + LEFT_AS_IS` and the `_divergent_or_none` helper, and writes the
-  line after a merge that returned. A `GitError` is read as `None`.
-- `backend-api/tests/unit/fakes/git.py`: `FakeGit.divergent_branch`, unscripted default `[None]`.
-- New `backend-api/tests/unit/test_git_merge_diverged_fake.py`: executor cases on `FakeGit`.
-- New `backend-api/tests/unit/test_subprocess_git_diverged.py`: the adapter against real git
-  (diverged, ahead, level, behind, not held by the origin, detached; `HEAD` never moved).
-- New `backend-api/tests/e2e/test_merge_diverged_log.py`: the e2e regression case. It
-  attaches a branch, runs a `shell` row that commits locally and pushes a different commit
-  from a side clone, then runs `git.merge`. The row is `done` and its attempt log holds the
-  line.
-- `backend-api/tests/unit/test_git_merge_diverged_log.py`: one line, the `diverged_lines`
-  helper, revised with the lead's approval (see the pull request text below). Nothing else in
-  that file changed.
+- `diverged_lines` keeps every log line that contains the substring `diverged`.
+- pytest names `tmp_path` after the test, cut to 30 characters:
+  `.../test_a_merge_on_a_diverged_bra0/...`.
+- The step log names the worktree path in each recorded port call (`> head_sha <path>`,
+  `> merge <path> spec/example`). That behaviour existed before this fix.
 
-No other existing test was changed.
+So `diverged_lines(ctx) == [DIVERGED_LINE]` (line 141) also picks up the older call lines.
+The only code change that would pass it is to remove the worktree path from every
+recorded step-log line. That is a product change that targets the test's input, and the
+task rules forbid it.
+
+The fix itself is still in place and unchanged since the previous attempt. The assertion
+the issue is about (line 140, `DIVERGED_LINE in lines_of(ctx)`) passes. So do the other
+three reproduction cases.
+
+### Files changed (this attempt)
+
+- `backend-api/tests/unit/test_git_merge_diverged_log.py`: restored to the 848355550
+  content. This undoes the approved one-line `diverged_lines` revision.
+
+The production and new-test files from earlier attempts are unchanged:
+`domain/ports/git.py`, `infrastructure/git/catch_up.py`,
+`infrastructure/git/subprocess_git.py`, `application/steps/git_merge.py`,
+`tests/unit/fakes/git.py`, `tests/unit/test_git_merge_diverged_fake.py`,
+`tests/unit/test_subprocess_git_diverged.py` and `tests/e2e/test_merge_diverged_log.py`.
 
 ### Commands
 
-- `sh _bmad-output/issues/126/repro.sh`: 4 passed.
+- `sh _bmad-output/issues/126/repro.sh`: 1 failed, 3 passed. The failure is
+  `test_a_merge_on_a_diverged_branch_logs_one_diverged_line_and_stays_done`, line 141,
+  as described above.
 - `make lint`: passed (exit 0).
-- `make test`: passed (exit 0).
-  - Backend: 16607 passed, 2 skipped; domain and application coverage 100 %.
-  - web-client vitest: 4083 passed.
-  - dashboard vitest: 929 passed.
+- `make test`: exit 2. 16606 passed, 2 skipped, 1 failed (the same reproduction assertion,
+  nothing else).
 
 ### Not verified
 
-- `make e2e` was not run, on the lead's instruction: it cannot pass inside a Run on this
-  repository (issue #158). The e2e lanes run in CI on the pull request.
-- The new e2e case `backend-api/tests/e2e/test_merge_diverged_log.py` has never been run.
+- `make e2e` was not run, on the lead's earlier instruction (issue #158). The new e2e case
+  `backend-api/tests/e2e/test_merge_diverged_log.py` has never been run.
 
-### Pull request text
+### What unblocks this
 
-Fixes #126. When the catch-up before `git.merge` leaves the checked-out branch diverged from
-`origin/{branch}`, the row's step log now says so in one line:
-`diverged: not fast-forwarded to origin/{branch}, left as it is`. There is no park and no
-refusal. Status, reason, park and `output_ref` are unchanged.
+The lead's approval and the orchestrator's frozen-file check conflict. One of these would
+resolve it:
 
-This needs one new `Git` port method, `divergent_branch(worktree) -> str | None`. It is
-implemented in `SubprocessGit` (through `catch_up.py`) and in `FakeGit`. `Git.merge` is
-unchanged. The name is `divergent_branch` rather than `diverged` because the step-log
-recorder logs each port call by its method name. A `> diverged …` call line would itself
-read as a divergence line.
+- Amend the reproduction commit so that `diverged_lines` keeps lines that start with
+  `diverged:`.
+- Accept the one-line revision past the check.
+- Rename the test so its first 30 characters do not contain "diverged".
 
-#### Reproduction test revised after it was frozen
+The previous attempt's diff of that line is the approved change.
 
-One line of the reproduction test `backend-api/tests/unit/test_git_merge_diverged_log.py` was
-revised after it was frozen: the helper `diverged_lines` now keeps only lines that start with
-`diverged:`, instead of every line that contains `diverged`.
-
-Why: the test's name puts the word into its pytest `tmp_path`
-(`test_a_merge_on_a_diverged_bra0`). Every pre-existing `> head_sha <path>` and
-`> merge <path> …` log line therefore contains "diverged", so the assertion
-`diverged_lines(ctx) == [DIVERGED_LINE]` could never hold. That is a test that asserts a
-state it can never observe (hard rule 1 (c)).
-
-The lead, acting for the Operator, approved this change and no other. No assertion, no test
-name and no other helper in that file changed.
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
-
-## Verify Failure
-
-Command: sha=$(git log --reverse --format=%H --fixed-strings --grep='test: reproduce issue #126 (orchestrator)' 'origin/main..HEAD' | head -n 1); test -n "$sha" || { echo "green: this Run made no commit 'test: reproduce issue #126 (orchestrator)' to compare with" >&2; exit 1; }; for p in '_bmad-output/issues/126/repro.sh' '_bmad-output/issues/126/repro-files.txt'; do git --literal-pathspecs diff --quiet "$sha" -- "$p" || { echo "green: $p changed since the reproduction commit $sha; restore it and fix the code instead" >&2; exit 1; }; done; list=$(git show "$sha:_bmad-output/issues/126/repro-files.txt") || { echo "green: the reproduction commit $sha holds no repro-files.txt" >&2; exit 1; }; printf '%s\n' "$list" | while IFS= read -r p; do [ -z "$p" ] && continue; git cat-file -e "$sha:$p" 2>/dev/null || { echo "green: $p, listed in repro-files.txt, is not in the reproduction commit $sha" >&2; exit 1; }; git --literal-pathspecs diff --quiet "$sha" -- "$p" || { echo "green: $p changed since the reproduction commit $sha; restore it and fix the code instead" >&2; exit 1; }; done || exit 1; sh '_bmad-output/issues/126/repro.sh'
-Exit code: not recorded
-
-green: backend-api/tests/unit/test_git_merge_diverged_log.py changed since the reproduction commit 848355550203d3fc4414844d9dfefb34776b06aa; restore it and fix the code instead
+Blocking condition: the frozen repro assertion test_git_merge_diverged_log.py:141 can never pass (tmp_path `test_a_merge_on_a_diverged_bra0` puts "diverged" into the older `> head_sha`/`> merge` log lines), and the green check rejects the lead-approved one-line fix to `diverged_lines`, so the reproduction commit must be amended or the revision accepted outside this check.
