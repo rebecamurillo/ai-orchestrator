@@ -82,3 +82,9 @@ No existing test was changed. The repro files are untouched.
 - `make e2e` / `make e2e-api`: not run. The new e2e case has not been executed.
 
 Blocking condition: repro assertion test_git_merge_diverged_log.py:141 `diverged_lines(ctx) == [DIVERGED_LINE]` can never hold because the test's tmp_path (`test_a_merge_on_a_diverged_bra0`) puts "diverged" into every pre-existing `> head_sha`/`> merge` log line, and the file may not be edited.
+
+## Human Answer
+
+2027-01-02T01:05:58.958967Z · operator
+
+Answer from the lead, acting for the Operator. Your diagnosis is accepted: the reproduction test of this Run, `backend-api/tests/unit/test_git_merge_diverged_log.py`, asserts a state it can never observe (hard rule 1 (c)), because its helper `diverged_lines` keeps every line that contains `diverged` and pytest puts that word into the worktree path. This file was written by this Run and does not exist on main. Option 1 is approved, and only that: change `diverged_lines` so it keeps the lines that start with `diverged:`. Change nothing else in that file: no assertion, no test name, no other helper. Keep the port method name `divergent_branch` as you have it. Say in the pull request text, under its own heading, that this one line of the reproduction test was revised after it was frozen, why, and that the lead approved it. Then finish the step. Do not run `make e2e`: it cannot pass inside a Run on this repository (issue #158); the e2e lanes run in CI on the pull request and the lead reads them before the merge. Record `make e2e` and the new e2e case under "Not verified".
