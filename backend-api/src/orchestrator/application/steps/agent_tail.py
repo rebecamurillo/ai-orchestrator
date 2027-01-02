@@ -196,7 +196,9 @@ def _route(ctx: StepContext, result: HarnessResult) -> tuple[StepResult, str | N
     routed = gate_verdict.routed_with_verdict(
         routed, ctx.row, path, require_workspace(ctx, ctx.cwd).read
     )
-    return routed, story.blocking_condition if story is not None else None
+    condition = story.blocking_condition if story is not None else None
+    values = agent_failure.project_values(ctx)
+    return agent_failure.redacted(routed, values), agent_failure.redact_text(condition, values)
 
 
 def record_facts(ctx: StepContext, attempt: Attempt) -> None:

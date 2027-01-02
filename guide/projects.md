@@ -136,5 +136,13 @@ only) → `update_project` (set variables) → `preflight_run` → `create_run`.
   and the analysis output. The match is on the value's text, also in its JSON-escaped form.
   So a very short value (`1`, `true`, `test`) hides every place that text appears: keep
   short settings that are not secret out of project variables when that gets in the way.
-- The redaction uses the project's current values. A value you changed or removed is no
-  longer hidden in the logs of older Runs. The log file on disk is not redacted.
+- For logs, the redaction uses the project's current values. A value you changed or removed
+  is no longer hidden in the logs of older Runs. The log file on disk is not redacted.
+- Three other texts are redacted once, when they are stored, with the values the project
+  holds at that moment: the reason of a stop that an agent or the senior reviewer wrote, a
+  session reply, and the files and commands in a step's activity. A value added later is not
+  hidden in what is already stored, and a value changed or removed stays `***` there. Text
+  stored before this version is not redacted.
+- A short value changes what a Run's metrics read: with `test` as a value, the path
+  `tests/test_api.py` is stored as `***s/***_api.py`, and a metric that classes files by
+  their path no longer sees a test file.
