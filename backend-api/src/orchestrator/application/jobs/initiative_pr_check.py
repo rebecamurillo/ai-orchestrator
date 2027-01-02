@@ -48,18 +48,24 @@ def run_initiative_pr_check(ports: InitiativePrCheckPorts) -> tuple[UUID, ...]:
     """The ids of the initiatives marked merged by this pass."""
     with ports.uow:
         candidates = [
-            (initiative.id, keys)
+            (initiative.id, keys, contained_allowed)
             for initiative in ports.initiatives.list()
-            if initiative.is_open and (keys := _build_keys(ports, initiative))
+            if initiative.is_open
+            for keys, contained_allowed in [_build_keys(ports, initiative)]
+            if keys
         ]
     return tuple(
         initiative_id
-        for initiative_id, keys in candidates
-        if _all_merged(ports, initiative_id, keys) and _mark_merged(ports, initiative_id)
+        for initiative_id, keys, contained_allowed in candidates
+        if _all_merged(ports, initiative_id, keys, contained_allowed)
+        and _mark_merged(ports, initiative_id)
     )
 
 
-def _build_keys(ports: InitiativePrCheckPorts, initiative: Initiative) -> list[PullRequestKey]:
+def _build_keys(
+    ports: InitiativePrCheckPorts, initiative: Initiative
+) -> tuple[list[PullRequestKey], bool]:
+    """The pull-request keys of the latest build, and whether the `contained` fallback may run."""
     index = build_index(initiative)
     every = ports.runs.list_for_initiative(initiative.id)
     runs = [run for run in every if index is not None and run.initiative_position == index]
@@ -68,12 +74,13 @@ def _build_keys(ports: InitiativePrCheckPorts, initiative: Initiative) -> list[P
     # Only the initiative's latest Run is read (epic 7 SPEC "The status table, read"): a done
     # build of an earlier round, with a reopened round after it, is not checked.
     if latest is None or newest is None or newest.id != latest.id or latest.status != "done":
-        return []
-    if _pushed_no_commit(ports, latest.id):
-        # A branch pushed at the base tip compares `identical` the day it is pushed: GitHub
-        # cannot tell it from a landed one (issue 111, decision 2027-01-01).
+        return [], True
+    contained_allowed = not _pushed_no_commit(ports, latest.id)
+    if not contained_allowed:
+        # A branch pushed at the base tip compares `identical` the day it is pushed: `contained`
+        # cannot tell it from a landed one. A merged pull request still counts (issue 111,
+        # decision 2027-01-01).
         log.info("initiative_pr_check", reason=NO_COMMIT, initiative_id=str(initiative.id))
-        return []
     keys: list[PullRequestKey] = []
     for url in latest.compare_urls:
         found = COMPARE_URL_PATTERN.match(url)
@@ -86,7 +93,7 @@ def _build_keys(ports: InitiativePrCheckPorts, initiative: Initiative) -> list[P
             )
             continue
         keys.append((found["owner"], found["repo"], found["base"], found["branch"]))
-    return keys
+    return keys, contained_allowed
 
 
 def _pushed_no_commit(ports: InitiativePrCheckPorts, run_id: UUID) -> bool:
@@ -99,18 +106,23 @@ def _pushed_no_commit(ports: InitiativePrCheckPorts, run_id: UUID) -> bool:
 
 
 def _all_merged(
-    ports: InitiativePrCheckPorts, initiative_id: UUID, keys: list[PullRequestKey]
+    ports: InitiativePrCheckPorts,
+    initiative_id: UUID,
+    keys: list[PullRequestKey],
+    contained_allowed: bool,
 ) -> bool:
-    answers = [_landed(ports, key) for key in keys]
+    answers = [_landed(ports, key, contained_allowed) for key in keys]
     if None in answers:
         log.warning("initiative_pr_check", reason=UNREADABLE, initiative_id=str(initiative_id))
     return all(answer is True for answer in answers)
 
 
-def _landed(ports: InitiativePrCheckPorts, key: PullRequestKey) -> bool | None:
+def _landed(
+    ports: InitiativePrCheckPorts, key: PullRequestKey, contained_allowed: bool
+) -> bool | None:
     owner, repo, base, branch = key
     merged = ports.pull_requests.merged(owner, repo, branch)
-    if merged is not False:
+    if merged is not False or not contained_allowed:
         return merged
     # A branch landed without a pull request has none to find: its head sits in the base.
     return ports.pull_requests.contained(owner, repo, base, branch)

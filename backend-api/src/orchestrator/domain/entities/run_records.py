@@ -1,7 +1,10 @@
 """What a Run recorded about each repository it touched and each commit the orchestrator made.
 
-Side records (AGENTS.md "Data capture"): no status, route, retry or park reads them. Only
-`head_pushed` and `head_local_at_end` are ever updated; nothing is deleted.
+Side records (AGENTS.md "Data capture"): no status, route, retry or park reads them, with one
+exception: the `initiative_pr_check` job reads a build Run's `base_tip` and `head_pushed` to
+know that it pushed no commit. That reading only skips the `contained` fallback, so it can hold
+back a merged mark and never sets one (issue #111). Only `head_pushed` and `head_local_at_end`
+are ever updated; nothing is deleted.
 """
 
 from __future__ import annotations

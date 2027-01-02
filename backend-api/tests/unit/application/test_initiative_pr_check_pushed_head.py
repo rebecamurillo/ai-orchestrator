@@ -32,17 +32,14 @@ def ports_for(
     pull_requests: FakePullRequests,
     records: FakeRunRepositoryRecords | None,
 ) -> InitiativePrCheckPorts:
-    ports = InitiativePrCheckPorts(
+    return InitiativePrCheckPorts(
         uow=world.uow,
         initiatives=world.initiatives,
         runs=world.runs,
         pull_requests=pull_requests,
         clock=FakeClock(),
+        records=records,
     )
-    # Set after construction so the pass itself, not the constructor, decides the outcome
-    # while the field does not exist yet.
-    object.__setattr__(ports, "records", records)
-    return ports
 
 
 def done_build(world: TransitionWorld) -> Run:
@@ -80,11 +77,27 @@ def test_a_build_that_pushed_the_base_tip_unchanged_is_not_marked_merged() -> No
     records = records_with(run, base_tip="abc", head_pushed="abc")
     pull_requests = FakePullRequests(contained={CONTAINED: True})
 
-    with capture_logs():
+    with capture_logs() as events:
         marked = run_initiative_pr_check(ports_for(world, pull_requests, records))
 
     assert marked == ()
     assert stored(world).pr_merged_at is None
+    assert pull_requests.calls == [("o", "a", "feat/example")]
+    assert pull_requests.contained_calls == []
+    assert [event["reason"] for event in events] == ["build pushed no commit"]
+
+
+def test_a_build_that_pushed_no_commit_is_marked_merged_when_a_pull_request_merged() -> None:
+    world = TransitionWorld()
+    run = done_build(world)
+    records = records_with(run, base_tip="abc", head_pushed="abc")
+    pull_requests = FakePullRequests(answers={("o", "a", "feat/example"): True})
+
+    assert run_initiative_pr_check(ports_for(world, pull_requests, records)) == (
+        world.initiative_row.id,
+    )
+    assert stored(world).pr_merged_at is not None
+    assert pull_requests.contained_calls == []
 
 
 def test_a_build_that_pushed_its_own_commit_is_marked_merged_once_contained() -> None:
