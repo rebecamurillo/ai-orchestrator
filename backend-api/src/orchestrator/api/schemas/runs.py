@@ -25,6 +25,7 @@ from orchestrator.api.schemas.common import (
     UtcTimestamp,
     drop_default,
 )
+from orchestrator.application.rules import budget
 from orchestrator.application.rules.signals import run_admitted_signals
 from orchestrator.application.templates.plan_model import PlanError
 from orchestrator.application.use_cases.create_run import CreateRunRequest, CreateRunResult
@@ -125,6 +126,11 @@ class RunSummaryOut(RunStateOut):
     branch: str
     budget_usd: MoneyStr | None
     spend_usd: MoneyStr
+    gate_spend_usd: MoneyStr = Field(
+        default=Decimal("0"),
+        description="The spend the budget check compares against budget_usd.",
+        json_schema_extra=drop_default,
+    )
     plan_ref: str | None
     created_at: UtcTimestamp
     #: What the Operator can send this Run right now (SPEC CAP-9, PRD §4.6). `[cancel]`
@@ -158,6 +164,7 @@ class RunSummaryOut(RunStateOut):
             branch=str(run.inputs.get("base_branch", "")),
             budget_usd=run.budget_usd,
             spend_usd=run.spend_usd,
+            gate_spend_usd=budget.figure(run),
             plan_ref=run.plan_ref,
             created_at=run.created_at,
             park_seq=run.park_seq,
