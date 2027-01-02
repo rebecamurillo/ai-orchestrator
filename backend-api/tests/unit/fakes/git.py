@@ -117,6 +117,7 @@ class FakeGit(FakeAnalysisGit):
         sync: list[Any] | None = None,
         merge: list[Any] | None = None,
         merge_in_progress: list[Any] | None = None,
+        divergent_branch: list[Any] | None = None,
         commit_blocker: list[Any] | None = None,
         status: list[Any] | None = None,
         status_ignoring_submodules: list[Any] | None = None,
@@ -170,6 +171,8 @@ class FakeGit(FakeAnalysisGit):
             # is the answer that changes no branch (`already merged`, S4).
             "merge": merge if merge is not None else [None],
             "merge_in_progress": merge_in_progress or [False],
+            # `None`: a branch ahead of, level with or behind its origin head (#126)
+            "divergent_branch": divergent_branch or [None],
             # `None`: a worktree on its branch with no rebase stopped, where a commit moves the
             # branch — the state a test that never mentions it stands in (#142).
             "commit_blocker": commit_blocker or [None],
@@ -257,6 +260,10 @@ class FakeGit(FakeAnalysisGit):
 
     def merge(self, worktree: Path, branch: str) -> str | NoUpstream | None:
         answer: str | NoUpstream | None = self._answer("merge", (worktree, branch))
+        return answer
+
+    def divergent_branch(self, worktree: Path) -> str | None:
+        answer: str | None = self._answer("divergent_branch", (worktree,))
         return answer
 
     def merge_in_progress(self, worktree: Path) -> bool:
