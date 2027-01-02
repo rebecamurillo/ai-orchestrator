@@ -7,9 +7,13 @@ the real git adapter on a worktree of a bare `file://` origin under `tmp_path`, 
 process runner, the real workspace, and the shared `FakeGitHub`. It never reads a shipped
 `templates/*.yaml` (hard rule 6).
 
-GitHub moves an open pull request's head when its branch is pushed; the fake does not, so the
-test sets the fake's head after `push-removal` — to the removal commit, or, for the stop
-where GitHub still reports the old head, not at all.
+GitHub moves an open pull request's head a moment after its branch is pushed; the fake does
+not, so the test sets the fake's head after `push-removal` to the removal commit, or during
+`merge`'s bounded wait for it (the clock's `on_sleep` hook), or never, for the stop where
+GitHub still reports the old head at the end of that wait.
+
+`remove-folder` refuses a path the base branch holds (review of #128, 2027-01-02): the
+fixture's row carries the same guard as the issue templates' row, run by the real shell.
 """
 
 from __future__ import annotations
@@ -63,6 +67,7 @@ inputs:
   base_branch: { type: string,     required: true }
   branch:      { type: string,     required: true }
   issue:       { type: number,     required: true }
+  issue_folder: { type: path,      required: true }
   merge:       { type: enum, values: [auto, manual], default: auto }
 steps:
   - id: checkout
@@ -99,7 +104,18 @@ steps:
     gate: deterministic
   - id: remove-folder
     role: deterministic
-    run: "rm -rf -- 'notes'"
+    run: >-
+      f='{{issue_folder}}'; while :; do case "$f" in */) f=${f%/};; *) break;; esac; done;
+      case "/$f/" in *//*|*/./*|*/../*) echo "remove-folder: issue_folder is
+      '{{issue_folder}}', which is not a relative path of plain folder names; nothing removed"
+      >&2; exit 1;; esac;
+      git rev-parse --verify --quiet 'origin/{{base_branch}}^{commit}' >/dev/null
+      || { echo "remove-folder: origin/{{base_branch}} is unknown in this worktree; nothing
+      removed" >&2; exit 1; };
+      if git cat-file -e "origin/{{base_branch}}:$f" 2>/dev/null; then echo "remove-folder:
+      {{issue_folder}} exists on {{base_branch}}; it is not the working folder of this Run,
+      nothing removed" >&2; exit 1; fi;
+      rm -rf -- "$f"
     timeout_min: 5
     gate: deterministic
   - id: commit-removal
@@ -158,7 +174,9 @@ def planned_rows(merge: str) -> list[StepRun]:
     assert result.template is not None
     plan = plan_run(
         ResolvedTree(root=result.template, callees=()),
-        plan_fixtures.inputs(values={"branch": BRANCH, "issue": ISSUE, "merge": merge}),
+        plan_fixtures.inputs(
+            values={"branch": BRANCH, "issue": ISSUE, "issue_folder": FOLDER, "merge": merge}
+        ),
         git=plan_fixtures.repo_init_git(),
         base_dir=plan_fixtures.BASE,
         bmad_version=plan_fixtures.BMAD_VERSION,
@@ -189,9 +207,11 @@ class Drive:
     origin: Path
     worktree: Path
     github: FakeGitHub
+    clock: FakeClock
     results: dict[str, StepResult] = field(default_factory=dict)
     order: list[tuple[str, str]] = field(default_factory=list)
     pr_text: str | None = None
+    calls_before_merge: int = 0
 
     def origin_head(self) -> str:
         return run_git("rev-parse", BRANCH, cwd=self.origin).strip()
@@ -200,8 +220,19 @@ class Drive:
 Hook = Callable[[Drive], None]
 
 
-def drive(tmp_path: Path, *, merge: str = "auto", after_push_removal: Hook | None = None) -> Drive:
-    """Plan the fixture and run each row after `checkout`, stopping at the first not `done`."""
+def drive(
+    tmp_path: Path,
+    *,
+    merge: str = "auto",
+    after_push_removal: Hook | None = None,
+    on_sleep: Hook | None = None,
+    seeded: tuple[str, ...] = (),
+) -> Drive:
+    """Plan the fixture and run each row after `checkout`, stopping at the first not `done`.
+
+    `seeded` files are on the base branch before the Run starts; `on_sleep` runs at each sleep
+    of the one clock every row shares.
+    """
     planned = planned_rows(merge)
     at = [row.path for row in planned].index("checkout")
     checkout, rows = planned[at], planned[at + 1 :]
@@ -213,7 +244,9 @@ def drive(tmp_path: Path, *, merge: str = "auto", after_push_removal: Hook | Non
     seed = tmp_path / "seed"
     seed.mkdir()
     run_git("init", "--quiet", f"--initial-branch={MAIN}", ".", cwd=seed)
-    (seed / "README.md").write_text("seed\n")
+    for name in ("README.md", *seeded):
+        (seed / name).parent.mkdir(parents=True, exist_ok=True)
+        (seed / name).write_text("seed\n")
     run_git("add", "--all", cwd=seed)
     run_git("commit", "--quiet", "--message", "seed", cwd=seed)
     run_git("push", "--quiet", f"file://{origin}", f"{MAIN}:{MAIN}", cwd=seed)
@@ -225,7 +258,9 @@ def drive(tmp_path: Path, *, merge: str = "auto", after_push_removal: Hook | Non
     worktree = work_dir / "acme" / "widgets" / "wt" / branch
     git.worktree_add(base, worktree, branch, f"origin/{MAIN}")
 
-    done = Drive(origin=origin, worktree=worktree, github=FakeGitHub())
+    done = Drive(origin=origin, worktree=worktree, github=FakeGitHub(), clock=FakeClock())
+    if on_sleep is not None:
+        done.clock.on_sleep = lambda: on_sleep(done)
     env = an_environment(
         repository_url="https://github.com/acme/widgets.git",
         default_branch=MAIN,
@@ -234,13 +269,15 @@ def drive(tmp_path: Path, *, merge: str = "auto", after_push_removal: Hook | Non
     for row in rows:
         if row.path == "remove-folder":
             done.pr_text = (worktree / PR_FILE).read_text()
+        if row.path == "merge":
+            done.calls_before_merge = len(done.github.calls)
         context = without(
             a_context(row, env=env, git=git, process=RealProcessRunner(), cwd=str(worktree)),
             work_dir=str(work_dir),
             workspace=lambda _root: FsWorkspace(str(worktree)),
             github=done.github,
             run_status=FakeRunStatus(),
-            clock=FakeClock(),
+            clock=done.clock,
         )
         executor = executor_for(row.kind)
         assert executor is not None, row.kind
@@ -299,7 +336,15 @@ def test_merge_accepts_the_removal_commit_as_the_pull_requests_head(tmp_path: Pa
     ]
 
 
-def test_merge_parks_when_github_still_reports_the_first_push(tmp_path: Path) -> None:
+def open_reads_by_merge(done: Drive) -> int:
+    """The reads of the open pull request after `push-removal` (`pr` read one before)."""
+    calls = done.github.calls[done.calls_before_merge :]
+    return len([args for name, args in calls if name == "pulls" and args[3] == "open"])
+
+
+def test_merge_parks_when_github_still_reports_the_first_push_after_the_wait(
+    tmp_path: Path,
+) -> None:
     done = drive(tmp_path)
 
     first = "a" * 40  # the head `FakeGitHub.create_pull` answers for the first push
@@ -310,6 +355,53 @@ def test_merge_parks_when_github_still_reports_the_first_push(tmp_path: Path) ->
     assert merge.park is not None and merge.park.kind == "push_rejected"
     assert merge.reason == pr_merge.NOT_OURS.format(theirs=first, ours=removal)
     assert done.github.called("merge_pull") == []
+    rereads = pr_merge.HEAD_WAIT_SECONDS // pr_merge.HEAD_POLL_SECONDS
+    assert done.clock.slept == [pr_merge.HEAD_POLL_SECONDS] * rereads
+    assert open_reads_by_merge(done) == 1 + rereads
+
+
+def test_merge_goes_on_when_github_catches_up_during_the_wait(tmp_path: Path) -> None:
+    at = 2
+    sleeps: list[None] = []
+
+    def github_catches_up(done: Drive) -> None:
+        sleeps.append(None)
+        if len(sleeps) == at:
+            github_follows_the_branch(done)
+
+    done = drive(tmp_path, on_sleep=github_catches_up)
+
+    removal = done.results["commit-removal"].output_ref
+    assert done.results["merge"].status == "done", done.results["merge"].reason
+    assert done.github.called("merge_pull")[0][3] == removal
+    assert done.clock.slept[:at] == [pr_merge.HEAD_POLL_SECONDS] * at
+    assert open_reads_by_merge(done) == 1 + at
+
+
+def test_remove_folder_refuses_a_folder_the_base_branch_holds(tmp_path: Path) -> None:
+    done = drive(tmp_path, seeded=(f"{FOLDER}/kept.md",))
+
+    refused = done.results["remove-folder"]
+    assert refused.status == "error"
+    assert refused.park is not None and refused.park.kind == "verify_failed"
+    assert refused.output_ref is not None
+    assert (
+        f"remove-folder: {FOLDER} exists on {MAIN}; it is not the working folder of this Run, "
+        "nothing removed"
+    ) in Path(refused.output_ref).read_text()
+    assert list(done.results)[-1] == "remove-folder"
+    assert (done.worktree / PR_FILE).is_file()
+    assert (done.worktree / FOLDER / "kept.md").is_file()
+    assert done.origin_head() == done.results["commit-notes"].output_ref
+    assert done.github.called("merge_pull") == []
+
+
+def test_remove_folder_removes_a_folder_the_base_branch_lacks(tmp_path: Path) -> None:
+    done = drive(tmp_path, after_push_removal=github_follows_the_branch)
+
+    assert done.results["remove-folder"].status == "done"
+    assert not (done.worktree / FOLDER).exists()
+    assert done.results["commit-removal"].status == "done"
 
 
 def test_the_pull_request_body_is_pr_md_and_the_removal_runs_after_it(tmp_path: Path) -> None:

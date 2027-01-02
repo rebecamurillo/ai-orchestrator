@@ -563,10 +563,24 @@ steps:
     gate: deterministic
 
   # The working folder leaves the branch in its last commit, after `pr` has read PR.md, so
-  # the merged tree never holds it; the earlier commits of the branch still do.
+  # the merged tree never holds it; the earlier commits of the branch still do. A path the
+  # base branch already holds is never this Run's working folder: a slip in `issue_folder`
+  # (`docs`, `_bmad-output`) stops here rather than deleting a directory that the next rows
+  # would commit, push and merge.
   - id: remove-folder
     role: deterministic
-    run: "rm -rf -- '{{issue_folder}}'"
+    run: >-
+      f='{{issue_folder}}'; while :; do case "$f" in */) f=${f%/};; *) break;; esac; done;
+      case "/$f/" in *//*|*/./*|*/../*) echo "remove-folder: issue_folder is
+      '{{issue_folder}}', which is not a relative path of plain folder names; nothing removed"
+      >&2; exit 1;; esac;
+      git rev-parse --verify --quiet 'origin/{{base_branch}}^{commit}' >/dev/null
+      || { echo "remove-folder: origin/{{base_branch}} is unknown in this worktree; nothing
+      removed" >&2; exit 1; };
+      if git cat-file -e "origin/{{base_branch}}:$f" 2>/dev/null; then echo "remove-folder:
+      {{issue_folder}} exists on {{base_branch}}; it is not the working folder of this Run,
+      nothing removed" >&2; exit 1; fi;
+      rm -rf -- "$f"
     timeout_min: 5
     gate: deterministic
 

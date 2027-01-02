@@ -3,7 +3,8 @@ nothing else, against the running stack and real git.
 
 A Run of this module's own Template (hard rule 6) changes a file outside the folder, writes a
 working folder, commits and pushes both, then removes the folder, commits with the fixed
-removal message and pushes again — the issue templates' tail up to their merge row. `pr.open`
+removal message and pushes again — the issue templates' tail up to their merge row, with the
+same guarded `remove-folder` command on a folder the base branch lacks. `pr.open`
 and `pr.merge` need GitHub, which the disposable stack has none of; the integration driver
 `tests/unit/test_issue_folder_removal_rows.py` covers them (AC-2, AC-3, AC-5 to AC-7). The
 bare origin is read where the backend sees the work volume.
@@ -30,10 +31,11 @@ from tests.e2e.test_run_creation import (
     create_repository,
     run_payload,
 )
-from tests.e2e.test_signals import wait_for
+from tests.e2e.test_signals import signal, wait_for
 
 HTTP_CREATED = 201
 TERMINAL = {"done", "failed", "cancelled", "needs_you"}
+ENDED = {"done", "failed", "cancelled"}
 FILE_SCHEME = "file://"
 SEEDED = "seeded.txt"
 CHANGED = "src/fix.txt"
@@ -77,7 +79,18 @@ TEMPLATE = (
     "    retry: {{ max: 1, sync_first: true }}\n"
     "    gate: deterministic\n"
     "  - id: remove-folder\n"
-    "    run: \"rm -rf -- 'work/issues/128'\"\n"
+    "    run: >-\n"
+    "      f='work/issues/128'; while :; do case \"$f\" in */) f=${{f%/}};; *) break;; esac;\n"
+    '      done; case "/$f/" in *//*|*/./*|*/../*) echo "remove-folder: issue_folder is\n'
+    "      'work/issues/128', which is not a relative path of plain folder names; nothing\n"
+    '      removed" >&2; exit 1;; esac;\n'
+    "      git rev-parse --verify --quiet 'origin/{{{{base_branch}}}}^{{commit}}' >/dev/null\n"
+    '      || {{ echo "remove-folder: origin/{{{{base_branch}}}} is unknown in this worktree;\n'
+    '      nothing removed" >&2; exit 1; }};\n'
+    '      if git cat-file -e "origin/{{{{base_branch}}}}:$f" 2>/dev/null; then\n'
+    '      echo "remove-folder: work/issues/128 exists on {{{{base_branch}}}}; it is not the\n'
+    '      working folder of this Run, nothing removed" >&2; exit 1; fi;\n'
+    '      rm -rf -- "$f"\n'
     "    timeout_min: 5\n"
     "    gate: deterministic\n"
     "  - id: commit-removal\n"
@@ -93,6 +106,14 @@ TEMPLATE = (
 
 #: Read the bare origin `$1`: the rest are the git command's arguments, one word each.
 READ_ORIGIN = 'origin="$1"; shift; git --git-dir="$origin" "$@"'
+
+
+def ended(client: httpx.Client, run_id: str) -> None:
+    """Cancel the Run and wait until it has ended: a Run parked `needs_you`, or still walking,
+    holds one of the stack's `MAX_ACTIVE_RUNS` slots (2 in CI). A Run already ended refuses the
+    signal, so its answer is not read."""
+    signal(client, run_id, "cancel", confirm=True)
+    wait_for(client, run_id, ENDED)
 
 
 @pytest.fixture(scope="module")
@@ -125,8 +146,11 @@ def test_ac4_the_last_commit_removes_only_the_working_folder(
     assert response.status_code == HTTP_CREATED, response.text
     run_id = str(response.json()["run"]["id"])
 
-    wait_for(api, run_id, TERMINAL)
-    detail = detail_of(api, run_id)
+    try:
+        wait_for(api, run_id, TERMINAL)
+        detail = detail_of(api, run_id)
+    finally:
+        ended(api, run_id)
 
     assert detail["run"]["status"] == "done", detail
     head = in_stack(READ_ORIGIN, origin, "ls-tree", "-r", "--name-only", branch).split()

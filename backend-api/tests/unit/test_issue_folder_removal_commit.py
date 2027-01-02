@@ -5,6 +5,10 @@ holds deletions and nothing else, so this test proves, over the real git adapter
 `file://` origin under `tmp_path`, that the `shell` row deleting the folder and the
 `git.commit` row after it end with a new commit whose tree lacks the folder and whose parent
 holds it.
+
+The `shell` row runs the issue templates' guarded command (review of #128, 2027-01-02) with
+the real shell: a path the base branch holds, a path that is not a plain relative folder, and
+a base the worktree does not know are refused and nothing is deleted.
 """
 
 from __future__ import annotations
@@ -18,8 +22,10 @@ import pytest
 
 from orchestrator.application.steps.git_commit import NO_CHANGES, GitCommitExecutor
 from orchestrator.application.steps.shell import ShellExecutor
+from orchestrator.domain.values import StepResult
 from orchestrator.infrastructure.git.subprocess_git import SubprocessGit
 from orchestrator.infrastructure.process.runner import RealProcessRunner
+from tests.unit.application.templates.test_issue_folder_removal_plan import GUARDED_REMOVAL
 from tests.unit.step_fixtures import a_context, a_row, a_worktree, an_environment, without
 
 TOKEN = "ghp_0123456789abcdefghijklmnopqrstuvwxyz"
@@ -63,12 +69,19 @@ def work_dir(tmp_path: Path) -> Path:
 @pytest.fixture
 def worktree(tmp_path: Path, work_dir: Path) -> Path:
     """A Run's worktree whose HEAD tracks `notes/` and has no other change."""
+    return a_run_worktree(tmp_path, work_dir)
+
+
+def a_run_worktree(tmp_path: Path, work_dir: Path, seeded: tuple[str, ...] = ()) -> Path:
+    """A Run's worktree whose HEAD adds `notes/` to a base holding README.md and `seeded`."""
     bare = tmp_path / "origin.git"
     run_git("init", "--quiet", "--bare", str(bare), cwd=tmp_path)
     seed = tmp_path / "seed"
     seed.mkdir()
     run_git("init", "--quiet", f"--initial-branch={MAIN}", ".", cwd=seed)
-    (seed / "README.md").write_text("seed\n")
+    for name in ("README.md", *seeded):
+        (seed / name).parent.mkdir(parents=True, exist_ok=True)
+        (seed / name).write_text("seed\n")
     run_git("add", "--all", cwd=seed)
     run_git("commit", "--quiet", "--message", "seed", cwd=seed)
     run_git("push", "--quiet", f"file://{bare}", f"{MAIN}:{MAIN}", cwd=seed)
@@ -87,6 +100,30 @@ def worktree(tmp_path: Path, work_dir: Path) -> Path:
     return path
 
 
+def remove_folder(worktree: Path, work_dir: Path, folder: str, base: str = MAIN) -> StepResult:
+    """The `remove-folder` row, planned with `folder` and `base`, run by the real shell."""
+    git = SubprocessGit(TOKEN)
+    env = an_environment(worktrees=(a_worktree(branch=BRANCH, path=str(worktree)),))
+    command = GUARDED_REMOVAL.format(folder=folder, base=base)
+    remove = a_row(
+        kind="shell", with_resolved={"command": command, "timeout_min": 5}, path="remove-folder"
+    )
+    return ShellExecutor().execute(
+        without(
+            a_context(remove, env=env, git=git, process=RealProcessRunner(), cwd=str(worktree)),
+            work_dir=str(work_dir),
+        )
+    )
+
+
+def refused_with(result: StepResult) -> str:
+    """The refusal the row's log holds, once the row parked `verify_failed`."""
+    assert result.status == "error"
+    assert result.park is not None and result.park.kind == "verify_failed"
+    assert result.output_ref is not None
+    return Path(result.output_ref).read_text()
+
+
 def test_a_commit_whose_only_change_deletes_a_folder_makes_a_commit(
     worktree: Path, work_dir: Path
 ) -> None:
@@ -94,17 +131,7 @@ def test_a_commit_whose_only_change_deletes_a_folder_makes_a_commit(
     env = an_environment(worktrees=(a_worktree(branch=BRANCH, path=str(worktree)),))
     before = git.head_sha(worktree)
 
-    remove = a_row(
-        kind="shell",
-        with_resolved={"command": f"rm -rf -- '{FOLDER}'", "timeout_min": 5},
-        path="remove-folder",
-    )
-    removal = ShellExecutor().execute(
-        without(
-            a_context(remove, env=env, git=git, process=RealProcessRunner(), cwd=str(worktree)),
-            work_dir=str(work_dir),
-        )
-    )
+    removal = remove_folder(worktree, work_dir, FOLDER)
     assert removal.status == "done", removal.reason
     assert not (worktree / FOLDER).exists()
 
@@ -123,3 +150,75 @@ def test_a_commit_whose_only_change_deletes_a_folder_makes_a_commit(
     assert result.output_ref != before
     assert not [path for path in tree(worktree, "HEAD") if path.startswith(f"{FOLDER}/")]
     assert set(FILES) <= set(tree(worktree, "HEAD~1"))
+
+
+@pytest.mark.parametrize(
+    "folder", [FOLDER, f"{FOLDER}/", "notes with space", "notes with space/"], ids=repr
+)
+def test_a_folder_the_base_lacks_is_removed_whatever_its_spelling(
+    tmp_path: Path, work_dir: Path, folder: str
+) -> None:
+    worktree = a_run_worktree(tmp_path, work_dir)
+    (worktree / "notes with space").mkdir()
+    (worktree / "notes with space" / "a.md").write_text("a\n")
+
+    result = remove_folder(worktree, work_dir, folder)
+
+    assert result.status == "done", result.reason
+    assert not (worktree / folder).exists()
+    assert (worktree / "README.md").is_file()
+
+
+@pytest.mark.parametrize(
+    ("folder", "kept"),
+    [
+        ("docs", "docs/guide.md"),
+        ("docs/", "docs/guide.md"),
+        ("docs/a b", "docs/a b/page.md"),
+        ("docs/a b/", "docs/a b/page.md"),
+        ("README.md", "README.md"),
+    ],
+    ids=repr,
+)
+def test_a_path_the_base_holds_is_refused_and_nothing_is_removed(
+    tmp_path: Path, work_dir: Path, folder: str, kept: str
+) -> None:
+    worktree = a_run_worktree(tmp_path, work_dir, seeded=("docs/guide.md", "docs/a b/page.md"))
+    git = SubprocessGit(TOKEN)
+    before = git.head_sha(worktree)
+
+    result = remove_folder(worktree, work_dir, folder)
+
+    assert (
+        f"remove-folder: {folder} exists on {MAIN}; it is not the working folder of this Run, "
+        "nothing removed"
+    ) in refused_with(result)
+    assert (worktree / kept).is_file()
+    assert set(FILES) <= set(tree(worktree, "HEAD"))
+    assert git.head_sha(worktree) == before
+
+
+@pytest.mark.parametrize(
+    "folder", ["", ".", "./", "/", "..", "../notes", "./notes", "notes/.", "a//b"], ids=repr
+)
+def test_a_path_that_is_not_a_plain_relative_folder_is_refused(
+    worktree: Path, work_dir: Path, folder: str
+) -> None:
+    result = remove_folder(worktree, work_dir, folder)
+
+    assert (
+        f"remove-folder: issue_folder is '{folder}', which is not a relative path of plain "
+        "folder names; nothing removed"
+    ) in refused_with(result)
+    assert set(FILES) <= {
+        str(path.relative_to(worktree)) for path in worktree.rglob("*") if path.is_file()
+    }
+
+
+def test_a_base_this_worktree_does_not_know_is_refused(worktree: Path, work_dir: Path) -> None:
+    result = remove_folder(worktree, work_dir, FOLDER, base="no-such-base")
+
+    assert (
+        "remove-folder: origin/no-such-base is unknown in this worktree; nothing removed"
+    ) in refused_with(result)
+    assert (worktree / FOLDER).is_dir()
