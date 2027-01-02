@@ -122,7 +122,9 @@ Two append-only paths record what Runs did, and no others exist.
    row; each calculation of a Run writes a new result version of metric values and code-analysis
    results, every value carrying its metric id, method version and origin. Fact rows, gateway
    reads and result versions are never updated or deleted. No status, route, retry or park reads
-   them, except the budget gate, which reads the two cost figures.
+   them, except the budget gate, which reads the two cost figures, and the initiative merged
+   check, which reads what a build Run pushed and can only hold back a merged mark, never set
+   one.
 
 Do not add other data-collection paths: a new measure is a new catalogue entry and method on
 path 2, not a new table, file or export.
