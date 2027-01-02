@@ -562,6 +562,27 @@ steps:
       closes: "{{issue}}"
     gate: deterministic
 
+  # The working folder leaves the branch in its last commit, after `pr` has read PR.md, so
+  # the merged tree never holds it; the earlier commits of the branch still do.
+  - id: remove-folder
+    role: deterministic
+    run: "rm -rf -- '{{issue_folder}}'"
+    timeout_min: 5
+    gate: deterministic
+
+  - id: commit-removal
+    role: deterministic
+    uses: git.commit
+    with: { message: "chore: remove the working folder of issue #{{issue}} (orchestrator)" }
+    gate: deterministic
+
+  - id: push-removal
+    role: deterministic
+    uses: git.push
+    with: { branch: "{{branch}}" }
+    retry: { max: 1, sync_first: true }
+    gate: deterministic
+
   # Waits for every check of the pull request's head (check runs, statuses, unfinished CI
   # suites), then merges at that sha. `merge: manual` ends here with the pull request open.
   # `required_checks` names must be exact (`test (3.12)` for a matrix job). A CI that reports

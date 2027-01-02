@@ -14,7 +14,8 @@ issue is one Run, one branch and one pull request.
   red and commits it on its own, an agent makes the smallest fix, the engine checks the
   reproduction is unchanged since that commit and now green, then the unit tests, a fresh
   review that writes the pull request text, the repository's quality gate on the branch
-  merged with the current base, the push, the pull request, the merge. The red-green check
+  merged with the current base, the push, the pull request, the removal of the working
+  folder, the merge. The red-green check
   guards against carelessness, not against an adversary: an agent that sets out to can still
   rewrite history or what the reproduction imports; the reviewer reads the diff since the
   reproduction commit for changes to test configuration, fixtures or skip markers.
@@ -22,7 +23,7 @@ issue is one Run, one branch and one pull request.
   when a screen changes (`DESIGN.md`), a one-story technical spec (`SPEC.md`,
   `stories.yaml`) checked by `spec-gate`, the staged build of that story (plan, implement,
   verify, review), end-to-end cases, the quality gate, the pull request text, the push, the
-  pull request, the merge.
+  pull request, the removal of the working folder, the merge.
 
 The engine reads the issue (`issue.read`), opens the pull request (`pr.open`) and merges it
 (`pr.merge`) with the instance's `GITHUB_TOKEN`. No agent and no `run:` row holds a GitHub
@@ -55,7 +56,7 @@ a `description`.
 | `base_branch` | where the change starts and what it merges into, e.g. `main` |
 | `branch` | the branch the Run works on and opens the pull request from, taken by its exact name |
 | `issue` | the issue number |
-| `issue_folder` | the folder the Run writes in, committed with the change, e.g. `_bmad-output/issues/123` |
+| `issue_folder` | the folder the Run writes in, e.g. `_bmad-output/issues/123`; committed on the fix branch and removed from it in the branch's last commit, after the pull request is opened and before the merge, so the base branch's tree never holds it — the earlier commits still hold it when `merge_method` is `merge` or `rebase` |
 | `harness`, `model`, `plan_model`, `review_model`, `senior_model` | who runs each stage; `plan_model` and `review_model` are required, a blank `senior_model` sends every blocked stop to a person |
 | `merge` | `auto` (default) merges on green checks; `manual` stops at the open pull request |
 | `merge_method` | `merge` (default), `squash` or `rebase` |
@@ -101,7 +102,8 @@ Run when its predecessors end; it orders starts, it is not a lock between Runs.
 With `manual` the `merge` row ends `done · merge left to a person` and asks GitHub nothing:
 the pull request stays open for a person to merge. It is the setting for a repository whose
 base branch deploys on push, and for any repository where a merge needs a human approval
-the token cannot give.
+the token cannot give. The open pull request already shows the branch without the working
+folder.
 
 ## What each stop means and what to send
 
@@ -119,6 +121,8 @@ parked row from its first line.
 | `sync-base` | `merge_conflict` | the base branch moved with a conflicting change | resolve it in the worktree, then `retry`; or `cancel` |
 | `push` | `push_rejected` | the remote refused the push, even after one sync; its words are quoted | fix the cause (token scope, branch rule), then `retry` |
 | `pr` | `misconfigured` | GitHub refused the pull request (no commits between the branches, a missing base, a token without the permission), or `PR.md` is a link; GitHub's message is quoted | fix it, then `retry`; a retry never opens a second pull request |
+| `remove-folder` | `verify_failed` | the folder could not be deleted; the step log holds the command's output | fix it in the worktree, then `retry` |
+| `commit-removal`, `push-removal` | `protected_path`, `misconfigured`, `push_rejected` | the same stops as the other commit and push rows | as for `push` above; `continue` with the files you accept for `protected_path` |
 | `merge` | `timeout` | checks were still pending after `checks_wait_min`, a required check never reported, or a CI suite had not finished; the reason names them | `retry` when they finish: the row waits again |
 | `merge` | `verify_failed` | a check failed (each one named with its URL), or none reported within two minutes | re-run a flaky job on GitHub, then `retry`; fix a real failure outside the Run and `retry`; or merge by hand and `skip_step` |
 | `merge` | `push_rejected` | the open pull request's head is not the commit this Run pushed, or GitHub refused the merge (not mergeable, a conflict, a required review, the head moved since the checks); GitHub's message is quoted | resolve it on GitHub, then `retry`; a pull request already merged at this Run's commit ends the row `done · already merged` |
