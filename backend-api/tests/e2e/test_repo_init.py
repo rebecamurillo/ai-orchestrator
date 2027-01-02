@@ -56,7 +56,12 @@ from orchestrator.infrastructure.db import (
 )
 from orchestrator.infrastructure.settings import Settings
 from tests.e2e.helpers.templates import save_repo_init
-from tests.e2e.test_clone_check import FIXTURE_DIRECTORY, REPO_ROOT, Fixtures
+from tests.e2e.test_clone_check import (
+    DOCKER_TIMEOUT_SECONDS,
+    FIXTURE_DIRECTORY,
+    REPO_ROOT,
+    Fixtures,
+)
 from tests.e2e.test_run_creation import (
     RUNS,
     clone_check,
@@ -190,19 +195,27 @@ def read_back(work_dir: Path, name: str) -> str:
     arguments = [str(work_dir / FIXTURE_DIRECTORY), name, INIT_BRANCH]
     refusals = []
     routes = (
-        ["sh", "-c", READ_BACK, "sh", *arguments],
         [
             *("docker", "compose", "exec", "-T", "backend-api"),
             *("sh", "-c", READ_BACK, "sh", *arguments),
         ],
+        ["sh", "-c", READ_BACK, "sh", *arguments],
     )
     for command in routes:
         try:
             done = subprocess.run(  # fixed argv, no shell
-                command, cwd=REPO_ROOT, capture_output=True, text=True, check=False
+                command,
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=DOCKER_TIMEOUT_SECONDS,
             )
         except OSError as error:
             refusals.append(str(error))
+            continue
+        except subprocess.TimeoutExpired:
+            refusals.append(f"no answer within {DOCKER_TIMEOUT_SECONDS:.0f}s")
             continue
         if done.returncode == 0:
             return done.stdout

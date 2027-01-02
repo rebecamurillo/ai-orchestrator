@@ -36,7 +36,7 @@ from orchestrator.infrastructure.db import (
     create_session_factory,
 )
 from orchestrator.infrastructure.settings import Settings
-from tests.e2e.test_clone_check import Fixtures, manifest_stating
+from tests.e2e.test_clone_check import DOCKER_TIMEOUT_SECONDS, Fixtures, manifest_stating
 from tests.e2e.test_run_creation import (
     RUNS,
     TEMPLATES,
@@ -173,14 +173,21 @@ def run_check(args: list[str]) -> bool:
     work directory `git.worktree` wrote under (`Fixtures._run`'s own two-route shape)."""
     in_container = ["docker", "compose", "exec", "-T", "backend-api"]
     for command in (
-        ["sh", "-c", CHECK_CLEANED_UP, "sh", *args],
         [*in_container, "sh", "-c", CHECK_CLEANED_UP, "sh", *args],
+        ["sh", "-c", CHECK_CLEANED_UP, "sh", *args],
     ):
         try:
             completed = subprocess.run(
-                command, cwd=REPO_ROOT, capture_output=True, text=True, check=False
+                command,
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=DOCKER_TIMEOUT_SECONDS,
             )
         except OSError:
+            continue
+        except subprocess.TimeoutExpired:
             continue
         if completed.returncode == 0:
             return True

@@ -94,7 +94,7 @@ class SpecOrigins(Fixtures):
         arguments = [str(self.directory), name, manifest, *pairs]
         here = ["sh", "-c", MAKE_SPEC_ORIGIN, "sh", *arguments]
         inside = ["docker", "compose", "exec", "-T", "backend-api", *here]
-        if self._run(here, "on this host") or self._run(inside, "in the backend-api container"):
+        if self._run(inside, "in the backend-api container") or self._run(here, "on this host"):
             return self.url(name)
         pytest.fail("no route to create an e2e spec origin: " + " | ".join(self.refusals))
 

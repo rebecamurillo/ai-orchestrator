@@ -90,7 +90,7 @@ class Fixtures:
         """A fresh bare repository with one commit on `main`. Returns its `file://` URL."""
         name = str(uuid4())
         arguments = [str(self.directory), name, manifest]
-        for route in (self._here, self._in_the_container):
+        for route in (self._in_the_container, self._here):
             if route(arguments):
                 return self.url(name)
         pytest.fail(
