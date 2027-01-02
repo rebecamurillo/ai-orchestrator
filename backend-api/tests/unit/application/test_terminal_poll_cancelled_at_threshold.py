@@ -89,7 +89,7 @@ def test_a_refusal_for_one_run_does_not_stop_the_poll_of_the_next_run_in_the_fir
     def cancelled_before_the_signal(path: Path) -> str | None:
         # HEAD is read before the locked write (issue #172, 2027-01-02): the locked re-read
         # sees the cancel and writes nothing; a refusal by `signal_run` itself is covered in
-        # `test_terminal_poll_end_sha_under_lock.py`
+        # `test_terminal_poll_refusal_after_commit.py`
         if path == Path(OTHER_WORKTREE):
             stored = first.stored_run()
             first.ports.runs.runs[first.run.id] = stored.model_copy(update=CANCELLED)  # type: ignore[attr-defined]
