@@ -24,24 +24,30 @@ _bmad-output
 .claude
 .agents
 
-# generated trees — rebuilt inside the image, never copied into it
+# generated trees — rebuilt inside the image, never copied into it. A pattern without `**/`
+# matches at the root of the context only, and `backend-api/.venv` is a `COPY backend-api/`
+# away from replacing the image's environment. The bare `node_modules` and `dist` stay because
+# tests/unit/test_dockerfiles.py pins those two lines.
+**/node_modules
 node_modules
+**/dist
 dist
-.astro
-.venv
-__pycache__
-*.py[cod]
-.pytest_cache
-.mypy_cache
-.ruff_cache
-.import_linter_cache
-.hypothesis
-htmlcov
-.coverage
-.coverage.*
-coverage.xml
-test-results
-playwright-report
+**/.astro
+**/.venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.import_linter_cache
+**/.hypothesis
+**/htmlcov
+**/.coverage
+**/.coverage.*
+**/coverage.xml
+**/test-results
+**/playwright-report
+**/.DS_Store
 
 # not part of either image
 web-client
@@ -54,4 +60,3 @@ CLAUDE.md
 idea.md
 temp
 docker-compose.yml
-.DS_Store
