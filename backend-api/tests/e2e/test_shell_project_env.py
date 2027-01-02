@@ -7,7 +7,11 @@ through `POST /projects` is encrypted, read back and decrypted by the walker for
 reaches the real process the real runner starts, while a name `command_env` drops does not.
 
 The Template is this module's own, posted under a fresh name (hard rule 6: no shipped template
-is read). The values are not secrets, because the log that prints them is read back.
+is read).
+
+The log read back redacts the values of the Run's Project variables (issue #157), so the row
+cannot show the value itself. It prints the value's length, which proves the process held it,
+and the value, which must come back as the redaction marker: only the exact value is matched.
 """
 
 from __future__ import annotations
@@ -40,13 +44,18 @@ TERMINAL = frozenset({"done", "failed", "cancelled"})
 
 ROW = "print-env"
 VISIBLE_NAME = "E2E_SHELL_VAR"
-VISIBLE_VALUE = "visible"
+VISIBLE_VALUE = "e2e-shell-env-4f2a"
 #: Saved on the Project, dropped by `command_env` (`OTEL_LOG_` prefix) before the process starts.
 FILTERED_NAME = "OTEL_LOG_E2E_SHELL"
-FILTERED_VALUE = "filtered-out"
+FILTERED_VALUE = "dropped-before-start"
+#: What the log reader writes in place of a Project value.
+REDACTED = "***"
 
 #: The row's command, filled into the Template as a value so its braces stay the shell's.
-COMMAND = f'echo "visible=${VISIBLE_NAME}"; echo "filtered=${{{FILTERED_NAME}:-unset}}"'
+COMMAND = (
+    f'echo "length=${{#{VISIBLE_NAME}}}"; echo "printed=${VISIBLE_NAME}"; '
+    f'echo "filtered=${{{FILTERED_NAME}:-unset}}"'
+)
 
 SHELL_TEMPLATE = (
     "name: {name}\nversion: 1\ndescription: e2e shell row with the Project env\n"
@@ -126,9 +135,16 @@ def walked(api: httpx.Client, settings: Settings) -> dict[str, Any]:
 
 
 def test_a_shell_row_sees_its_projects_variable(walked: dict[str, Any]) -> None:
-    assert f"visible={VISIBLE_VALUE}" in walked["lines"], walked["lines"]
+    assert f"length={len(VISIBLE_VALUE)}" in walked["lines"], walked["lines"]
+
+
+def test_the_value_a_shell_row_prints_is_redacted_in_its_log(walked: dict[str, Any]) -> None:
+    """The marker stands where the row printed the value, so the process held exactly it."""
+    assert f"printed={REDACTED}" in walked["lines"], walked["lines"]
+    assert not any(VISIBLE_VALUE in line for line in walked["lines"]), walked["lines"]
 
 
 def test_a_shell_row_never_sees_a_name_command_env_drops(walked: dict[str, Any]) -> None:
+    """An unset name prints `unset`; had the process held the value, the line would read the
+    redaction marker instead."""
     assert "filtered=unset" in walked["lines"], walked["lines"]
-    assert not any(FILTERED_VALUE in line for line in walked["lines"]), walked["lines"]
