@@ -49,6 +49,7 @@ from orchestrator.application.templates.agent_row import SPEC_FOLDER_KEY, STORY_
 from orchestrator.application.use_cases.signal_run import SignalPorts, signal_run
 from orchestrator.domain.entities.run import Run
 from orchestrator.domain.entities.step_run import StepRun
+from orchestrator.domain.errors import DomainError
 from orchestrator.domain.ports.git import Git
 from orchestrator.domain.ports.workspace import Workspace, WorkspaceError
 from orchestrator.domain.statuses import SignalKind
@@ -97,8 +98,12 @@ def run_terminal_poll(ports: TerminalPollPorts) -> list[UUID]:
     """One fire of the job. Returns the ids of the Runs it resumed, for the log and a test."""
     resumed: list[UUID] = []
     for run in _polled(ports):
-        if _poll_one(ports, run):
-            resumed.append(run.id)
+        try:
+            if _poll_one(ports, run):
+                resumed.append(run.id)
+        except DomainError as refused:
+            # not retried (hard rule 7): the Run waits for the next fire, the others still run
+            log.warning("terminal poll refused", run_id=str(run.id), error=str(refused))
     return resumed
 
 
@@ -120,11 +125,13 @@ def _poll_one(ports: TerminalPollPorts, run: Run) -> bool:
     clean = _is_clean(ports, run, park_row)
     count = run.terminal_clean_polls + 1 if clean else 0
     if count < CLEAN_POLLS_TO_RESUME:
-        _store(ports, run, count)
+        if run.terminal_clean_polls != count:
+            _store(ports, run, count)
         return False
     # spent, not kept: the flag is about to be cleared, and a later session on this Run has
     # to start counting from nothing rather than resume on its very first clean poll
-    _store(ports, run, 0)
+    if not _store(ports, run, 0):
+        return False
     assert park_row is not None  # a clean poll read the park row's own Story file
     _record_end_sha(ports, run, park_row)
     signal_run(ports.signal, run.id, Signal(kind=TERMINAL_RESUME, payload={}))
@@ -132,14 +139,18 @@ def _poll_one(ports: TerminalPollPorts, run: Run) -> bool:
     return True
 
 
-def _store(ports: TerminalPollPorts, run: Run, count: int) -> None:
-    """Write the counter, unless it already says that — an unchanged Run needs no write."""
-    if run.terminal_clean_polls == count:
-        return
+def _store(ports: TerminalPollPorts, run: Run, count: int) -> bool:
+    """Write the counter over the locked row. False when that row is no longer polled."""
     writers = ports.signal.writers
     with writers.uow:
-        writers.runs.update(run.model_copy(update={"terminal_clean_polls": count}))
+        # the fire's copy may predate a `cancel` or a `terminal_release`: write only the
+        # counter, over the row read under its lock, and only while it is still polled
+        current = writers.runs.get_for_update(run.id)
+        if current is None or current.status != "needs_you" or not current.terminal_session:
+            return False
+        writers.runs.update(current.model_copy(update={"terminal_clean_polls": count}))
         writers.uow.commit()
+        return True
 
 
 def _park_row(ports: TerminalPollPorts, run: Run) -> StepRun | None:

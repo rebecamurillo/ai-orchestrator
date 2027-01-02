@@ -28,7 +28,6 @@ import structlog
 
 from orchestrator.application.rules import (
     budget,
-    harness_failure,
     outcome,
     protected_paths,
     routing,
@@ -171,8 +170,7 @@ def tail(ctx: StepContext, attempt: Attempt, result: HarnessResult) -> StepResul
 
 def _route(ctx: StepContext, result: HarnessResult) -> tuple[StepResult, str | None]:
     """What the dispatch reached, and the blocking condition its file states (if any)."""
-    tokens_out = result.usage.tokens_out if result.usage is not None else None
-    unreachable = harness_failure.gateway_unreachable(result.raw_result, tokens_out)
+    unreachable = agent_failure.gateway_reason(ctx, result)
     if unreachable is not None:
         failed = routing.retry_or_park(
             unreachable, retry_of(ctx), ctx.row.retry_count, gate=ctx.row.gate, path=ctx.row.path
@@ -198,7 +196,9 @@ def _route(ctx: StepContext, result: HarnessResult) -> tuple[StepResult, str | N
     routed = gate_verdict.routed_with_verdict(
         routed, ctx.row, path, require_workspace(ctx, ctx.cwd).read
     )
-    return routed, story.blocking_condition if story is not None else None
+    condition = story.blocking_condition if story is not None else None
+    values = agent_failure.project_values(ctx)
+    return agent_failure.redacted(routed, values), agent_failure.redact_text(condition, values)
 
 
 def record_facts(ctx: StepContext, attempt: Attempt) -> None:

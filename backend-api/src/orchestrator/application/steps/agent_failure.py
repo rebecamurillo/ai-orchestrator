@@ -7,6 +7,11 @@ turn's close (`use_cases/session_dispatch.py`) ask the same questions in the sam
 **An attempt that exited cleanly is never read**, so a `done` Story file with exit 0 and an
 agent that wrote about rate limits cost nothing here. The log is read through the `LogReader`
 port, its last lines only, and only when the result object named nothing.
+
+**Every reason is redacted with the Run's Project values** (AD-34, issue #157). The result
+object's text never passes the log reader, and the reason goes to the API, the alert and the
+chat post, so the values are removed here, where each reason is made, in every form
+`domain/redaction.redaction_forms` names. A context with no `run_env` has none to remove.
 """
 
 from __future__ import annotations
@@ -14,6 +19,14 @@ from __future__ import annotations
 from orchestrator.application.rules import harness_failure, provider_failure
 from orchestrator.application.steps.context import StepContext
 from orchestrator.domain.ports.harness import HarnessResult
+from orchestrator.domain.redaction import redact_all, redaction_forms
+from orchestrator.domain.values import StepResult
+
+
+def project_values(ctx: StepContext) -> tuple[str, ...]:
+    """Every form of the Run's Project values, for `redact_all`; `()` without a `run_env`."""
+    run_env = ctx.ports.run_env
+    return redaction_forms(run_env.project.env_vars.values()) if run_env is not None else ()
 
 
 def provider_reason(ctx: StepContext, result: HarnessResult) -> str | None:
@@ -21,17 +34,40 @@ def provider_reason(ctx: StepContext, result: HarnessResult) -> str | None:
     or `None` for any other. A credit or rate failure is named before a 5xx."""
     if not result.exit_code:
         return None
-    raw = result.raw_result
-    found = provider_failure.from_raw(raw) or provider_failure.unreachable_from_raw(raw)
+    raw, values = result.raw_result, project_values(ctx)
+    found = provider_failure.from_raw(raw, values) or provider_failure.unreachable_from_raw(
+        raw, values
+    )
     if found is not None or ctx.ports.logs is None:
         return found
     tail = ctx.ports.logs.tail(str(result.log_path), provider_failure.LOG_LINES)
-    return provider_failure.from_log(tail) or provider_failure.unreachable_from_log(tail)
+    return provider_failure.from_log(tail, values) or provider_failure.unreachable_from_log(
+        tail, values
+    )
+
+
+def gateway_reason(ctx: StepContext, result: HarnessResult) -> str | None:
+    """`harness_failure.gateway_unreachable` for this attempt (O-5), redacted."""
+    tokens_out = result.usage.tokens_out if result.usage is not None else None
+    return harness_failure.gateway_unreachable(result.raw_result, tokens_out, project_values(ctx))
 
 
 def failure_reason(ctx: StepContext, result: HarnessResult) -> str | None:
     """Every classifier an `agent` row's route runs, in its order: a harness that never
     reached its model (O-5), then what `provider_reason` reads."""
-    tokens_out = result.usage.tokens_out if result.usage is not None else None
-    unreachable = harness_failure.gateway_unreachable(result.raw_result, tokens_out)
-    return unreachable or provider_reason(ctx, result)
+    return gateway_reason(ctx, result) or provider_reason(ctx, result)
+
+
+def redacted(result: StepResult, values: tuple[str, ...]) -> StepResult:
+    """`result` with its reason and its park's reason carrying none of `values`: a Story
+    file's text is the agent's, and it becomes the stored park reason (AD-34, issue #163)."""
+    if not values:
+        return result
+    park = result.park
+    if park is not None:
+        park = park.model_copy(update={"reason": redact_all(park.reason, values)})
+    return result.model_copy(update={"reason": redact_text(result.reason, values), "park": park})
+
+
+def redact_text(text: str | None, values: tuple[str, ...]) -> str | None:
+    return None if text is None else redact_all(text, values)

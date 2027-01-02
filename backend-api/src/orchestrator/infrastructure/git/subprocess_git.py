@@ -44,6 +44,7 @@ from pathlib import Path
 
 from orchestrator.domain.ports.git import CloneResult, GitError, RemoteRef
 from orchestrator.infrastructure.git.analysis import AnalysisCommands
+from orchestrator.infrastructure.git.catch_up import divergent_branch
 from orchestrator.infrastructure.git.commit_blocker import CommitBlockerMixin
 from orchestrator.infrastructure.git.group_process import GroupTimedOut, run_in_group
 from orchestrator.infrastructure.git.ignored import IgnoredPathsMixin
@@ -334,6 +335,9 @@ class SubprocessGit(
             if listing is not None:
                 return tuple(path for path in listing.split(NUL) if path)
         return ()
+
+    def divergent_branch(self, worktree: Path) -> str | None:
+        return divergent_branch(self._attempt, worktree)
 
     # ── running one command ──────────────────────────────────────────────────
 

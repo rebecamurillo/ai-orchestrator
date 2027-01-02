@@ -45,7 +45,7 @@ changes one of them: a change reaches Runs planned after the save, never a Run i
 | `name` | the label on the Board and in every Run's identity line | spelled the way the team says it |
 | `context_text` | prose handed to every dispatched agent as project context | nothing in it that is a secret; nothing that contradicts the repository's own `AGENTS.md` |
 | `context_paths` | repository paths read into the agent's context on every attempt (one per line) | each exists on the default branch; small files, not whole folders — every attempt pays for them |
-| `env_vars` | encrypted at rest, decrypted into the harness process only | these reach the agent's shell; no `GITHUB_TOKEN`, no orchestrator credential, nothing the agent should not be able to print |
+| `env_vars` | encrypted at rest, decrypted only into the processes a Run starts: the harness of an `agent` row and the command of a `run:` (shell) row | these reach the agent's shell and the repository's own commands (install, tests, quality gate); no `GITHUB_TOKEN`, no orchestrator credential, nothing the agent or a test should not be able to print |
 
 ### Repository
 
@@ -132,3 +132,17 @@ only) → `update_project` (set variables) → `preflight_run` → `create_run`.
   omitted variable is dropped; an omitted `log_prompt_content` keeps its stored value.
 - Every project variable is secret. It leaves the API as `{name, masked}`. A variable sent
   without `value` keeps its stored value. A value can be replaced and never read back.
+- A value a Run prints shows as `***` in the step log pages, the log download, the log tail
+  and the analysis output. The match is on the value's text, also in its JSON-escaped form.
+  So a very short value (`1`, `true`, `test`) hides every place that text appears: keep
+  short settings that are not secret out of project variables when that gets in the way.
+- For logs, the redaction uses the project's current values. A value you changed or removed
+  is no longer hidden in the logs of older Runs. The log file on disk is not redacted.
+- Three other texts are redacted once, when they are stored, with the values the project
+  holds at that moment: the reason of a stop that an agent or the senior reviewer wrote, a
+  session reply, and the files and commands in a step's activity. A value added later is not
+  hidden in what is already stored, and a value changed or removed stays `***` there. Text
+  stored before this version is not redacted.
+- A short value changes what a Run's metrics read: with `test` as a value, the path
+  `tests/test_api.py` is stored as `***s/***_api.py`, and a metric that classes files by
+  their path no longer sees a test file.

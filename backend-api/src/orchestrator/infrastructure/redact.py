@@ -15,17 +15,13 @@ Which is why this module sits beside the adapters rather than inside one of them
 An empty token replaces nothing. `str.replace` with an empty needle inserts the marker
 between every character, which would turn an instance with no `GITHUB_TOKEN` into one whose
 every git message was unreadable — and, on the log path, every log unreadable.
+
+The functions live in `domain/redaction.py`, so application code that stores output (tier 2)
+applies the same rule; this module re-exports them for the adapters.
 """
 
 from __future__ import annotations
 
-#: What a credential looks like once it has been removed. It says nothing about the value:
-#: not its length, not its prefix, not which of the instance's secrets it was.
-REDACTION = "***"
+from orchestrator.domain.redaction import REDACTION, redact
 
-
-def redact(text: str, token: str) -> str:
-    """`text` with every occurrence of `token` replaced by `REDACTION`."""
-    if not token:
-        return text
-    return text.replace(token, REDACTION)
+__all__ = ["REDACTION", "redact"]

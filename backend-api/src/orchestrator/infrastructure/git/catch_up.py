@@ -75,3 +75,24 @@ def catch_up(run: Run, attempt: Attempt, worktree: Path) -> str | None:
     if attempt("-C", tree, "merge-base", "--is-ancestor", remote, "HEAD") is not None:
         return None
     return fetched + run("-C", tree, *NO_HOOKS, "merge", "--ff-only", remote)
+
+
+def divergent_branch(attempt: Attempt, worktree: Path) -> str | None:
+    """The checked-out branch when it and `origin/{branch}` each hold a commit the other
+    lacks; `None` for a detached `HEAD`, no origin ref, or a branch ahead, behind or level.
+
+    Reads the origin ref as last fetched (by `catch_up`) and fetches nothing itself (#126).
+    """
+    tree = str(worktree)
+    current = attempt("-C", tree, "symbolic-ref", "--quiet", "--short", "HEAD")
+    if current is None:
+        return None
+    branch = current.strip()
+    remote = f"refs/remotes/{ORIGIN}/{branch}"
+    if attempt("-C", tree, "rev-parse", "--verify", "--quiet", remote) is None:
+        return None
+    if attempt("-C", tree, "merge-base", "--is-ancestor", "HEAD", remote) is not None:
+        return None
+    if attempt("-C", tree, "merge-base", "--is-ancestor", remote, "HEAD") is not None:
+        return None
+    return branch

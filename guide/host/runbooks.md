@@ -119,7 +119,9 @@ free-text model name.
 
 Report only what the API returns.
 
-- `GET /api/v1/runs/{id}` — `budget_usd`, `spend_usd`.
+- `GET /api/v1/runs/{id}` — `budget_usd`, `spend_usd`, `gate_spend_usd`. `spend_usd` is
+  what the Run cost. `gate_spend_usd` is the figure the budget check compares with
+  `budget_usd`; it can be higher, and it is the one that tells how close a budget stop is.
 - `GET /api/v1/runs/{id}/detail` — `cost` carries `spent_usd`, `budget_usd`, `tokens_in`,
   `tokens_out`, `wall_clock_seconds`, `active_seconds`, `provisional`, `trace_url`.
 - `GET /api/v1/runs?project_id=…` — the same summaries for a project.
@@ -251,7 +253,8 @@ is `workflows/customize`.
 A Run does not need one. The orchestrator fetches every branch of the origin into the base
 clone (`/work/<project>/<repository>/base`) before each `run:` and agent row, so a `retry`
 after a fix on the remote reads the fix, and `git.merge` fast-forwards a branch that is only
-behind its origin before merging.
+behind its origin before merging. A branch that has diverged from its origin is not moved:
+the `git.merge` row's log says so in a line starting `diverged:`.
 
 To inspect a base clone by hand, run git inside the container with the instance's token from
 its own environment. `askpass.sh` in the backend package is not a command to call: it is not
