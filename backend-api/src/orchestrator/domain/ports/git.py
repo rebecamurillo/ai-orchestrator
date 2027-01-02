@@ -27,9 +27,9 @@ from enum import Enum
 from pathlib import Path
 from typing import Literal, Protocol, runtime_checkable
 
+from orchestrator.domain.ports import git_commit_blocker, git_ignored
 from orchestrator.domain.ports.git_analysis import AnalysisGit
 from orchestrator.domain.ports.git_error import GitError
-from orchestrator.domain.ports.git_ignored import IgnoredPaths
 
 __all__ = [
     "NO_UPSTREAM",
@@ -92,7 +92,7 @@ class CloneResult:
 
 
 @runtime_checkable
-class Git(AnalysisGit, IgnoredPaths, Protocol):
+class Git(AnalysisGit, git_ignored.IgnoredPaths, git_commit_blocker.CommitBlockers, Protocol):
     """The git commands this system runs. Later stories extend it; none of them narrow it."""
 
     def ls_remote(self, url: str, ref: str | None = None) -> RemoteRef | None:

@@ -21,12 +21,13 @@ rewritten. The fix for a leak is still to stop the leak and rotate the credentia
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from uuid import UUID
 
 from pydantic import SecretStr
 
-from orchestrator.infrastructure.redact import REDACTION, redact
+from orchestrator.domain.redaction import redact_all, redact_all_bytes, redaction_forms
 from orchestrator.infrastructure.settings import Settings
 
 _NEWLINE = ord(b"\n")  # 10 — avoids PLR2004 "magic value" in byte comparisons
@@ -59,30 +60,43 @@ class RealLogReader:
     """Reads `Attempt.log_path` back for the Run detail's `StepRow.latest.log_tail`.
 
     `secrets` defaults to empty so a test that reads a fixture log needs no instance
-    configuration, and both composition roots (`api/providers.py`, `infrastructure/dbos/
-    startup.py`) pass `log_secrets(settings)`. `tests/unit/test_log_redaction.py` asserts
-    neither of them constructs a bare reader, because a default that is safe in a test and
-    wrong in production has to be held in place by something.
+    configuration, and every composition root (`api/providers.py`,
+    `api/providers_step_drawer.py`, `infrastructure/dbos/startup.py`) builds
+    `RealLogReader(log_secrets(settings)).for_runs(…)` with the Run's Project values
+    (AD-34: every project variable is treated as secret). `tests/unit/test_log_redaction.py`
+    and `test_log_redaction_project_values.py` assert none of them constructs a bare
+    reader, because a default that is safe in a test and wrong in production has to be held
+    in place by something.
     """
 
-    def __init__(self, secrets: Sequence[str] = ()) -> None:
+    def __init__(
+        self,
+        secrets: Sequence[str] = (),
+        run_values: Callable[[UUID], Sequence[str]] | None = None,
+    ) -> None:
         self._secrets = tuple(s for s in secrets if s)
+        self._run_values = run_values
 
-    def _scrub(self, text: str) -> str:
-        for secret in self._secrets:
-            text = redact(text, secret)
-        return text
+    def for_runs(self, run_values: Callable[[UUID], Sequence[str]]) -> RealLogReader:
+        """This reader, also redacting the Project values `run_values` answers for the Run a
+        log belongs to."""
+        return RealLogReader(self._secrets, run_values=run_values)
 
-    def _scrub_bytes(self, data: bytes) -> bytes:
-        """The same replacement on raw bytes, so `read_raw` never has to decode.
-
-        Decoding to redact and re-encoding would rewrite every byte sequence that is not
-        valid UTF-8 — a download is meant to be the file, and only the credentials in it
-        should differ.
-        """
-        for secret in self._secrets:
-            data = data.replace(secret.encode("utf-8"), REDACTION.encode("utf-8"))
-        return data
+    def _values(self, path: str) -> tuple[str, ...]:
+        """The instance secrets plus every form of the Project values of the Run whose folder
+        holds `path` (`logs/{run_id}/…`, the one layout `application/steps/context.log_path`
+        defines; `domain/redaction.redaction_forms`). A path outside that layout is redacted
+        with the instance secrets only (issue #157)."""
+        if self._run_values is None:
+            return self._secrets
+        file = Path(path)
+        if file.parent.parent.name != "logs":
+            return self._secrets
+        try:
+            run_id = UUID(file.parent.name)
+        except ValueError:
+            return self._secrets
+        return (*self._secrets, *redaction_forms(self._run_values(run_id)))
 
     def tail(self, path: str | None, n: int) -> list[str]:
         """The last `n` lines of the file at `path`; `[]` when there is nothing to read.
@@ -100,7 +114,10 @@ class RealLogReader:
             lines = file.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
             return []
-        return [self._scrub(line) for line in lines[-n:]] if n > 0 else []
+        if n <= 0:
+            return []
+        values = self._values(path)
+        return [redact_all(line, values) for line in lines[-n:]]
 
     def read_from(self, path: str, cursor: int, limit: int) -> tuple[list[str], int, bool] | None:
         """Up to `limit` complete lines from byte `cursor`; `None` on `OSError` (GC'd).
@@ -127,6 +144,7 @@ class RealLogReader:
         if last_nl == -1:
             return ([], cursor, False)
         complete = chunk[: last_nl + 1]
+        values = self._values(path)
         all_lines = complete.decode("utf-8", errors="replace").splitlines()
         if len(all_lines) > limit:
             count = 0
@@ -135,14 +153,24 @@ class RealLogReader:
                     count += 1
                     if count == limit:
                         next_cursor = cursor + i + 1
-                        page = [self._scrub(line) for line in all_lines[:limit]]
+                        page = [redact_all(line, values) for line in all_lines[:limit]]
                         return (page, next_cursor, next_cursor >= total_size)
         next_cursor = cursor + last_nl + 1
-        return ([self._scrub(line) for line in all_lines], next_cursor, next_cursor >= total_size)
+        return (
+            [redact_all(line, values) for line in all_lines],
+            next_cursor,
+            next_cursor >= total_size,
+        )
 
     def read_raw(self, path: str) -> bytes | None:
-        """The full raw content of the file, redacted, or `None` on `OSError` (GC'd)."""
+        """The full raw content of the file, redacted, or `None` on `OSError` (GC'd).
+
+        Redacted on the bytes, never decoded: decoding to redact and re-encoding would
+        rewrite every byte sequence that is not valid UTF-8 — a download is meant to be the
+        file, and only the secrets in it should differ.
+        """
         try:
-            return self._scrub_bytes(Path(path).read_bytes())
+            data = Path(path).read_bytes()
         except OSError:
             return None
+        return redact_all_bytes(data, self._values(path))

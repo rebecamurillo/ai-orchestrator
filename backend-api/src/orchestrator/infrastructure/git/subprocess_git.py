@@ -44,6 +44,7 @@ from pathlib import Path
 
 from orchestrator.domain.ports.git import CloneResult, GitError, RemoteRef
 from orchestrator.infrastructure.git.analysis import AnalysisCommands
+from orchestrator.infrastructure.git.commit_blocker import CommitBlockerMixin
 from orchestrator.infrastructure.git.group_process import GroupTimedOut, run_in_group
 from orchestrator.infrastructure.git.ignored import IgnoredPathsMixin
 from orchestrator.infrastructure.git.remote_branches import RemoteBranchesMixin
@@ -181,7 +182,12 @@ def discard_partial_clone(dest: Path, *, existed: bool) -> None:
 
 
 class SubprocessGit(
-    AnalysisCommands, WorktreeCommands, SubmoduleCommands, RemoteBranchesMixin, IgnoredPathsMixin
+    AnalysisCommands,
+    WorktreeCommands,
+    SubmoduleCommands,
+    RemoteBranchesMixin,
+    IgnoredPathsMixin,
+    CommitBlockerMixin,
 ):
     """The `Git` port over `git(1)`.
 

@@ -16,7 +16,8 @@ length, is never a failure.
 log reader's own scrub, so credentials are redacted here (hard rule 5): names carry any prefix,
 values may be quoted, and `Bearer` and `Basic` schemes are covered. Read at most `LOG_LINES`
 lines of `MAX_LINE` characters, redact, then cut to the gateway rule's `MAX_MESSAGE`; redaction
-comes first so a cut can never leave half a key.
+comes first so a cut can never leave half a key. The texts a caller hands in as `redacted`
+(the Run's Project values, issue #157) are removed first of all, before any cut.
 
 **A gateway that answered 5xx or refused the connection is named apart** (issue #89 A4,
 2026-12-23). `unreachable_from_raw` and `unreachable_from_log` read the same events by the
@@ -30,10 +31,11 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from orchestrator.application.rules.harness_failure import GATEWAY_UNREACHABLE, MAX_MESSAGE
+from orchestrator.domain.redaction import redact_all
 
 PROVIDER_ERROR = "provider error: {message}"
 #: Lines of the log tail examined, and the longest line worth parsing; a longer one is tool
@@ -79,38 +81,44 @@ _SECRET = re.compile(
 )
 
 
-def from_raw(raw: Mapping[str, Any] | None) -> str | None:
+def from_raw(raw: Mapping[str, Any] | None, redacted: Iterable[str] = ()) -> str | None:
     """The park reason when the harness's result object reports a credit or rate failure."""
-    return _from_raw(raw, _MARKER, PROVIDER_ERROR)
+    return _from_raw(raw, _MARKER, PROVIDER_ERROR, redacted)
 
 
-def from_log(lines: Sequence[str]) -> str | None:
+def from_log(lines: Sequence[str], redacted: Iterable[str] = ()) -> str | None:
     """The park reason from the newest line of the log's tail that reports one."""
-    return _from_log(lines, _MARKER, PROVIDER_ERROR)
+    return _from_log(lines, _MARKER, PROVIDER_ERROR, redacted)
 
 
-def unreachable_from_raw(raw: Mapping[str, Any] | None) -> str | None:
+def unreachable_from_raw(raw: Mapping[str, Any] | None, redacted: Iterable[str] = ()) -> str | None:
     """`gateway unreachable: …` when the result object reports a 5xx or a refused connection."""
-    return _from_raw(raw, _GATEWAY, GATEWAY_UNREACHABLE)
+    return _from_raw(raw, _GATEWAY, GATEWAY_UNREACHABLE, redacted)
 
 
-def unreachable_from_log(lines: Sequence[str]) -> str | None:
+def unreachable_from_log(lines: Sequence[str], redacted: Iterable[str] = ()) -> str | None:
     """The same, from the newest line of the log's tail that reports one."""
-    return _from_log(lines, _GATEWAY, GATEWAY_UNREACHABLE)
+    return _from_log(lines, _GATEWAY, GATEWAY_UNREACHABLE, redacted)
 
 
-def _from_raw(raw: Mapping[str, Any] | None, marker: re.Pattern[str], template: str) -> str | None:
+def _from_raw(
+    raw: Mapping[str, Any] | None, marker: re.Pattern[str], template: str, redacted: Iterable[str]
+) -> str | None:
     if not isinstance(raw, Mapping):
         return None
     text = _error_text(raw)
-    return _reason(text, template) if text is not None and _reports(text, marker) else None
+    if text is None or not _reports(text, marker):
+        return None
+    return _reason(text, template, redacted)
 
 
-def _from_log(lines: Sequence[str], marker: re.Pattern[str], template: str) -> str | None:
+def _from_log(
+    lines: Sequence[str], marker: re.Pattern[str], template: str, redacted: Iterable[str]
+) -> str | None:
     for line in reversed(lines[-LOG_LINES:]):
         text = _log_text(line.strip(), marker)
         if text is not None:
-            return _reason(text, template)
+            return _reason(text, template, redacted)
     return None
 
 
@@ -184,8 +192,8 @@ def _from_error_object(error: Mapping[str, Any]) -> str | None:
     return message
 
 
-def _reason(text: str, template: str) -> str:
-    collapsed = " ".join(text[:MAX_SCAN].split())
+def _reason(text: str, template: str, redacted: Iterable[str]) -> str:
+    collapsed = " ".join(redact_all(text, redacted)[:MAX_SCAN].split())
     scrubbed = _SECRET.sub(REDACTED, collapsed)
     if len(scrubbed) > MAX_MESSAGE:
         scrubbed = scrubbed[: MAX_MESSAGE - 1] + "…"

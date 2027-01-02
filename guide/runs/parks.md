@@ -26,7 +26,8 @@ is present:
   records which protected files the operator accepts.
 - `retry` — re-run the errored step.
 - `skip_story` / `skip_epic` — skip the parked frame (skipped is never green).
-- `budget_raise` `{budget_usd}` — must exceed what is already spent.
+- `budget_raise` `{budget_usd}` — must exceed what is already spent: the Run's
+  `gate_spend_usd`, which can be higher than its `spend_usd`.
 - `cancel` — any non-terminal Run.
 - `start` — launch a Run created with `save: true`.
 
