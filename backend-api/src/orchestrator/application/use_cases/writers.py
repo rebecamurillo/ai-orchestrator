@@ -312,7 +312,7 @@ def resolve_dependent(
         None,
     )
     if blocking is not None:
-        _park_dependent(ports, dep, _dependency_reason(*blocking), own_uow=own_uow)
+        _park_dependent(ports, dep, blocking[0], _dependency_reason(*blocking), own_uow=own_uow)
         return
     if all(stored is not None and stored.status == "done" for _id, stored in predecessors):
         enqueue_saved_run(ports, engine, dep)
@@ -325,14 +325,32 @@ def _dependency_reason(pred_id: UUID, predecessor: Run | None) -> str:
     return DEPENDENCY_PARK_REASON.format(run_id=pred_id, status=predecessor.status)
 
 
-def _park_dependent(ports: WriterPorts, dep: Run, reason: str, *, own_uow: bool) -> None:
+def _park_dependent(
+    ports: WriterPorts, dep: Run, pred_id: UUID, reason: str, *, own_uow: bool
+) -> None:
     """Write the `dependency` park, in this function's own transaction or the caller's."""
     if not own_uow:
-        _write_dependency_park(ports, dep, reason)
+        _park_if_still_waiting(ports, dep.id, pred_id, reason)
         return
     with ports.uow:
-        _write_dependency_park(ports, dep, reason)
-        ports.uow.commit()
+        if _park_if_still_waiting(ports, dep.id, pred_id, reason):
+            ports.uow.commit()
+
+
+def _park_if_still_waiting(ports: WriterPorts, dep_id: UUID, pred_id: UUID, reason: str) -> bool:
+    """Park the dependent from its row read under its lock, only while it still waits on
+    `pred_id`: the caller's copy is unlocked and may predate a `cancel` (AD-8). Locks go
+    predecessor → dependent, and `after_run_ids` is a DAG (AD-12), so this cannot deadlock."""
+    current = ports.runs.get_for_update(dep_id)
+    if (
+        current is None
+        or current.status != "queued"
+        or current.engine_ref
+        or pred_id not in current.after_run_ids
+    ):
+        return False
+    _write_dependency_park(ports, current, reason)
+    return True
 
 
 def _write_dependency_park(ports: WriterPorts, dep: Run, reason: str) -> None:
