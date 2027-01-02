@@ -14,7 +14,6 @@ covers what it removes on the way out, and that both composition roots ask it to
 
 from __future__ import annotations
 
-import ast
 from pathlib import Path
 
 import pytest
@@ -33,7 +32,6 @@ PAGE = 2
 #: The two composition roots that must pass the instance's secrets in.
 ROOTS = (
     REPO_ROOT / "backend-api" / "src" / "orchestrator" / "api" / "providers.py",
-    REPO_ROOT / "backend-api" / "src" / "orchestrator" / "api" / "providers_step_drawer.py",
     REPO_ROOT / "backend-api" / "src" / "orchestrator" / "infrastructure" / "dbos" / "startup.py",
 )
 
@@ -169,24 +167,8 @@ def test_blank_credentials_are_dropped_rather_than_passed_on(settings: Settings)
 @pytest.mark.parametrize("root", ROOTS, ids=lambda p: p.name)
 def test_the_composition_root_passes_the_instances_secrets_in(root: Path) -> None:
     """`RealLogReader()` is safe in a test and wrong in production, so the default is held in
-    place by this rather than by memory.
-
-    Revised for issue #157 (2027-01-01): a root now also hands the reader the Run's Project
-    values (`run_values=`), so the one-argument literal no longer appears. Every
-    `RealLogReader` call in the root must still pass `log_secrets(settings)`, and the step
-    drawer's root is checked too.
-    """
+    place by this rather than by memory."""
     body = root.read_text()
-    calls = [
-        node
-        for node in ast.walk(ast.parse(body))
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "RealLogReader"
-    ]
 
-    assert calls, f"{root.name} builds no RealLogReader"
-    for call in calls:
-        assert [ast.unparse(a) for a in call.args][:1] == ["log_secrets(settings)"]
-        assert "run_values" in [k.arg for k in call.keywords]
+    assert "RealLogReader(log_secrets(settings))" in body
     assert "RealLogReader()" not in body

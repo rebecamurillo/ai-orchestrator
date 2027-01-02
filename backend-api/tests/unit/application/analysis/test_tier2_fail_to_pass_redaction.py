@@ -28,3 +28,20 @@ def test_a_project_value_in_a_failure_reason_is_redacted_in_the_listing() -> Non
     assert rows[0]["reason"] == f"expected {REDACTION}"
     assert [row["outcome"] for row in rows[:2]] == ["fail", "skipped"]
     assert set(rows[0]) == {"file", "classname", "name", "outcome", "reason"}
+
+
+def test_a_long_line_of_a_multi_line_value_in_a_failure_reason_is_redacted() -> None:
+    value = "-----BEGIN KEY-----\nAAAABBBBCCCC\n-----END KEY-----"
+    report = (
+        "<testsuite>"
+        + _case("new0", '<failure message="got AAAABBBBCCCC"/>')
+        + _case("new1", "<skipped/>")
+        + "</testsuite>"
+    )
+    harness = f2p_harness(report)
+    harness.env = {"KEY": value, "MODE": "fail"}
+
+    listed = next(a for a in harness.run().artifacts if a.tool == "fail_to_pass")
+
+    assert b"AAAABBBBCCCC" not in listed.body
+    assert json.loads(listed.body)[0]["reason"] == f"got {REDACTION}"

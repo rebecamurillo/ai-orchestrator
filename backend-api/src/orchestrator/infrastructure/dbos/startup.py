@@ -181,8 +181,8 @@ def walker_deps(
             harnesses=build_harnesses(settings, runner),
             harness_env=build_harness_env(settings),
             attempt_writes=partial(open_writer_ports, session_factory),
-            logs=RealLogReader(
-                log_secrets(settings), run_values=project_log_values(session_factory, settings)
+            logs=RealLogReader(log_secrets(settings)).for_runs(
+                project_log_values(session_factory, settings)
             ),
             step_log=FsStepLog(str(settings.work_dir), log_secrets(settings)),
             spend_writes=partial(open_spend_ports, session_factory, gateway),

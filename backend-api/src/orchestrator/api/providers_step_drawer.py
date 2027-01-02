@@ -30,9 +30,8 @@ def step_drawer_ports(request: Request) -> Iterator[StepDrawerPorts]:
             runs=SQLAlchemyRunRepository(uow.session),
             steps=SQLAlchemyStepRunRepository(uow.session),
             attempts=SQLAlchemyAttemptRepository(uow.session),
-            logs=RealLogReader(
-                log_secrets(settings),
-                run_values=cache(project_log_values(session_factory, settings)),
+            logs=RealLogReader(log_secrets(settings)).for_runs(
+                cache(project_log_values(session_factory, settings))
             ),
             history=SubprocessGitHistory(),
             facts=SQLAlchemyFactSetRepository(uow.session),

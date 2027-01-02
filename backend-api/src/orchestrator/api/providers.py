@@ -274,9 +274,8 @@ def run_view_ports(request: Request) -> Iterator[RunViewPorts]:
             gate_records=SQLAlchemyGateRecordRepository(uow.session),
             projects=SQLAlchemyProjectRepository(uow.session),
             repositories=SQLAlchemyRepositoryRepository(uow.session),
-            logs=RealLogReader(
-                log_secrets(settings),
-                run_values=cache(project_log_values(session_factory, settings)),
+            logs=RealLogReader(log_secrets(settings)).for_runs(
+                cache(project_log_values(session_factory, settings))
             ),
             clock=SystemClock(),
             tracer=build_tracer(settings),

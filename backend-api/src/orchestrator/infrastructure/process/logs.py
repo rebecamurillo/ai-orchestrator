@@ -27,7 +27,7 @@ from uuid import UUID
 
 from pydantic import SecretStr
 
-from orchestrator.domain.redaction import REDACTION, redact_all
+from orchestrator.domain.redaction import redact_all, redact_all_bytes, redaction_forms
 from orchestrator.infrastructure.settings import Settings
 
 _NEWLINE = ord(b"\n")  # 10 — avoids PLR2004 "magic value" in byte comparisons
@@ -61,11 +61,12 @@ class RealLogReader:
 
     `secrets` defaults to empty so a test that reads a fixture log needs no instance
     configuration, and every composition root (`api/providers.py`,
-    `api/providers_step_drawer.py`, `infrastructure/dbos/startup.py`) passes
-    `log_secrets(settings)` and, as `run_values`, the Run's Project values (AD-34: every
-    project variable is treated as secret). `tests/unit/test_log_redaction.py` asserts
-    none of them constructs a bare reader, because a default that is safe in a test and
-    wrong in production has to be held in place by something.
+    `api/providers_step_drawer.py`, `infrastructure/dbos/startup.py`) builds
+    `RealLogReader(log_secrets(settings)).for_runs(…)` with the Run's Project values
+    (AD-34: every project variable is treated as secret). `tests/unit/test_log_redaction.py`
+    and `test_log_redaction_project_values.py` assert none of them constructs a bare
+    reader, because a default that is safe in a test and wrong in production has to be held
+    in place by something.
     """
 
     def __init__(
@@ -76,10 +77,16 @@ class RealLogReader:
         self._secrets = tuple(s for s in secrets if s)
         self._run_values = run_values
 
+    def for_runs(self, run_values: Callable[[UUID], Sequence[str]]) -> RealLogReader:
+        """This reader, also redacting the Project values `run_values` answers for the Run a
+        log belongs to."""
+        return RealLogReader(self._secrets, run_values=run_values)
+
     def _values(self, path: str) -> tuple[str, ...]:
-        """The instance secrets plus the Project values of the Run whose folder holds `path`
-        (`logs/{run_id}/…`, the one layout `application/steps/context.log_path` defines).
-        A path outside that layout is redacted with the instance secrets only (issue #157)."""
+        """The instance secrets plus every form of the Project values of the Run whose folder
+        holds `path` (`logs/{run_id}/…`, the one layout `application/steps/context.log_path`
+        defines; `domain/redaction.redaction_forms`). A path outside that layout is redacted
+        with the instance secrets only (issue #157)."""
         if self._run_values is None:
             return self._secrets
         file = Path(path)
@@ -89,19 +96,7 @@ class RealLogReader:
             run_id = UUID(file.parent.name)
         except ValueError:
             return self._secrets
-        return (*self._secrets, *(v for v in self._run_values(run_id) if v))
-
-    @staticmethod
-    def _scrub_bytes(data: bytes, values: Sequence[str]) -> bytes:
-        """The same replacement on raw bytes, so `read_raw` never has to decode.
-
-        Decoding to redact and re-encoding would rewrite every byte sequence that is not
-        valid UTF-8 — a download is meant to be the file, and only the secrets in it
-        should differ. Longest first, as `redact_all` does.
-        """
-        for value in sorted(set(values), key=len, reverse=True):
-            data = data.replace(value.encode("utf-8"), REDACTION.encode("utf-8"))
-        return data
+        return (*self._secrets, *redaction_forms(self._run_values(run_id)))
 
     def tail(self, path: str | None, n: int) -> list[str]:
         """The last `n` lines of the file at `path`; `[]` when there is nothing to read.
@@ -168,9 +163,14 @@ class RealLogReader:
         )
 
     def read_raw(self, path: str) -> bytes | None:
-        """The full raw content of the file, redacted, or `None` on `OSError` (GC'd)."""
+        """The full raw content of the file, redacted, or `None` on `OSError` (GC'd).
+
+        Redacted on the bytes, never decoded: decoding to redact and re-encoding would
+        rewrite every byte sequence that is not valid UTF-8 — a download is meant to be the
+        file, and only the secrets in it should differ.
+        """
         try:
             data = Path(path).read_bytes()
         except OSError:
             return None
-        return self._scrub_bytes(data, self._values(path))
+        return redact_all_bytes(data, self._values(path))

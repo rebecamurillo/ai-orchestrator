@@ -36,7 +36,10 @@ HTTP_CREATED = 201
 TIMEOUT_SECONDS = 10.0
 WALK_TIMEOUT_SECONDS = 60.0
 POLL_INTERVAL_SECONDS = 0.5
-TERMINAL = {"done", "failed", "cancelled", "needs_you"}
+#: A Run in one of these holds no slot; `needs_you` does, and is cancelled before the test
+#: fails.
+ENDED = {"done", "failed", "cancelled"}
+STOPPED = {*ENDED, "needs_you"}
 REDACTION = "***"
 STEP = "leak"
 
@@ -97,14 +100,43 @@ def walked_run(api: httpx.Client, project_id: str, repository_id: str, value: st
     created = api.post(RUNS, json=run_payload(name, repository_id, project_id=project_id))
     assert created.status_code == HTTP_CREATED, created.text
     run_id = str(created.json()["run"]["id"])
+    status, why = "queued", ""
+    try:
+        status = walk(api, run_id)
+        why = api.get(f"{RUNS}/{run_id}/detail").text
+    finally:
+        if status not in ENDED:
+            stop(api, run_id)
+    assert status == "done", f"run {run_id} is {status} after the walk: {why}"
+    return run_id
+
+
+def status_of(api: httpx.Client, run_id: str) -> str:
+    response = api.get(f"{RUNS}/{run_id}")
+    assert response.status_code == HTTP_OK, response.text
+    return str(response.json()["status"])
+
+
+def walk(api: httpx.Client, run_id: str) -> str:
+    """The Run's status once it ended or parked, or as it stands when the deadline passed."""
     deadline = time.monotonic() + WALK_TIMEOUT_SECONDS
-    while time.monotonic() < deadline:
-        status = api.get(f"{RUNS}/{run_id}").json()["status"]
-        if status in TERMINAL:
-            assert status == "done", api.get(f"{RUNS}/{run_id}/detail").text
-            return run_id
+    status = status_of(api, run_id)
+    while status not in STOPPED and time.monotonic() < deadline:
         time.sleep(POLL_INTERVAL_SECONDS)
-    pytest.fail(f"run {run_id} did not finish within {WALK_TIMEOUT_SECONDS:.0f}s")
+        status = status_of(api, run_id)
+    return status
+
+
+def stop(api: httpx.Client, run_id: str) -> None:
+    """Cancel a Run that did not end by itself, and wait until it has ended. A parked Run
+    holds one of the stack's `MAX_ACTIVE_RUNS` slots (2 in CI), so a Run left behind here
+    starves every module after this one."""
+    api.post(f"{RUNS}/{run_id}/signals", json={"kind": "cancel", "payload": {"confirm": True}})
+    deadline = time.monotonic() + WALK_TIMEOUT_SECONDS
+    while status_of(api, run_id) not in ENDED:
+        if time.monotonic() >= deadline:
+            pytest.fail(f"run {run_id} was not cancelled within {WALK_TIMEOUT_SECONDS:.0f}s")
+        time.sleep(POLL_INTERVAL_SECONDS)
 
 
 def reads(api: httpx.Client, run_id: str) -> dict[str, Any]:
