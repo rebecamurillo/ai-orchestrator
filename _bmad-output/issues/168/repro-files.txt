@@ -1,0 +1,4 @@
+backend-api/tests/unit/application/test_terminal_poll_cancelled_at_threshold.py
+backend-api/tests/unit/application/test_spend_read_time.py
+backend-api/tests/unit/application/test_start_signal_lock.py
+backend-api/tests/unit/application/test_worktree_gc_stale_copy.py
