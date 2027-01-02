@@ -188,6 +188,10 @@ class Git(AnalysisGit, git_ignored.IgnoredPaths, git_commit_blocker.CommitBlocke
         """
         ...
 
+    def divergent_branch(self, worktree: Path) -> str | None:
+        """The checked-out branch when it and the fetched `origin/{branch}` diverge, else `None`."""
+        ...
+
     def merge_in_progress(self, worktree: Path) -> bool:
         """A merge stopped in this worktree is waiting to be concluded: `MERGE_HEAD` resolves."""
         ...
