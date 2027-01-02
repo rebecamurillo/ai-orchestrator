@@ -13,10 +13,12 @@ import structlog
 
 from orchestrator.application.rules.initiative_status import build_index
 from orchestrator.domain.entities.initiative import Initiative
+from orchestrator.domain.entities.run_records import ROOT_PATH
 from orchestrator.domain.ports.clock import Clock
 from orchestrator.domain.ports.initiative_runs import InitiativeRunReads
 from orchestrator.domain.ports.initiatives import InitiativeRepository
 from orchestrator.domain.ports.pull_requests import PullRequests
+from orchestrator.domain.ports.run_records import RunRepositoryRecords
 from orchestrator.domain.ports.unit_of_work import UnitOfWork
 
 log = structlog.get_logger(__name__)
@@ -27,6 +29,7 @@ COMPARE_URL_PATTERN = re.compile(
 )
 UNREADABLE = "GitHub unreadable"
 UNPARSABLE = "unparsable compare url"
+NO_COMMIT = "build pushed no commit"
 
 PullRequestKey = tuple[str, str, str, str]  # owner, repo, base, branch
 
@@ -38,6 +41,7 @@ class InitiativePrCheckPorts:
     runs: InitiativeRunReads
     pull_requests: PullRequests
     clock: Clock
+    records: RunRepositoryRecords | None = None
 
 
 def run_initiative_pr_check(ports: InitiativePrCheckPorts) -> tuple[UUID, ...]:
@@ -65,6 +69,11 @@ def _build_keys(ports: InitiativePrCheckPorts, initiative: Initiative) -> list[P
     # build of an earlier round, with a reopened round after it, is not checked.
     if latest is None or newest is None or newest.id != latest.id or latest.status != "done":
         return []
+    if _pushed_no_commit(ports, latest.id):
+        # A branch pushed at the base tip compares `identical` the day it is pushed: GitHub
+        # cannot tell it from a landed one (issue 111, decision 2027-01-01).
+        log.info("initiative_pr_check", reason=NO_COMMIT, initiative_id=str(initiative.id))
+        return []
     keys: list[PullRequestKey] = []
     for url in latest.compare_urls:
         found = COMPARE_URL_PATTERN.match(url)
@@ -78,6 +87,15 @@ def _build_keys(ports: InitiativePrCheckPorts, initiative: Initiative) -> list[P
             continue
         keys.append((found["owner"], found["repo"], found["base"], found["branch"]))
     return keys
+
+
+def _pushed_no_commit(ports: InitiativePrCheckPorts, run_id: UUID) -> bool:
+    if ports.records is None:
+        return False
+    record = ports.records.get(run_id, ROOT_PATH)
+    if record is None or record.base_tip is None or record.head_pushed is None:
+        return False
+    return record.base_tip == record.head_pushed
 
 
 def _all_merged(
