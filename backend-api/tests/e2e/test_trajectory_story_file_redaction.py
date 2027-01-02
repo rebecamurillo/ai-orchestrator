@@ -4,7 +4,9 @@
 The unit suite proves the redaction at write and at read over fakes. Only the running stack
 proves the chain: a value stored encrypted through `POST /projects`, decrypted by the walker's
 `run_values`, removed from the committed Story file before the append-only `trajectory` row
-is written, and absent from `GET /projects/{id}/trajectories.jsonl`.
+is written, and absent from `GET /projects/{id}/trajectories.jsonl`. The export redacts at
+read as well, so the write is proven on the stored `trajectory.story_file` row, read from the
+database as the other e2e modules read theirs.
 
 It runs the gates fixture on the `fake` harness (`ORCH_TEST_MODE=1`): story 1 blocks, the
 Operator answers, and the second dispatch echoes its prompt — the Answer clause quoting the
@@ -20,11 +22,16 @@ import json
 import os
 from collections.abc import Iterator
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
 
+from orchestrator.infrastructure.db import (
+    SQLAlchemyTrajectoryRepository,
+    create_engine_from,
+    create_session_factory,
+)
 from orchestrator.infrastructure.settings import Settings
 from tests.e2e.helpers.gates_fixture import GatesFixture
 from tests.e2e.helpers.templates import save_epic_pair
@@ -78,9 +85,21 @@ def test_mode(api: httpx.Client) -> None:
 
 
 @pytest.fixture(scope="module")
-def recorded(api: httpx.Client, gates: GatesFixture, test_mode: None) -> dict[str, Any]:
-    """Story 1's trajectory row, as the export serves it, in a Project whose variable value
-    is the Operator's answer; the Run is cancelled before this returns."""
+def sessions(settings: Settings) -> Iterator[Any]:
+    engine = create_engine_from(settings)
+    try:
+        yield create_session_factory(engine)
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture(scope="module")
+def recorded(
+    api: httpx.Client, gates: GatesFixture, test_mode: None, sessions: Any
+) -> dict[str, str]:
+    """Story 1's trajectory Story file, as the export serves it and as the row stores it, in
+    a Project whose variable value is the Operator's answer; the Run is cancelled before
+    this returns."""
     project = api.post(
         PROJECTS,
         json={
@@ -137,13 +156,28 @@ def recorded(api: httpx.Client, gates: GatesFixture, test_mode: None) -> dict[st
         rows = [json.loads(line) for line in export.content.decode().splitlines()]
         row = next((r for r in rows if r["run_id"] == run_id), None)
         assert row is not None, f"no trajectory row for run {run_id}: {rows}"
-        return dict(row)
+        with sessions() as session:
+            trajectories = SQLAlchemyTrajectoryRepository(session).list_for_project(
+                UUID(project_id)
+            )
+            stored = [t.story_file for t in trajectories if str(t.run_id) == run_id]
+        assert len(stored) == 1, f"trajectory rows stored for run {run_id}: {len(stored)}"
+        return {"exported": row["story_file"], "stored": stored[0]}
     finally:
         stop(api, run_id)
 
 
-def test_the_exported_story_file_carries_no_project_value(recorded: dict[str, Any]) -> None:
-    story_file = recorded["story_file"]
+def test_the_exported_story_file_carries_no_project_value(recorded: dict[str, str]) -> None:
+    story_file = recorded["exported"]
+
+    assert "status: done" in story_file
+    assert ANSWER not in story_file
+    assert REDACTION in story_file
+
+
+def test_the_stored_story_file_carries_no_project_value(recorded: dict[str, str]) -> None:
+    """The export redacts at read too, so only the stored row proves the write."""
+    story_file = recorded["stored"]
 
     assert "status: done" in story_file
     assert ANSWER not in story_file

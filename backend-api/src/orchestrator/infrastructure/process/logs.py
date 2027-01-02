@@ -56,6 +56,14 @@ def log_secrets(settings: Settings) -> tuple[str, ...]:
     return tuple(values)
 
 
+def stored_secrets(settings: Settings) -> tuple[str, ...]:
+    """The instance's secrets removed from agent-written text that is stored, served or sent:
+    `log_secrets` and `LANGFUSE_PUBLIC_KEY`, which the settings keep as a plain string but
+    the harness process holds like the others (issue #170)."""
+    public = settings.langfuse_public_key
+    return (*log_secrets(settings), public) if public else log_secrets(settings)
+
+
 class RealLogReader:
     """Reads `Attempt.log_path` back for the Run detail's `StepRow.latest.log_tail`.
 

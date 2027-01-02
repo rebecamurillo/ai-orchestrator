@@ -2,8 +2,9 @@
 
 The application layer redacts the Run's Project values and never holds `LITELLM_API_KEY` or
 the Langfuse keys, so the session factory the composition root builds removes them from a
-stop reason, a session reply, a verdict and a trajectory's Story file before they are
-stored (AD-5, hard rule 5). No database: the flush hook is fired on an unbound session.
+stop reason, its gate record's text, a session reply, a verdict and a trajectory's Story
+file before they are stored (AD-5, hard rule 5). No database: the flush hook is fired on an
+unbound session.
 """
 
 from __future__ import annotations
@@ -17,7 +18,12 @@ from orchestrator import main as main_module
 from orchestrator.domain.ids import new_id
 from orchestrator.domain.redaction import REDACTION
 from orchestrator.infrastructure.db import create_engine_from, create_session_factory
-from orchestrator.infrastructure.db.models.run import AttemptRow, RunRow, StepRunRow
+from orchestrator.infrastructure.db.models.run import (
+    AttemptRow,
+    GateRecordRow,
+    RunRow,
+    StepRunRow,
+)
 from orchestrator.infrastructure.db.models.trajectory import TrajectoryRow
 from orchestrator.infrastructure.db.secret_scrub import SCRUBBED, scrub_rows
 from orchestrator.infrastructure.settings import Settings
@@ -53,8 +59,25 @@ def test_a_stop_reason_reply_verdict_and_story_file_lose_the_secret(
     assert attempt.output_ref == f"{REDACTION} in the story"
     assert attempt.reply == f"the key is {REDACTION}"
     assert attempt.verdict_text == f"- {REDACTION}"
-    assert attempt.verdict_fields == {"status": "fail", REDACTION: [f"x {REDACTION}", 3, None]}
+    assert attempt.verdict_fields == {"status": "fail", SECRET: [f"x {REDACTION}", 3, None]}
     assert trajectory.story_file == f'{{"key": "{REDACTION}"}}'
+    session.close()
+
+
+def test_a_gate_record_loses_the_secret_from_its_text_but_keeps_its_payload(
+    env: dict[str, str],
+) -> None:
+    factory = create_session_factory(create_engine_from(Settings()), (SECRET,))
+    session = factory()
+    payload = {"text": f"use {SECRET}", "kind": "blocked", "mode": "session"}
+    record = GateRecordRow(id=new_id(), text=f"Blocking condition: {SECRET}", payload=payload)
+    session.add(record)
+
+    _flush(session)
+
+    assert record.text == f"Blocking condition: {REDACTION}"
+    assert record.payload == {"text": f"use {SECRET}", "kind": "blocked", "mode": "session"}
+    assert SCRUBBED[GateRecordRow] == ("text",)
     session.close()
 
 
@@ -96,6 +119,7 @@ def test_every_scrubbed_column_exists_on_its_row() -> None:
 
 
 def test_main_builds_its_session_factory_with_the_instance_secrets() -> None:
-    source = inspect.getsource(main_module.main)
+    source = "".join(inspect.getsource(main_module.main).split())
 
-    assert "create_session_factory(create_engine_from(settings), log_secrets(settings))" in (source)
+    expected = "create_session_factory(create_engine_from(settings),stored_secrets(settings))"
+    assert expected in source

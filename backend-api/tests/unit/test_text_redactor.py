@@ -2,7 +2,9 @@
 
 `RealLogReader.redact` removes the instance credentials and, for the Run asked about, every
 form of its Project values — the same set a log of that Run is redacted with. The API's
-`text_redactor` builds it from `app.state` on the first text only.
+`text_redactor` builds it from `app.state` on the first text only. The instance credentials
+are `stored_secrets`: the `SecretStr` settings and `LANGFUSE_PUBLIC_KEY`, which the
+settings keep as a plain string.
 """
 
 from __future__ import annotations
@@ -16,10 +18,15 @@ import pytest
 from orchestrator.api import providers_base
 from orchestrator.api.providers_base import SESSION_FACTORY, SETTINGS, text_redactor
 from orchestrator.domain.redaction import REDACTION
-from orchestrator.infrastructure.process.logs import RealLogReader
+from orchestrator.infrastructure.process.logs import (
+    RealLogReader,
+    log_secrets,
+    stored_secrets,
+)
 from orchestrator.infrastructure.settings import Settings
 
 INSTANCE = "sk-instance-credential-170"
+PUBLIC = "pk-lf-public-key-170"
 VALUE = "proj-value-170"
 RUN_ID = UUID("01940000-0000-7000-8000-000000000170")
 OTHER_RUN_ID = UUID("01940000-0000-7000-8000-000000000171")
@@ -42,6 +49,40 @@ def test_a_reader_without_run_values_removes_the_instance_secret_only() -> None:
     reader = RealLogReader((INSTANCE,))
 
     assert reader.redact(RUN_ID, f"{INSTANCE} {VALUE}") == f"{REDACTION} {VALUE}"
+
+
+def test_the_stored_secrets_add_the_langfuse_public_key_when_it_is_set(
+    env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LITELLM_API_KEY", INSTANCE)
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", PUBLIC)
+    settings = Settings()
+
+    assert stored_secrets(settings) == (*log_secrets(settings), PUBLIC)
+    assert INSTANCE in stored_secrets(settings)
+
+
+def test_a_blank_langfuse_public_key_adds_nothing(
+    env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LANGFUSE_BASE_URL", "")
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "")
+    settings = Settings()
+
+    assert stored_secrets(settings) == log_secrets(settings)
+
+
+def test_the_api_redactor_removes_the_langfuse_public_key(
+    env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(providers_base, "project_log_values", lambda *_: values)
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", PUBLIC)
+    state = SimpleNamespace(**{SESSION_FACTORY: object(), SETTINGS: Settings()})
+    request = SimpleNamespace(app=SimpleNamespace(state=state))
+
+    redact = text_redactor(request)  # type: ignore[arg-type]
+
+    assert redact(OTHER_RUN_ID, f"key {PUBLIC}") == f"key {REDACTION}"
 
 
 def test_the_api_redactor_reads_its_adapters_once_on_the_first_text(

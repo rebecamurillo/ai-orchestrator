@@ -21,7 +21,7 @@ from orchestrator.domain.ports.git import Git
 from orchestrator.domain.ports.setup_record import SetupRecord
 from orchestrator.domain.redaction import TextRedactor
 from orchestrator.infrastructure.db.project_values import project_log_values
-from orchestrator.infrastructure.process.logs import RealLogReader, log_secrets
+from orchestrator.infrastructure.process.logs import RealLogReader, stored_secrets
 from orchestrator.infrastructure.setup_record import FsSetupRecord
 
 #: The attributes `create_app` stores its adapters under.
@@ -84,7 +84,7 @@ def text_redactor(request: Request) -> TextRedactor:
             session_factory = from_state(request, SESSION_FACTORY)
             settings = from_state(request, SETTINGS)
             values = cache(project_log_values(session_factory, settings))
-            built.append(RealLogReader(log_secrets(settings)).for_runs(values).redact)
+            built.append(RealLogReader(stored_secrets(settings)).for_runs(values).redact)
         return built[0](run_id, text)
 
     return redact

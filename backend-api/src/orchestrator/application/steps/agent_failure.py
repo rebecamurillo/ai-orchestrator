@@ -16,6 +16,8 @@ chat post, so the values are removed here, where each reason is made, in every f
 
 from __future__ import annotations
 
+from typing import Any
+
 from orchestrator.application.rules import harness_failure, provider_failure
 from orchestrator.application.steps.context import StepContext
 from orchestrator.domain.ports.harness import HarnessResult
@@ -72,12 +74,25 @@ def redacted(result: StepResult, values: tuple[str, ...]) -> StepResult:
         verdict = verdict.model_copy(
             update={
                 "text": redact_all(verdict.text, values),
-                "fields": redact_tree(verdict.fields, values),
+                "fields": verdict_fields(verdict.fields, values),
             }
         )
     return result.model_copy(
         update={"reason": redact_text(result.reason, values), "park": park, "verdict": verdict}
     )
+
+
+def verdict_fields(fields: dict[str, Any], values: tuple[str, ...]) -> dict[str, Any]:
+    """A verdict's fields with `values` removed where no reader routes on them.
+
+    `initiative_next` routes on the list under the gate's `owners_key`, read from the stored
+    fields, and that key is not known here. So the keys are kept (`redact_tree` never renames
+    one) and a top-level list is kept as the agent wrote it: with any Project value, even
+    `s`, the owners the initiative reads are the ones the gate named (issue #170)."""
+    return {
+        key: item if isinstance(item, list) else redact_tree(item, values)
+        for key, item in fields.items()
+    }
 
 
 def redact_text(text: str | None, values: tuple[str, ...]) -> str | None:

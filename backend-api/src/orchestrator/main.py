@@ -125,7 +125,7 @@ from orchestrator.infrastructure.git import SubprocessGit
 from orchestrator.infrastructure.harness import build_harnesses  # noqa: F401
 from orchestrator.infrastructure.logging import configure_logging
 from orchestrator.infrastructure.metrics_catalogue import validate_shipped_catalogue
-from orchestrator.infrastructure.process.logs import log_secrets
+from orchestrator.infrastructure.process.logs import stored_secrets
 from orchestrator.infrastructure.settings import Settings
 from orchestrator.infrastructure.skills_install import install_operator_skills
 from orchestrator.infrastructure.template_folder_seed import seed_folder_templates
@@ -350,7 +350,7 @@ def main() -> None:
     if not settings.tracing_enabled:
         log.warning("tracing disabled", traces="absent")
     # none of these opens a connection, so this stays inside the "no I/O before start-up" rule
-    session_factory = create_session_factory(create_engine_from(settings), log_secrets(settings))
+    session_factory = create_session_factory(create_engine_from(settings), stored_secrets(settings))
     # the one place the git adapter is named. It holds GITHUB_TOKEN for the subprocess
     # environments it builds itself, and puts it nowhere else (AD-5)
     git = SubprocessGit(settings.github_token.get_secret_value())

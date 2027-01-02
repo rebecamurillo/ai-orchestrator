@@ -67,10 +67,11 @@ def redact_all(text: str, values: Iterable[str]) -> str:
 
 
 def redact_tree(value: Any, values: Iterable[str]) -> Any:
-    """A JSON-safe value with every string in it, mapping keys included, redacted."""
+    """A JSON-safe value with every string leaf in it redacted. Mapping keys are kept as they
+    are: a reader looks a field up by its key, and a short value would rename it."""
     values = tuple(values)
     if isinstance(value, dict):
-        return {redact_all(str(k), values): redact_tree(v, values) for k, v in value.items()}
+        return {k: redact_tree(v, values) for k, v in value.items()}
     if isinstance(value, list):
         return [redact_tree(item, values) for item in value]
     return redact_all(value, values) if isinstance(value, str) else value
