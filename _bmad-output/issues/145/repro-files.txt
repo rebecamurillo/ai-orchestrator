@@ -1,3 +1,0 @@
-backend-api/tests/unit/application/test_dependency_park_locked.py
-backend-api/tests/unit/application/test_spend_reread_lock.py
-backend-api/tests/unit/application/test_terminal_poll_stale_run.py
