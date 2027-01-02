@@ -132,3 +132,9 @@ only) → `update_project` (set variables) → `preflight_run` → `create_run`.
   omitted variable is dropped; an omitted `log_prompt_content` keeps its stored value.
 - Every project variable is secret. It leaves the API as `{name, masked}`. A variable sent
   without `value` keeps its stored value. A value can be replaced and never read back.
+- A value a Run prints shows as `***` in the step log pages, the log download, the log tail
+  and the analysis output. The match is on the value's text, also in its JSON-escaped form.
+  So a very short value (`1`, `true`, `test`) hides every place that text appears: keep
+  short settings that are not secret out of project variables when that gets in the way.
+- The redaction uses the project's current values. A value you changed or removed is no
+  longer hidden in the logs of older Runs. The log file on disk is not redacted.
