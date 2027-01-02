@@ -4431,6 +4431,11 @@ export interface components {
             /** Created At */
             created_at: string;
             /**
+             * Gate Spend Usd
+             * @description The spend the budget check compares against budget_usd.
+             */
+            gate_spend_usd?: string;
+            /**
              * Id
              * Format: uuid
              */
@@ -4805,6 +4810,11 @@ export interface components {
             budget_usd: string | null;
             /** Created At */
             created_at: string;
+            /**
+             * Gate Spend Usd
+             * @description The spend the budget check compares against budget_usd.
+             */
+            gate_spend_usd?: string;
             /**
              * Id
              * Format: uuid
