@@ -313,9 +313,20 @@ def _outcome(ctx: StepContext, stop: _Stop, result: HarnessResult, text: str | N
         line = ACCEPTED.format(files=PATHS.join(reviewed.approved_files))
     else:
         line = ANSWERED.format(line=_first_line(said))
+    values = agent_failure.project_values(ctx)
+    line, reviewed = redact_all(line, values), _shown(reviewed, values)
     return StepResult(
         status="error", gate=ctx.row.gate, output_ref=log_ref, reason=line, consult=reviewed
     )
+
+
+def _shown(reviewed: Consult, values: tuple[str, ...]) -> Consult:
+    """What the consult stores for display, redacted (issue #163): the reason only a record
+    carries, and `answer_shown`; `answer` is what the agent is resumed with, as written."""
+    if not values:
+        return reviewed
+    shown, reason = redact_all(reviewed.answer, values), redact_all(reviewed.reason, values)
+    return reviewed.model_copy(update={"answer_shown": shown, "reason": reason})
 
 
 def _crash(ctx: StepContext, result: HarnessResult, block: Mapping[str, Any]) -> str | None:

@@ -103,7 +103,7 @@ def apply_consult(
             event="senior_answer",
             actor="senior",
             path=row.path,
-            text=found.answer,
+            text=found.answer if found.answer_shown is None else found.answer_shown,
             attempt_n=attempt_n,
             payload=payload,
         ),
