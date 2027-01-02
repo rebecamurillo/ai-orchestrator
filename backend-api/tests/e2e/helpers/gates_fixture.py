@@ -9,9 +9,9 @@ the same stack must not find the first one's work already there.
 **Both topologies, the same way `tests/e2e/test_clone_check.py::Fixtures` does it.** Under
 CI the backend is a process on this machine, so writing `WORK_DIR` directly is writing its
 filesystem; under `make up` / `make e2e` only the named volumes are shared, so the same
-script runs through `docker compose exec -T backend-api`. Each route is tried in turn and a
-failure of both is reported with what each said — never skipped, because a gate that skips
-when the stack is missing reports success for a suite that ran nothing.
+script runs through `docker compose exec -T backend-api`, which `_either` tries first. Each
+route is tried in turn and a failure of both is reported with what each said — never skipped,
+because a gate that skips when the stack is missing reports success for a suite that ran nothing.
 
 **The workflow it runs is the suite's own.** `tests/e2e/helpers/templates.py` posts the
 test-owned epic and story fixtures (Operator ruling, 2026-10-15: no test follows
@@ -117,10 +117,16 @@ class GatesFixture:
         return tuple(line.strip() for line in listed.splitlines() if line.strip())
 
     def _either(self, script: str, here: list[str], inside: list[str], what: str) -> str:
-        """Run `script` on this host, else in the container; fail naming both refusals."""
+        """Run `script` in the backend container, else on this host; fail naming both refusals.
+
+        The container goes first because the host route can succeed where the backend cannot
+        read: a Run's session is itself a container whose own `/work` is writable and is not
+        the stack's. A container of the project answers only when the stack is containerised;
+        under CI the backend is a process on the runner, `compose exec` refuses at once
+        (`service "backend-api" is not running`) and the host route is the one that works.
+        """
         refusals: list[str] = []
         routes = (
-            (["sh", "-c", script, "sh", *here], "on this host"),
             (
                 [
                     *("docker", "compose", "exec", "-T", "backend-api"),
@@ -128,6 +134,7 @@ class GatesFixture:
                 ],
                 "in the backend-api container",
             ),
+            (["sh", "-c", script, "sh", *here], "on this host"),
         )
         for command, where in routes:
             try:
