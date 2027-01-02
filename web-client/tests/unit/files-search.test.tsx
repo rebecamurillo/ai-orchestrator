@@ -200,7 +200,9 @@ describe('FilesTree · the / key', () => {
     $filesSearchPending.set(true);
     render(createElement(FilesTree, { scope: INITIATIVE }));
     await screen.findByText(/^Files could not be read\./);
-    expect($filesSearchPending.get()).toBe(false);
+    // The flag is cleared in an effect, after the commit that shows the text
+    // (issue #176, 2027-01-02).
+    await waitFor(() => expect($filesSearchPending.get()).toBe(false));
     route();
     fireEvent.click(screen.getByRole('button', { name: 'Read again' }));
     const field = await screen.findByRole('searchbox', { name: 'Find a file' });
