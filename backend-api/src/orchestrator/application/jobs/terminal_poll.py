@@ -138,7 +138,12 @@ def _store(ports: TerminalPollPorts, run: Run, count: int) -> None:
         return
     writers = ports.signal.writers
     with writers.uow:
-        writers.runs.update(run.model_copy(update={"terminal_clean_polls": count}))
+        # the fire's copy may predate a `cancel` or a `terminal_release`: write only the
+        # counter, over the row read under its lock, and only while it is still polled
+        current = writers.runs.get_for_update(run.id)
+        if current is None or current.status != "needs_you" or not current.terminal_session:
+            return
+        writers.runs.update(current.model_copy(update={"terminal_clean_polls": count}))
         writers.uow.commit()
 
 
