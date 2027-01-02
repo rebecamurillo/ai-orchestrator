@@ -29,10 +29,13 @@ from tests.e2e.test_run_creation import (
     create_repository,
     run_payload,
 )
+from tests.e2e.test_signals import wait_for
 
 HTTP_CREATED = 201
 HTTP_OK = 200
 DONE = "done"
+#: The statuses that hold no slot.
+ENDED = {DONE, "failed", "cancelled"}
 
 TEMPLATE = (
     "name: {name}\nversion: 1\ndescription: e2e merge on a diverged branch\n"
@@ -95,6 +98,17 @@ def log_lines(api: httpx.Client, run_id: str, step: dict[str, Any]) -> list[str]
     return lines
 
 
+def release(api: httpx.Client, run_id: str) -> None:
+    """Cancel the Run if it parked or is still walking, and see it ended.
+
+    A parked Run holds one of `MAX_ACTIVE_RUNS`'s slots (AD-12): left alive after a failure
+    here, it leaves every later module's Run queued. A Run that already ended refuses the
+    signal, and the wait returns at once.
+    """
+    api.post(f"{RUNS}/{run_id}/signals", json={"kind": "cancel", "payload": {"confirm": True}})
+    wait_for(api, run_id, ENDED)
+
+
 def test_a_merge_on_a_branch_left_diverged_logs_it_and_stays_done(
     api: httpx.Client, settings: Settings
 ) -> None:
@@ -118,7 +132,10 @@ def test_a_merge_on_a_branch_left_diverged_logs_it_and_stays_done(
     created = api.post(RUNS, json=run_payload(name, repository_id, project_id=project_id))
     assert created.status_code == HTTP_CREATED, created.text
     run_id = str(created.json()["run"]["id"])
-    detail = finished(api, run_id)
+    try:
+        detail = finished(api, run_id)
+    finally:
+        release(api, run_id)
 
     merge = row(detail, "merge")
     assert merge["status"] == DONE, detail
