@@ -27,6 +27,7 @@ The clock stamps the `gateway_read` each call stores (SPEC CAP-5).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -89,13 +90,13 @@ def record_attempt_spend(
     (AD-8 as amended for AD-23)."""
     # Read before the row lock: the Gateway client can wait 10 s per page, and a `cancel`,
     # a `pause` or a Run detail read would wait on the lock that long.
+    # the read's own time, not the lock's: a later read committed first must stay newer
+    read_at = ports.clock.now()
     spend = ports.gateway.spend_for_attempt(run.id, attempt.id)
     with ports.uow:
         if locked:
             run = ports.runs.get_for_update(run.id) or run
-        ports.gateway_reads.add(
-            *gateway_read_for(attempt, spend, harness_usage, new_id(), ports.clock.now())
-        )
+        ports.gateway_reads.add(*gateway_read_for(attempt, spend, harness_usage, new_id(), read_at))
         priced = _priced_attempt(attempt, spend, harness_usage)
         if priced is not attempt:
             ports.attempts.update(priced)
@@ -118,7 +119,7 @@ def reread_gateway_for_run(ports: SpendPorts, run_id: UUID, trigger: GatewayTrig
     # Every Gateway read before the row lock: the client can wait 10 s per page, and a
     # `cancel`, a `pause` or a Run detail read would wait on the lock that long.
     reads = [
-        (attempt, ports.gateway.spend_for_attempt(run_id, attempt.id))
+        _timed_read(ports, run_id, attempt)
         for row in ports.steps.list_for_run(run_id)
         for attempt in ports.attempts.list_for_row(row.id)
         if attempt.harness
@@ -127,14 +128,22 @@ def reread_gateway_for_run(ports: SpendPorts, run_id: UUID, trigger: GatewayTrig
         run = ports.runs.get_for_update(run_id)
         if run is None:
             raise NotFound(f"no run {run_id}")
-        for attempt, spend in reads:
-            read, usage = gateway_read_for(attempt, spend, None, new_id(), ports.clock.now())
+        for attempt, spend, read_at in reads:
+            read, usage = gateway_read_for(attempt, spend, None, new_id(), read_at)
             ports.gateway_reads.add(read.model_copy(update={"trigger": trigger}), usage)
         _total, _provisional, attempts = _run_spend_and_provisional(ports, run)
         updated = run.model_copy(update=_figure_columns(attempts))
         ports.runs.update(updated)
         ports.uow.commit()
         return updated
+
+
+def _timed_read(
+    ports: SpendPorts, run_id: UUID, attempt: Attempt
+) -> tuple[Attempt, AttemptSpend, datetime]:
+    """One Gateway read with its own time, taken before the row lock is waited on."""
+    read_at = ports.clock.now()
+    return attempt, ports.gateway.spend_for_attempt(run_id, attempt.id), read_at
 
 
 def _figure_columns(attempts: list[AttemptRows]) -> dict[str, Decimal | bool]:

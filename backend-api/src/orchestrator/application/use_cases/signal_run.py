@@ -198,21 +198,27 @@ def _start_saved_run(ports: SignalPorts, run_id: UUID, signal: Signal) -> Signal
     """
     writers = ports.writers
     with writers.uow:
+        run = require_run(writers, run_id)
+    refuse_stale_stop(run, signal)
+    # Validate against the table: run_statuses={"queued"}, extra=_is_saved.
+    # `validate` raises Conflict if the run is not queued or engine_ref is non-empty.
+    # It runs BEFORE the preflight check so that a "start" sent to a non-queued Run
+    # earns the table's own 409 rather than the missing-preflight error below.
+    validate(run, None, signal)
+    if ports.preflight is None:
+        raise Conflict("start signal requires preflight; call site is missing it")
+    # Re-read the Probe — the Operator could have left the tab open while something else
+    # changed the Repository (e.g. another Run started on the same branch). Outside the row
+    # lock: planning calls `Git.ls_remote`, and a `cancel` or a detail read would wait on it.
+    preflighted = preflight_and_plan(ports.preflight, _preflight_req_from_run(run))
+    failing = [line for line in preflighted.result.lines if line.status == "fail"]
+    if failing:
+        raise Conflict("; ".join(line.text for line in failing))
+    with writers.uow:
+        # a `cancel` or a second `start` may have landed during pre-flight
         run = require_run(writers, run_id, lock=True)
         refuse_stale_stop(run, signal)
-        # Validate against the table: run_statuses={"queued"}, extra=_is_saved.
-        # `validate` raises Conflict if the run is not queued or engine_ref is non-empty.
-        # It runs BEFORE the preflight check so that a "start" sent to a non-queued Run
-        # earns the table's own 409 rather than the missing-preflight error below.
         validate(run, None, signal)
-        if ports.preflight is None:
-            raise Conflict("start signal requires preflight; call site is missing it")
-        # Re-read the Probe — the Operator could have left the tab open while something else
-        # changed the Repository (e.g. another Run started on the same branch).
-        preflighted = preflight_and_plan(ports.preflight, _preflight_req_from_run(run))
-        failing = [line for line in preflighted.result.lines if line.status == "fail"]
-        if failing:
-            raise Conflict("; ".join(line.text for line in failing))
         # Record the gate event; the event is the lifecycle token, not the signal kind.
         record(
             writers,

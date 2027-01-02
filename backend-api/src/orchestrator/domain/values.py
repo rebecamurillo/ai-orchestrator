@@ -90,6 +90,10 @@ class Consult(BaseModel):
     snapshot: dict[str, Any] = Field(default_factory=dict)
     outcome: ConsultOutcome | None = None
     answer: str = ""
+    #: `answer` with the Run's Project values redacted, for the stored record; `None` when
+    #: there was nothing to redact. `answer` stays as written: the agent is resumed with it
+    #: (issue #163).
+    answer_shown: str | None = None
     #: Existing test files a `blocked` answer approves (AD-17's 2026-11-02 amendment), and the
     #: decision's `reason`, which the acceptance record carries.
     approved_files: tuple[str, ...] = ()

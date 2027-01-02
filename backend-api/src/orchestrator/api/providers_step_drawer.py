@@ -35,5 +35,5 @@ def step_drawer_ports(request: Request) -> Iterator[StepDrawerPorts]:
             ),
             history=SubprocessGitHistory(),
             facts=SQLAlchemyFactSetRepository(uow.session),
-            extractors=build_log_facts(settings),
+            extractors=build_log_facts(settings, project_log_values(session_factory, settings)),
         )

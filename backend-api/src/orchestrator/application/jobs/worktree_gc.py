@@ -101,7 +101,11 @@ def _sweep(ports: WorktreeGcPorts, run: Run) -> None:
         for worktree in run.worktrees:
             ports.git.remove_worktree(base, Path(worktree.path))
     ports.logs.remove(str(run.id))
-    ports.attempts.mark_logs_removed(run.id, ports.clock.now())
-    ports.runs.update(run.model_copy(update={"worktrees_removed": True}))
+    # the listed copy predates the git and file work: write only the flag, over the row
+    # read under its lock, so a label or `last_opened_at` written meanwhile survives
+    current = ports.runs.get_for_update(run.id)
+    if current is not None and not current.worktrees_removed:
+        ports.runs.update(current.model_copy(update={"worktrees_removed": True}))
+        ports.attempts.mark_logs_removed(run.id, ports.clock.now())
     ports.uow.commit()
     log.info("worktree gc", run_id=str(run.id))

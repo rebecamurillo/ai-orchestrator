@@ -189,7 +189,7 @@ def walker_deps(
             facts_writes=partial(
                 open_facts_ports,
                 session_factory,
-                build_log_facts(settings),
+                build_log_facts(settings, project_log_values(session_factory, settings)),
                 subscription_auth=settings.claude_subscription_auth,
             ),
             record_writes=partial(open_record_ports, session_factory),
@@ -215,7 +215,7 @@ def walker_deps(
             open_calculation_ports,
             session_factory,
             gateway,
-            build_log_facts(settings),
+            build_log_facts(settings, project_log_values(session_factory, settings)),
             analysis=calculating_analysis,
         ),
         on_terminal=partial(

@@ -42,6 +42,9 @@ from orchestrator.infrastructure.db import (
     SQLAlchemyUnitOfWork,
 )
 from orchestrator.infrastructure.db.environment import read_run_environment
+from orchestrator.infrastructure.db.repositories.run_records import (
+    SQLAlchemyRunRepositoryRecords,
+)
 from orchestrator.infrastructure.db.writers import SessionFactory
 from orchestrator.infrastructure.github import GitHubPullRequests
 from orchestrator.infrastructure.settings import Settings
@@ -118,6 +121,7 @@ def _initiative_pr_check_job(
                     runs=SQLAlchemyRunRepository(session),
                     pull_requests=pull_requests,
                     clock=SystemClock(),
+                    records=SQLAlchemyRunRepositoryRecords(session),
                 )
             )
         finally:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 import httpx
 import structlog
 
@@ -49,7 +51,13 @@ class GitHubPullRequests:
         try:
             with httpx.Client(transport=self._transport, timeout=TIMEOUT_SECONDS) as client:
                 response = client.get(
-                    COMPARE_URL.format(owner=owner, repo=repo, base=base, head=head),
+                    COMPARE_URL.format(
+                        owner=owner,
+                        repo=repo,
+                        base=quote(base, safe="/"),
+                        head=quote(head, safe="/"),
+                    ),
+                    params={"per_page": 1},
                     headers=self._headers,
                 )
             status = response.status_code
