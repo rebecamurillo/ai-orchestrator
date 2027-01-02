@@ -115,17 +115,21 @@ def record_attempt_spend(
 def reread_gateway_for_run(ports: SpendPorts, run_id: UUID, trigger: GatewayTrigger) -> Run:
     """Read the gateway again for every harness attempt of the Run and recompute its five gate
     columns. `spend_usd` and each attempt's `cost_usd` stay as they are (ARCHITECTURE §5.4)."""
+    # Every Gateway read before the row lock: the client can wait 10 s per page, and a
+    # `cancel`, a `pause` or a Run detail read would wait on the lock that long.
+    reads = [
+        (attempt, ports.gateway.spend_for_attempt(run_id, attempt.id))
+        for row in ports.steps.list_for_run(run_id)
+        for attempt in ports.attempts.list_for_row(row.id)
+        if attempt.harness
+    ]
     with ports.uow:
         run = ports.runs.get_for_update(run_id)
         if run is None:
             raise NotFound(f"no run {run_id}")
-        for row in ports.steps.list_for_run(run_id):
-            for attempt in ports.attempts.list_for_row(row.id):
-                if not attempt.harness:
-                    continue
-                spend = ports.gateway.spend_for_attempt(run_id, attempt.id)
-                read, usage = gateway_read_for(attempt, spend, None, new_id(), ports.clock.now())
-                ports.gateway_reads.add(read.model_copy(update={"trigger": trigger}), usage)
+        for attempt, spend in reads:
+            read, usage = gateway_read_for(attempt, spend, None, new_id(), ports.clock.now())
+            ports.gateway_reads.add(read.model_copy(update={"trigger": trigger}), usage)
         _total, _provisional, attempts = _run_spend_and_provisional(ports, run)
         updated = run.model_copy(update=_figure_columns(attempts))
         ports.runs.update(updated)
