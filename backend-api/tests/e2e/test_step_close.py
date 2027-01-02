@@ -25,6 +25,7 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 import yaml
+from sqlalchemy import text as sql
 
 from orchestrator.domain.entities.attempt import Attempt
 from orchestrator.infrastructure.db import (
@@ -254,6 +255,24 @@ def barrier(api: httpx.Client, run_id: str, count: int) -> None:
     turns_settled(api, run_id, count + 1)
 
 
+def turn_workflow_done(sessions: Any, attempt_id: UUID) -> None:
+    """The turn's own workflow has finished, so its end, the attestation check included, has
+    run. `turn_running` turns false as soon as the turn has an end time, which is before that
+    check: an attestation written in between is discarded with a record at that turn's end,
+    not removed at the next turn's start (issue #176, 2027-01-02). A turn's workflow id is
+    its attempt id."""
+
+    def read() -> str | None:
+        with sessions() as session:
+            status: str | None = session.execute(
+                sql("select status from dbos.workflow_status where workflow_uuid = :id"),
+                {"id": str(attempt_id)},
+            ).scalar()
+        return status
+
+    wait_for(read, lambda status: status == "SUCCESS", "the turn's workflow finishing")
+
+
 @pytest.fixture
 def start_run(api: httpx.Client, settings: Settings) -> Iterator[Callable[..., str]]:
     """`start_run(first, rest=QUICK, **inputs) -> run_id` on a fresh origin and template."""
@@ -386,7 +405,8 @@ def test_an_attestation_left_by_an_earlier_turn_is_removed_when_the_next_turn_st
     stop = parked_on(api, run_id, "product")["run"]["park_seq"]
     turns_settled(api, run_id, 1)
     barrier(api, run_id, 1)
-    earlier = turns_of(sessions, run_id, "product")[0]
+    earlier, latest = turns_of(sessions, run_id, "product")[:2]
+    turn_workflow_done(sessions, latest.id)
 
     attest(sessions, run_id, str(earlier.id))
     barrier(api, run_id, 2)
